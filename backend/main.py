@@ -3,23 +3,22 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from app import ciclo
+from app.catalogo import inicializar_catalogo
 
 from app.core.config import settings
-from app.db.database import ACTIVE_DB_ENGINE, Base, SessionLocal, engine
+from app.db.database import ACTIVE_DB_ENGINE, SessionLocal, inicializar_esquema
 from app.db.seed import seed_initial_data
 from app.routers import admin, auth, carpetas, revision
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Crear tablas e inicializar datos semilla de la UNT
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    try:
-        seed_initial_data(db)
+    inicializar_esquema()
+    with SessionLocal() as db:
+        if settings.demo_enabled:
+            seed_initial_data(db)
+        inicializar_catalogo(db)
         ciclo.inicializar(db)
-    finally:
-        db.close()
     yield
 
 

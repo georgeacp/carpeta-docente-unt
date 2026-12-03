@@ -93,6 +93,7 @@ export interface ObservacionItem {
 
 export interface SeccionCarpeta {
   id: number;
+  historica?: boolean;
   estado: "pendiente" | "entregado" | "observado" | "aprobado";
   plantilla: {
     id: number;
@@ -175,6 +176,7 @@ export interface ResumenRevisor {
 }
 
 export interface CatalogoAdmin {
+  demo_enabled?: boolean;
   semestres: Array<{
     id: number;
     nombre: string;
@@ -209,6 +211,35 @@ export interface ConfiguracionCurso {
   bloqueada: boolean;
   motivo_bloqueo: string | null;
   hitos: Omit<HitoEntrega, "id">[];
+  plantilla_ids?: number[];
+}
+
+export type TipoReporte = "avance" | "docente" | "pendientes";
+export type FiltrosReporte = {
+  tipo: TipoReporte;
+  semestre_id: string;
+  curso_id: string;
+  docente_id: string;
+  seccion: string;
+  hito: string;
+};
+
+type OpcionReporte = { id: number; nombre: string };
+export interface OpcionesReporte {
+  semestres: (OpcionReporte & { activo: boolean })[];
+  cursos: OpcionReporte[];
+  docentes: OpcionReporte[];
+  secciones: string[];
+}
+
+export interface VistaReporte {
+  titulo: string;
+  columnas: [string, string][];
+  resumen: Record<string, number>;
+  filas: Record<string, string | number>[];
+  total: number;
+  pagina: number;
+  por_pagina: number;
 }
 
 export async function apiFetchConfiguracion(
@@ -378,6 +409,33 @@ export async function apiFetchCatalogoAdmin(
   return handleResponse<CatalogoAdmin>(res);
 }
 
+function parametrosReporte(filtros: FiltrosReporte) {
+  return new URLSearchParams(
+    Object.entries(filtros).filter(([clave, valor]) => valor && (clave !== "hito" || filtros.tipo === "pendientes")),
+  );
+}
+
+export async function apiOpcionesReporte(signal?: AbortSignal) {
+  return handleResponse<OpcionesReporte>(await request("/api/admin/reportes/opciones", {
+    signal, headers: getAuthHeaders(), cache: "no-store",
+  }));
+}
+
+export async function apiVistaReporte(filtros: FiltrosReporte, pagina: number, signal?: AbortSignal) {
+  const parametros = parametrosReporte(filtros);
+  parametros.set("pagina", String(pagina));
+  return handleResponse<VistaReporte>(await request(`/api/admin/reportes?${parametros}`, {
+    signal, headers: getAuthHeaders(), cache: "no-store",
+  }));
+}
+
+export async function apiDescargarReporte(filtros: FiltrosReporte, formato: "xlsx" | "pdf") {
+  const respuesta = await request(`/api/admin/reportes/${formato}?${parametrosReporte(filtros)}`, {
+    headers: getAuthHeaders(), cache: "no-store",
+  });
+  await descargarArchivo(respuesta, `reporte-${filtros.tipo}.${formato}`);
+}
+
 export async function apiEnviarEntrega(
   carpetaId: number,
   hitoId: number,
@@ -431,6 +489,10 @@ export async function apiDescargarDocumento(
     },
   );
 
+  await descargarArchivo(res, nombre);
+}
+
+async function descargarArchivo(res: Response, nombre: string) {
   if (!res.ok) await handleResponse(res);
   const url = URL.createObjectURL(await res.blob());
   const enlace = document.createElement("a");

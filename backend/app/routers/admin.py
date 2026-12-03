@@ -1,10 +1,15 @@
-from typing import Literal
+from typing import Annotated, Literal
 from datetime import date, datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+import unicodedata
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
+from app import descargas_reportes, reportes
+from app.catalogo import bloquear_escrituras_catalogo
+from app.ciclo import inicializar_carpeta
+from app.core.config import DEMO_PASSWORD, settings
 from app.core.security import get_password_hash, require_roles
 from app.db.database import get_db
 from app.db.models import (
@@ -17,13 +22,22 @@ from app.db.models import (
 )
 from app.db.seed import crear_carpeta_para_asignacion
 from app.db.serializers import serialize_carpeta_summary
-from app.ciclo import inicializar
 
 router = APIRouter(prefix="/api/admin", tags=["Administración Académica"])
 
 
 class SolicitudAdmin(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
+
+    @model_validator(mode="after")
+    def validar_sin_caracteres_de_control(self):
+        for campo in type(self).model_fields:
+            if campo == "password":
+                continue
+            valor = getattr(self, campo)
+            if isinstance(valor, str) and any(unicodedata.category(c) == "Cc" for c in valor):
+                raise ValueError("El texto no puede contener caracteres de control.")
+        return self
 
 
 class CrearSemestreRequest(SolicitudAdmin):
@@ -53,7 +67,7 @@ class CrearCursoRequest(SolicitudAdmin):
 class CrearUsuarioRequest(SolicitudAdmin):
     nombre: str = Field(min_length=1, max_length=150)
     email: str = Field(max_length=150, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
-    password: str = "unt2026"
+    password: Annotated[str, StringConstraints(strip_whitespace=False)] = ""
     rol: Literal["docente", "revisor", "admin"] = "docente"
     escuela: str = "Ingeniería de Sistemas"
     categoria: str = "Docente Ordinario"
@@ -78,6 +92,7 @@ def obtener_catalogo_completo(
     carpetas = db.query(Carpeta).all()
 
     return {
+        "demo_enabled": settings.demo_enabled,
         "semestres": [
             {
                 "id": s.id,
@@ -185,10 +200,18 @@ def crear_usuario(
     if db.query(Usuario).filter(Usuario.email == email_clean).first():
         raise HTTPException(status_code=400, detail="El correo institucional ya se encuentra registrado.")
 
+    password = payload.password or (DEMO_PASSWORD if settings.demo_enabled else "")
+    if not settings.demo_enabled and (len(password) < 12 or password.strip() in {"", DEMO_PASSWORD}):
+        raise HTTPException(
+            status_code=400,
+            detail="Indique una contraseña de al menos 12 caracteres que no sea la de demostración.",
+        )
+    if len(password.encode("utf-8")) > 72:
+        raise HTTPException(status_code=400, detail="La contraseña supera el tamaño permitido.")
     nuevo = Usuario(
         nombre=payload.nombre.strip(),
         email=email_clean,
-        password_hash=get_password_hash(payload.password or "unt2026"),
+        password_hash=get_password_hash(password),
         rol=payload.rol,
         escuela=payload.escuela,
         categoria=payload.categoria,
@@ -217,36 +240,41 @@ def crear_asignacion_con_carpeta(
         raise HTTPException(status_code=400, detail="El docente debe pertenecer a la escuela del curso.")
     if not payload.seccion.strip():
         raise HTTPException(status_code=400, detail="Indique la sección.")
-    # Verificar duplicado
-    dup = (
-        db.query(Asignacion)
-        .filter(
-            Asignacion.docente_id == payload.docente_id,
-            Asignacion.curso_id == payload.curso_id,
-            Asignacion.semestre_id == payload.semestre_id,
-            Asignacion.seccion == payload.seccion.strip().upper(),
+    try:
+        bloquear_escrituras_catalogo(db)
+        # Verificar duplicado
+        dup = (
+            db.query(Asignacion)
+            .filter(
+                Asignacion.docente_id == payload.docente_id,
+                Asignacion.curso_id == payload.curso_id,
+                Asignacion.semestre_id == payload.semestre_id,
+                Asignacion.seccion == payload.seccion.strip().upper(),
+            )
+            .first()
         )
-        .first()
-    )
-    if dup:
-        raise HTTPException(
-            status_code=400,
-            detail="Ya existe una asignación y carpeta generada para este docente, curso, semestre y sección.",
+        if dup:
+            raise HTTPException(
+                status_code=400,
+                detail="Ya existe una asignación y carpeta generada para este docente, curso, semestre y sección.",
+            )
+
+        nueva_asig = Asignacion(
+            docente_id=payload.docente_id,
+            curso_id=payload.curso_id,
+            semestre_id=payload.semestre_id,
+            seccion=payload.seccion.strip().upper(),
         )
+        db.add(nueva_asig)
+        db.flush()
 
-    nueva_asig = Asignacion(
-        docente_id=payload.docente_id,
-        curso_id=payload.curso_id,
-        semestre_id=payload.semestre_id,
-        seccion=payload.seccion.strip().upper(),
-    )
-    db.add(nueva_asig)
-    db.flush()
-
-    # RF4: Generar carpeta y secciones automáticamente
-    carpeta = crear_carpeta_para_asignacion(db, nueva_asig, current_user.id)
-    db.commit()
-    inicializar(db)
+        # RF4: Generar carpeta y secciones automáticamente
+        carpeta = crear_carpeta_para_asignacion(db, nueva_asig, current_user.id)
+        inicializar_carpeta(db, carpeta)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(carpeta)
     return serialize_carpeta_summary(carpeta)
 
@@ -276,3 +304,52 @@ def guardar_configuracion(curso_id: int, semestre_id: int, payload: ConfigurarCu
                           db: Session = Depends(get_db)):
     from app.configuracion import guardar
     return guardar(db, curso_id, semestre_id, payload, current_user)
+
+
+class VistaReporte(reportes.FiltrosReporte):
+    pagina: int = Field(default=1, ge=1)
+
+
+@router.get("/reportes/opciones")
+def opciones_reportes(
+    _: Usuario = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    return reportes.opciones(db)
+
+
+@router.get("/reportes")
+def consultar_reporte(
+    filtros: Annotated[VistaReporte, Query()],
+    _: Usuario = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    por_pagina = 50
+    inicio = (filtros.pagina - 1) * por_pagina
+    reporte = reportes.generar(db, filtros, pagina=(inicio, por_pagina))
+    return {
+        "titulo": reporte.titulo, "columnas": reporte.columnas, "resumen": reporte.resumen,
+        "filas": reporte.filas,
+        "total": reporte.total, "pagina": filtros.pagina, "por_pagina": por_pagina,
+    }
+
+
+@router.get("/reportes/{formato}")
+def descargar_reporte(
+    formato: Literal["xlsx", "pdf"],
+    filtros: Annotated[reportes.FiltrosReporte, Query()],
+    _: Usuario = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    if formato == "pdf" and filtros.tipo != "docente":
+        raise HTTPException(status_code=400, detail="El PDF está disponible para el detalle por docente.")
+    reporte = reportes.generar(db, filtros)
+    if formato == "pdf":
+        datos, mime = descargas_reportes.ficha_pdf(reporte), "application/pdf"
+    else:
+        datos = descargas_reportes.excel(reporte)
+        mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    return Response(datos, media_type=mime, headers={
+        "Content-Disposition": f'attachment; filename="reporte-{filtros.tipo}.{formato}"',
+        "Cache-Control": "no-store",
+    })

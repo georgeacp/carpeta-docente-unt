@@ -6,8 +6,9 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.catalogo import FORMATOS_INICIO, plantillas_para_curso
 from app.db.ciclo import CambioConfiguracion, ConfiguracionCurso, Entrega, HitoEntrega, RequisitoHito
-from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Curso, Documento, PlantillaSeccion, Semestre
+from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Curso, Documento, Semestre
 
 HITOS = (("inicio", "Inicio", 1), ("seguimiento", "Seguimiento", 2), ("cierre", "Cierre integral", 3))
 
@@ -24,8 +25,8 @@ def referencias(db, curso_id, semestre_id):
     return curso, semestre
 
 
-def predeterminados(db, semestre):
-    plantillas = db.query(PlantillaSeccion).order_by(PlantillaSeccion.orden).all()
+def predeterminados(db, curso_id, semestre):
+    plantillas = plantillas_para_curso(db, curso_id, semestre)
     resultado = []
     duracion = max(0, (semestre.fin - semestre.inicio).days)
     for codigo, nombre, orden in HITOS:
@@ -35,6 +36,10 @@ def predeterminados(db, semestre):
             fecha = utc(semestre.fecha_limite)
         items = []
         for plantilla in plantillas:
+            if plantilla.formato_oficial:
+                if codigo != "inicio" or plantilla.formato_oficial.codigo in FORMATOS_INICIO:
+                    items.append(plantilla.id)
+                continue
             titulo = plantilla.nombre.lower()
             if codigo == "inicio" and not any(p in titulo for p in ("sílabo", "silabo", "plan de sesiones", "socializ", "delegad", "entrada", "carga horaria")):
                 continue
@@ -63,7 +68,7 @@ def asegurar(db, curso_id, semestre_id):
         db.flush()
     elif not control.bloqueada and tiene_evidencia(db, curso_id, semestre_id):
         control.bloqueada = True
-    for dato in predeterminados(db, semestre):
+    for dato in predeterminados(db, curso_id, semestre):
         hito = db.query(HitoEntrega).filter_by(curso_id=curso_id, semestre_id=semestre_id, codigo=dato["codigo"]).first()
         if hito is None:
             hito = HitoEntrega(curso_id=curso_id, semestre_id=semestre_id, codigo=dato["codigo"], nombre=dato["nombre"], orden=dato["orden"], fecha_limite=datetime.fromisoformat(dato["fecha_limite"]))
@@ -79,9 +84,10 @@ def consultar(db, curso_id, semestre_id):
     _, semestre = referencias(db, curso_id, semestre_id)
     control = db.get(ConfiguracionCurso, (curso_id, semestre_id))
     hitos = db.query(HitoEntrega).filter_by(curso_id=curso_id, semestre_id=semestre_id).order_by(HitoEntrega.orden).all()
-    datos = [{"codigo": h.codigo, "nombre": h.nombre, "fecha_limite": utc(h.fecha_limite).isoformat(), "item_ids": [r.plantilla_id for r in h.requisitos]} for h in hitos] if hitos else predeterminados(db, semestre)
+    datos = [{"codigo": h.codigo, "nombre": h.nombre, "fecha_limite": utc(h.fecha_limite).isoformat(), "item_ids": [r.plantilla_id for r in h.requisitos]} for h in hitos] if hitos else predeterminados(db, curso_id, semestre)
     bloqueada = bool(control and control.bloqueada) or tiene_evidencia(db, curso_id, semestre_id)
-    return {"curso_id": curso_id, "semestre_id": semestre_id, "version": control.version if control else 0, "bloqueada": bloqueada, "motivo_bloqueo": "Ya existen documentos o entregas en este curso y semestre." if bloqueada else None, "hitos": datos}
+    vigentes = [p.id for p in plantillas_para_curso(db, curso_id, semestre)]
+    return {"curso_id": curso_id, "semestre_id": semestre_id, "version": control.version if control else 0, "bloqueada": bloqueada, "motivo_bloqueo": "Ya existen documentos o entregas en este curso y semestre." if bloqueada else None, "hitos": datos, "plantilla_ids": vigentes}
 
 
 def guardar(db, curso_id, semestre_id, payload, usuario):
@@ -97,11 +103,13 @@ def guardar(db, curso_id, semestre_id, payload, usuario):
         datos = {h.codigo: h for h in payload.hitos}
         if len(payload.hitos) != 3 or set(datos) != {c for c, _, _ in HITOS}:
             raise ErrorCiclo("Configure exactamente inicio, seguimiento y cierre.", 400)
-        plantillas = {p.id: p for p in db.query(PlantillaSeccion).all()}
+        plantillas = {p.id: p for p in plantillas_para_curso(db, curso_id, semestre)}
+        requisitos_existentes = {i for h in anterior["hitos"] for i in h["item_ids"]}
+        permitidos = plantillas.keys() | requisitos_existentes
         anterior_fecha = datetime.combine(semestre.inicio, time.min, ZoneInfo("America/Lima"))
         for codigo, _, _ in HITOS:
             hito = datos[codigo]
-            if not hito.item_ids or len(hito.item_ids) != len(set(hito.item_ids)) or not set(hito.item_ids) <= plantillas.keys():
+            if not hito.item_ids or len(hito.item_ids) != len(set(hito.item_ids)) or not set(hito.item_ids) <= permitidos:
                 raise ErrorCiclo("Seleccione requisitos existentes y sin duplicados para cada hito.", 400)
             if hito.fecha_limite < anterior_fecha:
                 raise ErrorCiclo("Las fechas deben estar ordenadas desde el inicio del semestre.", 400)

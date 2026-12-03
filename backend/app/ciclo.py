@@ -12,8 +12,9 @@ from uuid import uuid4
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.catalogo import secciones_vigentes
 from app.db.ciclo import CicloCarpeta, DetalleEntrega, Entrega, HitoEntrega, RequisitoHito
-from app.db.models import Carpeta, CarpetaSeccion, Documento, HistorialAccion, PlantillaSeccion, Usuario
+from app.db.models import Carpeta, CarpetaSeccion, Documento, HistorialAccion, Usuario
 
 
 class ErrorCiclo(ValueError):
@@ -71,13 +72,17 @@ def _historial(db, carpeta, usuario, accion, detalle):
     db.add(HistorialAccion(carpeta_id=carpeta.id, usuario_id=usuario.id, accion=accion, detalle=detalle))
 
 
+def inicializar_carpeta(db, carpeta):
+    from app.configuracion import asegurar
+    if db.get(CicloCarpeta, carpeta.id) is None:
+        db.add(CicloCarpeta(carpeta_id=carpeta.id))
+    asegurar(db, carpeta.asignacion.curso_id, carpeta.asignacion.semestre_id)
+
+
 def inicializar(db):
     """Inicialización aditiva e idempotente: no inventa envíos históricos."""
-    from app.configuracion import asegurar
     for carpeta in db.query(Carpeta).all():
-        if db.get(CicloCarpeta, carpeta.id) is None:
-            db.add(CicloCarpeta(carpeta_id=carpeta.id))
-        asegurar(db, carpeta.asignacion.curso_id, carpeta.asignacion.semestre_id)
+        inicializar_carpeta(db, carpeta)
     db.commit()
 
 
@@ -108,20 +113,31 @@ def cargar(db, seccion_id, usuario, nombre, contenido, storage):
     carpeta = seccion.carpeta
     autorizar(carpeta, usuario, propietario=True)
     extension = Path(nombre).suffix.lower().lstrip(".")
-    permitidos = set((seccion.plantilla.tipos_permitidos or "pdf,docx,xlsx").split(",")) & {"pdf", "docx", "xlsx"}
-    if extension not in permitidos or not contenido:
-        raise ErrorCiclo("Seleccione un archivo no vacío en formato PDF, DOCX o XLSX permitido por el ítem.", 400)
     ruta = f"carpetas/{carpeta.id}/{uuid4().hex}.{extension}"
     archivo = Path(storage) / ruta
     creado = False
     try:
         with _cambio(db, carpeta.id) as control:
-            db.refresh(seccion)
-            db.expire(seccion, ["documentos"])
             if control.estado in ("enviada", "reenviada", "aprobada"):
                 raise ErrorCiclo("La carpeta está bloqueada durante la revisión o después de su aprobación final.")
             from app.configuracion import bloquear_por_carga
             bloquear_por_carga(db, carpeta)
+            db.refresh(seccion)
+            db.expire(carpeta, ["secciones"])
+            if seccion not in secciones_vigentes(carpeta):
+                asignacion = carpeta.asignacion
+                requisito_parcial = db.query(RequisitoHito).join(HitoEntrega).filter(
+                    HitoEntrega.curso_id == asignacion.curso_id,
+                    HitoEntrega.semestre_id == asignacion.semestre_id,
+                    HitoEntrega.codigo != "cierre",
+                    RequisitoHito.plantilla_id == seccion.plantilla_id,
+                ).first()
+                if requisito_parcial is None:
+                    raise ErrorCiclo("Este formato es histórico. Cargue el documento en un formato vigente.")
+            permitidos = set((seccion.plantilla.tipos_permitidos or "pdf,docx,xlsx").split(",")) & {"pdf", "docx", "xlsx"}
+            if extension not in permitidos or not contenido:
+                raise ErrorCiclo("Seleccione un archivo no vacío en formato PDF, DOCX o XLSX permitido por el ítem.", 400)
+            db.expire(seccion, ["documentos"])
             version = max((d.version for d in seccion.documentos), default=0) + 1
             archivo.parent.mkdir(parents=True, exist_ok=True)
             with archivo.open("xb") as destino:
@@ -158,7 +174,11 @@ def enviar(db, carpeta_id, hito_id, usuario, storage):
         if control.estado == "observada" and otra_observada and otra_observada.hito_id != hito_id and hito.codigo != "cierre":
             raise ErrorCiclo("Reenvíe el hito observado o presente el cierre integral.")
         item_ids = {r.plantilla_id for r in hito.requisitos}
-        secciones = [s for s in carpeta.secciones if s.plantilla_id in item_ids or (hito.codigo == "cierre" and s.plantilla.obligatoria)]
+        candidatas = secciones_vigentes(carpeta) if hito.codigo == "cierre" else carpeta.secciones
+        secciones = [
+            s for s in candidatas
+            if s.plantilla_id in item_ids or (hito.codigo == "cierre" and s.plantilla.obligatoria)
+        ]
         for seccion in secciones:
             db.expire(seccion, ["documentos"])
         if not secciones:

@@ -23,7 +23,15 @@ backend/.venv/Scripts/python.exe -m pip install -r backend/requirements.txt
 
 La creación del entorno virtual solo es necesaria si `backend/.venv` todavía no existe. Si ya tienes las dependencias instaladas, puedes omitir su instalación.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f7631684de84fd46a4487f5b68b33b5af79bf558ff71759fd43c2fed37b27b28 -->
+
+Para probar el acceso rápido con cuentas ficticias, configura `DATABASE_URL=sqlite:///:memory:` y `SEED_DEMO_DATA=true` en `backend/.env`. La base de demostración se pierde al reiniciar. Las bases persistentes, incluidas las locales, requieren una `JWT_SECRET_KEY` propia de al menos 32 bytes y no habilitan el acceso demo.
+
 Para iniciar ambos servicios desde la raíz:
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ```powershell
 npm run dev
@@ -43,6 +51,39 @@ npm run dev:back
 ```
 
 El backend se ejecuta dentro de su carpeta para conservar las rutas de `.env`, almacenamiento y base de datos local.
+
+## Base de datos en Aiven
+
+1. En el proyecto **geocast**, abre el servicio PostgreSQL **ludo** y selecciona la base `carpeta-docente-unt` en la información de conexión. Copia el URI de esa base en `backend/.env` y usa el controlador `postgresql+psycopg`. El URI de la consola ya codifica la contraseña para su uso en una URL. [Conexión a PostgreSQL en Aiven](https://aiven.io/docs/products/postgresql/howto/connect-python)
+2. Descarga el certificado CA del proyecto de Aiven como `backend/aiven-ca.pem` y guarda la configuración en `backend/.env`. Usa el nombre del servidor que figura en el URI de Aiven. El backend exige `sslmode=verify-full` para PostgreSQL remoto, que comprueba la cadena del certificado y el nombre del servidor. [Certificados TLS de Aiven](https://aiven.io/docs/platform/concepts/tls-ssl-certificates)
+
+   ```dotenv
+   DATABASE_URL=postgresql+psycopg://USUARIO:CONTRASEÑA@ludo-geocast.f.aivencloud.com:11807/carpeta-docente-unt?sslmode=verify-full&sslrootcert=aiven-ca.pem
+   DATABASE_SCHEMA=carpeta_docente
+   JWT_SECRET_KEY=
+   SEED_DEMO_DATA=false
+   ```
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:462d67c068f5c22bf8607dea85e9de897b09c273ddffb1d4c3bbf48b9227dac8 -->
+
+   Antes de iniciar la aplicación, genera un secreto con `python -c "import secrets; print(secrets.token_hex(32))"` y guarda el resultado en `JWT_SECRET_KEY` dentro de `backend/.env`. Al salir del modo demo, usa un secreto nuevo para invalidar también los tokens emitidos antes del cambio.
+
+   Fuera de la demo, configura también `JWT_STORE_ID` en `backend/.env`. Genera un UUID con `python -c "import uuid; print(uuid.uuid4())"` para cada base y esquema. Conserva ese valor entre reinicios y compártelo entre las réplicas que usan el mismo almacén. Al actualizar desde la versión anterior, los usuarios deben volver a iniciar sesión.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+   Las tablas de la aplicación se crean en el esquema privado `carpeta_docente`. Los documentos se guardan en el directorio del backend definido por `UPLOAD_DIR`.
+
+3. Inicializa las tablas y el catálogo, y crea el primer administrador. El comando pide la contraseña sin mostrarla. Si migraste una base que solo tiene cuentas administrativas con la contraseña demo, usa un correo libre para crear un administrador con acceso. Si la conexión con un PostgreSQL local falla, el comando se detiene antes de escribir en la base de respaldo. Antes de ejecutar este comando o iniciar esta versión sobre una base compartida, detén las instancias de versiones anteriores y respalda la base de datos: la migración registra plantillas oficiales en `plantilla_secciones` y no admite coexistencia con versiones previas ni reversión solo del binario.
+
+   ```powershell
+   cd backend
+   .venv/Scripts/python.exe -m app.db.inicializar --crear-admin correo@unitru.edu.pe
+   ```
+
+4. Inicia la instancia principal. Comprueba que `http://localhost:8000/api/health` muestre `PostgreSQL (Aiven)`. Registra el semestre `2026-II` e ingresa sus fechas en **Administración → Semestres** para usar los formatos de las semanas 01 a 08. Las ofertas con evidencia o entregas conservan su catálogo y sus requisitos. **Administración → Reportes docentes** ofrece las vistas y las descargas correspondientes.
 
 ## Skills del proyecto
 

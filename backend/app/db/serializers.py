@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from app.db.models import Carpeta
 from app.db.ciclo import CicloCarpeta
 from sqlalchemy.orm import object_session
+from app.catalogo import secciones_vigentes
 
 
 def iso_utc(value):
@@ -17,8 +18,8 @@ def serialize_carpeta_summary(carpeta: Carpeta) -> dict:
     curso = asignacion.curso
     semestre = asignacion.semestre
 
-    secciones_ordenadas = sorted(carpeta.secciones, key=lambda s: s.plantilla.orden)
-    obligatorias = [s for s in secciones_ordenadas if s.plantilla.obligatoria]
+    vigentes = secciones_vigentes(carpeta)
+    obligatorias = [s for s in vigentes if s.plantilla.obligatoria]
     total_obligatorias = len(obligatorias)
 
     # RF8: Avance porcentual de la carpeta (secciones obligatorias con documento entregado/aprobado)
@@ -26,9 +27,9 @@ def serialize_carpeta_summary(carpeta: Carpeta) -> dict:
         s for s in obligatorias if len(s.documentos) > 0
     ]
     aprobadas = [s for s in obligatorias if s.estado == "aprobado"]
-    observadas = [s for s in secciones_ordenadas if s.estado == "observado"]
-    entregadas = [s for s in secciones_ordenadas if s.estado == "entregado"]
-    pendientes = [s for s in secciones_ordenadas if s.estado == "pendiente"]
+    observadas = [s for s in vigentes if s.estado == "observado"]
+    entregadas = [s for s in vigentes if s.estado == "entregado"]
+    pendientes = [s for s in vigentes if s.estado == "pendiente"]
 
     porcentaje_entrega = round((len(completadas) / total_obligatorias) * 100) if total_obligatorias else 0
     porcentaje_aprobacion = round((len(aprobadas) / total_obligatorias) * 100) if total_obligatorias else 0
@@ -84,7 +85,7 @@ def serialize_carpeta_summary(carpeta: Carpeta) -> dict:
             "activo": semestre.activo,
         },
         "metricas": {
-            "total_secciones": len(secciones_ordenadas),
+            "total_secciones": len(vigentes),
             "total_obligatorias": total_obligatorias,
             "completadas_obligatorias": len(completadas),
             "aprobadas": len(aprobadas),
@@ -104,7 +105,8 @@ def serialize_carpeta_detail(carpeta: Carpeta) -> dict:
 
     summary = serialize_carpeta_summary(carpeta)
     summary["ciclo"] = consultar(object_session(carpeta), carpeta)
-    secciones_ordenadas = sorted(carpeta.secciones, key=lambda s: s.plantilla.orden)
+    vigentes = {s.id for s in secciones_vigentes(carpeta)}
+    secciones_ordenadas = sorted(carpeta.secciones, key=lambda s: (s.id not in vigentes, s.plantilla.orden))
 
     secciones_data = []
     for sec in secciones_ordenadas:
@@ -133,6 +135,7 @@ def serialize_carpeta_detail(carpeta: Carpeta) -> dict:
             {
                 "id": sec.id,
                 "estado": sec.estado,
+                "historica": sec.id not in vigentes,
                 "plantilla": {
                     "id": sec.plantilla.id,
                     "orden": sec.plantilla.orden,

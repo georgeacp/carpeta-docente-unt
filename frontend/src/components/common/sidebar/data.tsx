@@ -107,6 +107,7 @@ export function getNavDataByRole(
             "semestres",
             "asignaciones",
             "configuracion",
+            "reportes",
           ].map((section) => ({
             title: tr(`modules.${section}`, section),
             url: `/admin/${section}`,

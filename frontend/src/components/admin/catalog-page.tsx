@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { RequestError } from "@/components/common/request-error";
 import { useRemoteData } from "@/hooks/use-remote-data";
 import { apiFetchCatalogoAdmin } from "@/lib/api";
@@ -11,24 +10,9 @@ import { Cursos } from "./cursos";
 import { Usuarios } from "./usuarios";
 import { Semestres } from "./semestres";
 import { Configuracion } from "./configuracion";
+import { AdminNavigation, type AdminSection } from "./admin-navigation";
 
-export type AdminSection =
-  | "resumen"
-  | "usuarios"
-  | "cursos"
-  | "semestres"
-  | "asignaciones"
-  | "configuracion";
-
-const sections: AdminSection[] = [
-  "usuarios",
-  "cursos",
-  "semestres",
-  "asignaciones",
-  "configuracion",
-];
-
-export function CatalogPage({ section }: { section: AdminSection }) {
+export function CatalogPage({ section }: { section: Exclude<AdminSection, "reportes"> }) {
   const { t } = useI18n();
   const { data, error, loading, reload } = useRemoteData(apiFetchCatalogoAdmin);
 
@@ -42,18 +26,7 @@ export function CatalogPage({ section }: { section: AdminSection }) {
           {t("modules.adminHint")}
         </p>
       </header>
-      <nav aria-label={t("modules.adminNav")} className="flex flex-wrap gap-2">
-        {["resumen" as const, ...sections].map((item) => (
-          <Link
-            key={item}
-            aria-current={section === item ? "page" : undefined}
-            href={item === "resumen" ? "/admin" : `/admin/${item}`}
-            className={`inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium ${section === item ? "bg-brand-100 text-brand-600" : "text-text-secondary hover:bg-background-gray-primary"}`}
-          >
-            {t(`modules.${item}`)}
-          </Link>
-        ))}
-      </nav>
+      <AdminNavigation section={section} />
       {error && (
         <RequestError
           error={error}
