@@ -613,6 +613,19 @@ export async function apiCambiarContrasena(
   }>(res);
 }
 
+async function actualizarActivo(recurso: "semestres" | "usuarios", id: number, activo: boolean) {
+  const res = await request(`/api/admin/${recurso}/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify({ activo }),
+  });
+  return handleResponse<{ ok: boolean }>(res);
+}
+
+export const apiActivarSemestre = (id: number) => actualizarActivo("semestres", id, true);
+export const apiActualizarEstadoUsuario = (id: number, activo: boolean) =>
+  actualizarActivo("usuarios", id, activo);
+
 export async function apiActualizarSemestre(
   semestreId: number,
   payload: {

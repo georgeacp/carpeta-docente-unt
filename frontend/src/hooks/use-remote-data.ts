@@ -9,12 +9,12 @@ export function useRemoteData<T>(load: (signal: AbortSignal) => Promise<T>) {
   const sequence = useRef(0);
   const controller = useRef<AbortController | null>(null);
 
-  const reload = useCallback(async () => {
+  const fetchData = useCallback(async (showLoading: boolean) => {
     const current = ++sequence.current;
     controller.current?.abort();
     const request = new AbortController();
     controller.current = request;
-    setLoading(true);
+    if (showLoading) setLoading(true);
 
     try {
       const value = await load(request.signal);
@@ -31,6 +31,9 @@ export function useRemoteData<T>(load: (signal: AbortSignal) => Promise<T>) {
       if (current === sequence.current && !request.signal.aborted) setLoading(false);
     }
   }, [load]);
+
+  const reload = useCallback(() => fetchData(true), [fetchData]);
+  const refresh = useCallback(() => fetchData(false), [fetchData]);
 
   const cancel = useCallback(() => {
     ++sequence.current;
@@ -52,5 +55,5 @@ export function useRemoteData<T>(load: (signal: AbortSignal) => Promise<T>) {
     setLoading(false);
   }, []);
 
-  return { data, setData, error, loading, reload };
+  return { data, setData, error, loading, reload, refresh };
 }

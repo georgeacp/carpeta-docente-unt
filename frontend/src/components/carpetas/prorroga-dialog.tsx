@@ -39,7 +39,11 @@ function suggestNextWeekLima(isoUtc: string) {
   return extractLimaDateAndTime(plus7.toISOString());
 }
 
-export function ProrrogaDialog({
+export function ProrrogaDialog(props: ProrrogaDialogProps) {
+  return props.isOpen ? <OpenProrrogaDialog {...props} /> : null;
+}
+
+function OpenProrrogaDialog({
   isOpen,
   onOpenChange,
   title,
@@ -47,21 +51,25 @@ export function ProrrogaDialog({
   hitos,
   onSubmit,
 }: ProrrogaDialogProps) {
+  const state = useSubmission();
+
   return (
     <Dialog
       isOpen={isOpen}
-      onOpenChange={onOpenChange}
+      showCloseButton={!state.pending}
+      onOpenChange={(open) => {
+        if (open || !state.pending) onOpenChange(open);
+      }}
       className="max-h-[90vh] overflow-y-auto"
     >
-      {isOpen && (
-        <ProrrogaDialogForm
-          title={title}
-          subtitle={subtitle}
-          hitos={hitos}
-          onClose={() => onOpenChange(false)}
-          onSubmit={onSubmit}
-        />
-      )}
+      <ProrrogaDialogForm
+        title={title}
+        subtitle={subtitle}
+        hitos={hitos}
+        state={state}
+        onClose={() => onOpenChange(false)}
+        onSubmit={onSubmit}
+      />
     </Dialog>
   );
 }
@@ -70,12 +78,14 @@ function ProrrogaDialogForm({
   title,
   subtitle,
   hitos,
+  state,
   onClose,
   onSubmit,
 }: {
   title: string;
   subtitle?: string;
   hitos: ProrrogaHitoOption[];
+  state: ReturnType<typeof useSubmission>;
   onClose: () => void;
   onSubmit: ProrrogaDialogProps["onSubmit"];
 }) {
@@ -88,7 +98,6 @@ function ProrrogaDialogForm({
   const [fecha, setFecha] = useState(sugerido.date);
   const [hora, setHora] = useState(sugerido.time || "23:59");
   const [motivo, setMotivo] = useState("");
-  const state = useSubmission();
 
   const hitoActual = hitos.find((h) => h.codigo === codigo) ?? inicial;
 

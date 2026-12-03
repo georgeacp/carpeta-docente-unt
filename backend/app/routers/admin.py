@@ -5,7 +5,7 @@ import unicodedata
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from zoneinfo import ZoneInfo
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import configuracion, descargas_reportes, prorrogas, reportes
@@ -96,6 +96,10 @@ class CrearSemestreRequest(SolicitudAdmin):
             raise ValueError("La fecha límite no puede ser anterior al término en hora de Perú.")
         self.fecha_limite = self.fecha_limite.astimezone(timezone.utc)
         return self
+
+
+class ActivarRequest(SolicitudAdmin):
+    activo: Literal[True]
 
 
 class ActualizarSemestreRequest(CrearSemestreRequest):
@@ -234,13 +238,13 @@ def crear_semestre(
     current_user: Usuario = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
+    bloquear_escrituras_catalogo(db)
     existente = db.query(Semestre).filter(Semestre.nombre == payload.nombre.strip()).first()
     if existente:
         raise HTTPException(status_code=400, detail="Ya existe un semestre con ese nombre.")
 
     if payload.activo:
-        for s in db.query(Semestre).all():
-            s.activo = False
+        _desactivar_otros_semestres(db)
 
     nuevo = Semestre(
         nombre=payload.nombre.strip(),
@@ -262,6 +266,30 @@ def crear_semestre(
     }
 
 
+@router.patch("/semestres/{semestre_id}")
+def activar_semestre(
+    semestre_id: int,
+    payload: ActivarRequest,
+    _: Usuario = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    bloquear_escrituras_catalogo(db)
+    semestre = db.get(Semestre, semestre_id)
+    if semestre is None:
+        raise HTTPException(status_code=404, detail="Semestre no encontrado.")
+    _desactivar_otros_semestres(db, semestre_id)
+    semestre.activo = payload.activo
+    db.commit()
+    return {"ok": True}
+
+
+def _desactivar_otros_semestres(db, semestre_id: int | None = None):
+    consulta = db.query(Semestre).filter(Semestre.activo.is_(True))
+    if semestre_id is not None:
+        consulta = consulta.filter(Semestre.id != semestre_id)
+    consulta.update({Semestre.activo: False})
+
+
 @router.put("/semestres/{semestre_id}")
 def actualizar_semestre(
     semestre_id: int,
@@ -269,6 +297,7 @@ def actualizar_semestre(
     current_user: Usuario = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
+    bloquear_escrituras_catalogo(db)
     semestre = db.get(Semestre, semestre_id)
     if semestre is None:
         raise HTTPException(status_code=404, detail="Semestre no encontrado.")
@@ -285,8 +314,7 @@ def actualizar_semestre(
         )
 
     if payload.activo:
-        for s in db.query(Semestre).filter(Semestre.id != semestre_id).all():
-            s.activo = False
+        _desactivar_otros_semestres(db, semestre_id)
 
     semestre.nombre = nombre_clean
     semestre.inicio = payload.inicio
@@ -384,6 +412,53 @@ def crear_usuario(
     return {"id": nuevo.id, "nombre": nuevo.nombre, "email": nuevo.email, "rol": nuevo.rol}
 
 
+class EstadoUsuarioRequest(SolicitudAdmin):
+    activo: bool
+
+
+def _validar_estado_usuario(db, usuario: Usuario, current_user: Usuario, activo: bool, rol: str):
+    if usuario.id == current_user.id and (not activo or rol != "admin"):
+        raise HTTPException(
+            status_code=400,
+            detail="No puede desactivar su propia cuenta ni retirar su propio rol de administrador.",
+        )
+
+    pierde_admin = usuario.rol == "admin" and usuario.activo and (not activo or rol != "admin")
+    if pierde_admin:
+        admins_activos = (
+            db.query(Usuario.id)
+            .filter(Usuario.rol == "admin", Usuario.activo.is_(True))
+            .order_by(Usuario.id)
+            .with_for_update()
+            .all()
+        )
+        if not any(admin.id != usuario.id for admin in admins_activos):
+            raise HTTPException(
+                status_code=400,
+                detail="Debe permanecer al menos un administrador activo en el sistema.",
+            )
+
+
+@router.patch("/usuarios/{usuario_id}")
+def actualizar_estado_usuario(
+    usuario_id: int,
+    payload: EstadoUsuarioRequest,
+    current_user: Usuario = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    bloquear_escrituras_catalogo(db)
+    usuario = db.get(Usuario, usuario_id, populate_existing=True)
+    if usuario is None:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+    _validar_estado_usuario(db, usuario, current_user, payload.activo, usuario.rol)
+    desactivando = usuario.activo and not payload.activo
+    usuario.activo = payload.activo
+    if desactivando:
+        rotar_sesion_usuario(db, usuario.id)
+    db.commit()
+    return {"ok": True}
+
+
 @router.put("/usuarios/{usuario_id}")
 def actualizar_usuario(
     usuario_id: int,
@@ -391,7 +466,8 @@ def actualizar_usuario(
     current_user: Usuario = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
-    usuario = db.get(Usuario, usuario_id)
+    bloquear_escrituras_catalogo(db)
+    usuario = db.get(Usuario, usuario_id, populate_existing=True)
     if usuario is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado.")
 
@@ -399,24 +475,7 @@ def actualizar_usuario(
     if db.query(Usuario).filter(Usuario.email == email_clean, Usuario.id != usuario_id).first():
         raise HTTPException(status_code=400, detail="El correo institucional ya se encuentra registrado.")
 
-    if usuario.id == current_user.id and (not payload.activo or payload.rol != "admin"):
-        raise HTTPException(
-            status_code=400,
-            detail="No puede desactivar su propia cuenta ni retirar su propio rol de administrador.",
-        )
-
-    pierde_admin = usuario.rol == "admin" and usuario.activo and (not payload.activo or payload.rol != "admin")
-    if pierde_admin:
-        otros_admins = (
-            db.query(Usuario.id)
-            .filter(Usuario.rol == "admin", Usuario.activo.is_(True), Usuario.id != usuario_id)
-            .count()
-        )
-        if otros_admins == 0:
-            raise HTTPException(
-                status_code=400,
-                detail="Debe permanecer al menos un administrador activo en el sistema.",
-            )
+    _validar_estado_usuario(db, usuario, current_user, payload.activo, payload.rol)
 
     escuela_clean = payload.escuela.strip()
     if escuela_clean != (usuario.escuela or "") and db.query(Asignacion.id).filter_by(docente_id=usuario_id).first() is not None:
@@ -531,6 +590,7 @@ def actualizar_asignacion(
     current_user: Usuario = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
+    bloquear_escrituras_catalogo(db)
     asignacion = db.get(Asignacion, asignacion_id)
     if asignacion is None or asignacion.carpeta is None:
         raise HTTPException(status_code=404, detail="Asignación no encontrada.")
@@ -648,7 +708,7 @@ def crear_plantilla(
     nombre_clean = payload.nombre.strip()
     duplicada = (
         db.query(PlantillaSeccion)
-        .filter(PlantillaSeccion.nombre.ilike(nombre_clean))
+        .filter(func.lower(PlantillaSeccion.nombre) == func.lower(nombre_clean))
         .first()
     )
     if duplicada:
@@ -680,7 +740,7 @@ def actualizar_plantilla(
     nombre_clean = payload.nombre.strip()
     duplicada = (
         db.query(PlantillaSeccion)
-        .filter(PlantillaSeccion.nombre.ilike(nombre_clean), PlantillaSeccion.id != plantilla_id)
+        .filter(func.lower(PlantillaSeccion.nombre) == func.lower(nombre_clean), PlantillaSeccion.id != plantilla_id)
         .first()
     )
     if duplicada:
@@ -725,12 +785,16 @@ def otorgar_prorroga_admin(
                 status_code=400,
                 detail="Indique el hito o la combinación de curso, semestre y código de hito.",
             )
-        configuracion.asegurar(db, payload.curso_id, payload.semestre_id)
-        hito = db.query(HitoEntrega).filter_by(
+        hitos = db.query(HitoEntrega).filter_by(
             curso_id=payload.curso_id,
             semestre_id=payload.semestre_id,
             codigo=payload.hito_codigo,
-        ).first()
+        )
+        hito = hitos.first()
+        if hito is None:
+            bloquear_escrituras_catalogo(db)
+            configuracion.asegurar(db, payload.curso_id, payload.semestre_id)
+            hito = hitos.first()
         if hito is None:
             raise HTTPException(status_code=404, detail="Hito de entrega no encontrado.")
         hito_id = hito.id

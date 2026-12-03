@@ -222,7 +222,7 @@ export function Plantillas({
                       size="xs"
                       appearance="outline"
                       className="min-h-11"
-                      onPress={() => setEditando(p)}
+                      onPress={() => setEditando({ ...p })}
                     >
                       Editar
                     </Button>
@@ -247,7 +247,7 @@ export function Plantillas({
             item={editando}
             onClose={() => setEditando(null)}
             onSaved={() => {
-              setEditando(null);
+              setEditando((actual) => actual === editando ? null : actual);
               onUpdated();
             }}
           />

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from app import ciclo
 from app.core.config import settings
-from app.core.security import create_access_token, get_current_user, get_password_hash
+from app.core.security import create_access_token, get_current_user, get_password_hash, obtener_version_sesion
 from app.db.database import get_db
 from app.db.models import Asignacion, Carpeta, Curso, FormatoOficial, PlantillaSeccion, Semestre, Usuario
 from app.routers import admin, auth
@@ -188,3 +188,48 @@ class AdminCrudTest(unittest.TestCase):
             json={"nombre": "Formato Oficial Test", "descripcion": "Editado", "obligatoria": False, "orden": 1, "tipos_permitidos": "pdf"},
         )
         self.assertEqual(bad_official.status_code, 400)
+
+    def test_quick_activation_changes_only_status_and_keeps_semester_exclusive(self):
+        anterior = self.db.query(Semestre).filter_by(activo=True).one()
+        nuevo = self.client.post("/api/admin/semestres", json={
+            "nombre": "QA-ACTIVAR", "inicio": "2027-01-01", "activo": False,
+        }).json()
+        semestre = self.db.get(Semestre, nuevo["id"])
+        fechas = (semestre.nombre, semestre.inicio, semestre.fin, semestre.fecha_limite)
+        usuario = self.fixture.docente
+        usuario.activo = False
+        datos = (usuario.nombre, usuario.email, usuario.rol, usuario.escuela, usuario.categoria)
+        self.db.commit()
+
+        for recurso, registro in (("semestres", semestre), ("usuarios", usuario)):
+            resultado = self.client.patch(f"/api/admin/{recurso}/{registro.id}", json={"activo": True})
+            self.assertEqual(resultado.status_code, 200, resultado.text)
+            self.db.refresh(registro)
+            self.assertTrue(registro.activo)
+        self.assertFalse(anterior.activo)
+        self.assertEqual((semestre.nombre, semestre.inicio, semestre.fin, semestre.fecha_limite), fechas)
+        self.assertEqual((usuario.nombre, usuario.email, usuario.rol, usuario.escuela, usuario.categoria), datos)
+
+    def test_quick_deactivation_preserves_guards_and_revokes_sessions(self):
+        propia = self.client.patch(f"/api/admin/usuarios/{self.admin.id}", json={"activo": False})
+        self.assertEqual(propia.status_code, 400)
+        docente = self.fixture.docente
+        version = obtener_version_sesion(self.db, docente.id)
+        resultado = self.client.patch(f"/api/admin/usuarios/{docente.id}", json={"activo": False})
+        self.assertEqual(resultado.status_code, 200, resultado.text)
+        self.assertFalse(docente.activo)
+        self.assertEqual(obtener_version_sesion(self.db, docente.id), version + 1)
+
+    def test_template_name_uses_case_insensitive_literal_equality(self):
+        datos = {"obligatoria": False, "orden": 20, "tipos_permitidos": "pdf"}
+
+        def crear(nombre):
+            return self.client.post("/api/admin/plantillas", json={**datos, "nombre": nombre})
+
+        self.assertEqual(crear("Informe A").status_code, 200)
+        self.assertEqual(crear("Informe _").status_code, 200)
+        self.assertEqual(crear("informe a").status_code, 400)
+        otra = crear("Informe B").json()
+        url = f"/api/admin/plantillas/{otra['id']}"
+        self.assertEqual(self.client.put(url, json={**datos, "nombre": "informe a"}).status_code, 400)
+        self.assertEqual(self.client.put(url, json={**datos, "nombre": "Informe %"}).status_code, 200)

@@ -150,3 +150,72 @@ class ProrrogasTest(unittest.TestCase):
         self.assertTrue(entrega1.tardia)
         entrega2 = self.fixture.enviar(0)
         self.assertFalse(entrega2.tardia)
+
+    def test_general_extensions_preserve_deadline_at_final_approval(self):
+        carpeta = self.fixture.carpeta
+        asignacion = carpeta.asignacion
+        abierta = Carpeta(asignacion=Asignacion(
+            docente_id=self.fixture.otro.id,
+            curso_id=asignacion.curso_id,
+            semestre_id=asignacion.semestre_id,
+            seccion="B",
+        ))
+        self.db.add(abierta)
+        self.db.flush()
+        ciclo.inicializar_carpeta(self.db, abierta)
+        self.db.commit()
+
+        cierre = self.fixture.hitos[2]
+        primera_fecha = datetime.fromisoformat(cierre["fecha_limite"]) + timedelta(days=1)
+
+        def otorgar(fecha):
+            return prorrogas.otorgar_prorroga(
+                self.db, hito_id=cierre["id"], fecha_limite_nueva=fecha,
+                motivo="Nueva fecha de cierre", usuario=self.admin,
+            )
+
+        primera = otorgar(primera_fecha)
+        self.fixture.completar(cierre)
+        entrega = self.fixture.enviar(2)
+        self.fixture.evaluar(entrega)
+        ciclo.concluir(self.db, entrega.id, self.fixture.director)
+
+        segunda_fecha = primera_fecha + timedelta(days=1)
+        segunda = otorgar(segunda_fecha)
+        aprobada = ciclo.consultar(self.db, carpeta)
+        vigente = ciclo.consultar(self.db, abierta)
+        self.assertEqual(aprobada["hitos"][2]["fecha_limite"], primera_fecha.isoformat())
+        self.assertEqual(vigente["hitos"][2]["fecha_limite"], segunda_fecha.isoformat())
+        self.assertEqual([p["id"] for p in aprobada["prorrogas"]], [primera.id])
+        self.assertEqual([p["id"] for p in vigente["prorrogas"]], [segunda.id, primera.id])
+        self.assertEqual(prorrogas.fecha_limite_vigente(self.db, entrega.hito, carpeta.id)[0], primera_fecha)
+
+    def test_history_scopes_general_extensions_and_keeps_superseded_records(self):
+        carpeta = self.fixture.carpeta
+        hito = self.db.get(prorrogas.HitoEntrega, self.fixture.hitos[0]["id"])
+        otro_curso = Curso(codigo="QA-OTRO", nombre="Otro curso", escuela="Sistemas")
+        self.db.add(otro_curso)
+        self.db.flush()
+        otro_hito = prorrogas.HitoEntrega(
+            codigo=hito.codigo, nombre=hito.nombre, fecha_limite=hito.fecha_limite,
+            curso_id=otro_curso.id, semestre_id=hito.semestre_id, orden=hito.orden,
+        )
+        self.db.add(otro_hito)
+        self.db.commit()
+
+        nueva = prorrogas.utc(hito.fecha_limite) + timedelta(days=1)
+        ids = []
+        for objetivo in (hito, otro_hito):
+            prorroga = prorrogas.otorgar_prorroga(
+                self.db, hito_id=objetivo.id, fecha_limite_nueva=nueva,
+                motivo="Prórroga de prueba", usuario=self.admin,
+            )
+            ids.append(prorroga.id)
+        hito.fecha_limite = nueva + timedelta(days=1)
+        self.db.commit()
+
+        self.assertEqual([p["id"] for p in prorrogas.listar_prorrogas(self.db, carpeta_id=carpeta.id)], ids[:1])
+        self.assertEqual({p["id"] for p in prorrogas.listar_prorrogas(self.db)}, set(ids))
+        detalle = ciclo.consultar(self.db, carpeta)
+        self.assertFalse(detalle["hitos"][0]["prorrogada"])
+        self.assertEqual([p["id"] for p in detalle["prorrogas"]], ids[:1])

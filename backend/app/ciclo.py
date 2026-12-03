@@ -99,7 +99,7 @@ def consultar(db, carpeta):
     prorrogas_carpeta = []
     hitos_data = []
     for h in hitos:
-        fecha_vigente, lista_prorrogas = plazos.get(h.id, (_utc(h.fecha_limite), []))
+        fecha_vigente, prorroga_efectiva, lista_prorrogas = plazos[h.id]
         prorrogas_carpeta.extend(lista_prorrogas)
         hitos_data.append({
             "id": h.id,
@@ -107,7 +107,7 @@ def consultar(db, carpeta):
             "nombre": h.nombre,
             "fecha_limite": fecha_vigente.isoformat(),
             "fecha_limite_original": _utc(h.fecha_limite).isoformat(),
-            "prorrogada": bool(lista_prorrogas),
+            "prorrogada": prorroga_efectiva is not None,
             "item_ids": [r.plantilla_id for r in h.requisitos],
         })
     prorrogas_carpeta.sort(key=lambda p: (_utc(p.creada_en), p.id), reverse=True)

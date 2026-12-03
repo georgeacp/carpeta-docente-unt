@@ -1,3 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
+from tempfile import TemporaryDirectory
+from threading import Barrier
 import os
 import unittest
 
@@ -7,7 +10,12 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.core.config import DEMO_PASSWORD
-from app.core.security import get_password_hash
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from app.core.security import get_password_hash, obtener_version_sesion, rotar_sesion_usuario
+from app.db.base import Base
+from app.db.models import Usuario
 from app.db.database import get_db
 from app.routers import auth
 import test_ciclo as fixtures
@@ -77,3 +85,30 @@ class AuthPasswordsTest(unittest.TestCase):
         out = self.client.post("/api/auth/logout", headers={"Authorization": f"Bearer {token3}"})
         self.assertEqual(out.status_code, 200)
         self.assertEqual(self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token3}"}).status_code, 401)
+
+    def test_concurrent_rotations_increment_even_when_session_row_is_missing(self):
+        with TemporaryDirectory() as root:
+            engine = create_engine(f"sqlite:///{root}/rotaciones.db")
+            Base.metadata.create_all(engine)
+            with Session(engine) as db:
+                usuario = Usuario(nombre="QA", email="rotacion@example.test", password_hash="test")
+                db.add(usuario)
+                db.commit()
+                usuario_id = usuario.id
+
+            def rotar(barrera):
+                with Session(engine) as db:
+                    obtener_version_sesion(db, usuario_id)
+                    barrera.wait(timeout=5)
+                    version = rotar_sesion_usuario(db, usuario_id)
+                    db.commit()
+                    return version
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                for versiones in ([2, 3], [4, 5]):
+                    barrera = Barrier(2)
+                    tareas = [pool.submit(rotar, barrera) for _ in range(2)]
+                    self.assertEqual(sorted(tarea.result(timeout=10) for tarea in tareas), versiones)
+            with Session(engine) as db:
+                self.assertEqual(obtener_version_sesion(db, usuario_id), 5)
+            engine.dispose()

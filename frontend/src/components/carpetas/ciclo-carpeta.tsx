@@ -224,7 +224,7 @@ export function CicloCarpeta({
         {Boolean(ciclo.prorrogas?.length) && (
           <details className="rounded-lg border border-card-border p-3 text-sm text-text-secondary">
             <summary className="cursor-pointer font-medium text-text-primary focus-visible:outline-2 focus-visible:outline-brand-500">
-              Prórrogas vigentes ({ciclo.prorrogas?.length})
+              Historial de prórrogas ({ciclo.prorrogas?.length})
             </summary>
             <ul className="mt-3 divide-y divide-card-border text-xs">
               {ciclo.prorrogas?.map((p) => (

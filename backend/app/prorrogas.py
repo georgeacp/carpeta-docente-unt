@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from app.configuracion import utc
 from app.db.ciclo import CicloCarpeta, Entrega, HitoEntrega, ProrrogaHito
-from app.db.models import Carpeta, Curso, HistorialAccion, Usuario
+from app.db.models import Asignacion, Carpeta, Curso, HistorialAccion, Usuario
 
 LIMA = ZoneInfo("America/Lima")
 
@@ -62,13 +62,32 @@ def _resolver_plazo(hito: HitoEntrega, lista: list[ProrrogaHito]) -> tuple[datet
     return base, None
 
 
+def _aprobada_en(db, carpeta_id: int) -> datetime | None:
+    return db.scalar(
+        select(Entrega.dictaminada_en)
+        .join(HitoEntrega, Entrega.hito_id == HitoEntrega.id)
+        .where(Entrega.carpeta_id == carpeta_id, Entrega.estado == "aprobada", HitoEntrega.codigo == "cierre")
+        .order_by(Entrega.dictaminada_en.desc())
+        .limit(1)
+    )
+
+
+def _hasta_aprobacion(lista: list[ProrrogaHito], aprobada_en: datetime | None) -> list[ProrrogaHito]:
+    if aprobada_en is None:
+        return lista
+    return [p for p in lista if p.carpeta_id is not None or utc(p.creada_en) <= utc(aprobada_en)]
+
+
 def fecha_limite_vigente(db, hito: HitoEntrega, carpeta_id: int | None = None) -> tuple[datetime, ProrrogaHito | None]:
-    return _resolver_plazo(hito, prorrogas_aplicables(db, hito.id, carpeta_id))
+    lista = prorrogas_aplicables(db, hito.id, carpeta_id)
+    if carpeta_id is not None and lista:
+        lista = _hasta_aprobacion(lista, _aprobada_en(db, carpeta_id))
+    return _resolver_plazo(hito, lista)
 
 
 def plazos_vigentes_carpeta(
     db, carpeta: Carpeta, hitos: list[HitoEntrega]
-) -> dict[int, tuple[datetime, list[ProrrogaHito]]]:
+) -> dict[int, tuple[datetime, ProrrogaHito | None, list[ProrrogaHito]]]:
     if not hitos:
         return {}
     hito_ids = [h.id for h in hitos]
@@ -86,11 +105,12 @@ def plazos_vigentes_carpeta(
             .order_by(ProrrogaHito.creada_en.asc(), ProrrogaHito.id.asc())
         )
     )
+    registros = _hasta_aprobacion(registros, _aprobada_en(db, carpeta.id)) if registros else registros
     agrupadas: dict[int, list[ProrrogaHito]] = {h.id: [] for h in hitos}
     for registro in registros:
         agrupadas[registro.hito_id].append(registro)
     return {
-        h.id: (_resolver_plazo(h, agrupadas[h.id])[0], agrupadas[h.id])
+        h.id: (*_resolver_plazo(h, agrupadas[h.id]), agrupadas[h.id])
         for h in hitos
     }
 
@@ -112,6 +132,11 @@ def otorgar_prorroga(
     if len(motivo_limpio) < 5 or len(motivo_limpio) > 1000:
         raise ErrorCiclo("Indique un motivo de prórroga entre 5 y 1000 caracteres.", 400)
 
+    # SQLite no admite FOR UPDATE; reserva la escritura antes de leer.
+    if db.get_bind().dialect.name == "sqlite":
+        conexion = db.connection()
+        if not conexion.connection.driver_connection.in_transaction:
+            conexion.exec_driver_sql("BEGIN IMMEDIATE")
     hito = db.get(HitoEntrega, hito_id)
     if hito is None:
         raise ErrorCiclo("Hito de entrega no encontrado.", 404)
@@ -132,7 +157,7 @@ def otorgar_prorroga(
             raise ErrorCiclo("Carpeta docente no encontrada.", 404)
         if (carpeta.asignacion.curso_id, carpeta.asignacion.semestre_id) != (hito.curso_id, hito.semestre_id):
             raise ErrorCiclo("El hito no corresponde al curso y semestre de la carpeta.", 400)
-        control = db.get(CicloCarpeta, carpeta.id)
+        control = db.get(CicloCarpeta, carpeta.id, populate_existing=True, with_for_update=True)
         if control and control.estado == "aprobada":
             raise ErrorCiclo("No se puede prorrogar una carpeta ya aprobada definitivamente.", 409)
         ya_aprobado = (
@@ -144,22 +169,26 @@ def otorgar_prorroga(
             raise ErrorCiclo("Este hito ya tiene una entrega aprobada para esta carpeta.", 409)
         carpetas_afectadas = [carpeta]
     else:
-        from app.db.models import Asignacion
-
-        candidatas = list(
-            db.scalars(
-                select(Carpeta)
-                .join(Carpeta.asignacion)
-                .outerjoin(CicloCarpeta, CicloCarpeta.carpeta_id == Carpeta.id)
-                .where(
-                    Asignacion.curso_id == hito.curso_id,
-                    Asignacion.semestre_id == hito.semestre_id,
-                    (CicloCarpeta.estado.is_(None) | (CicloCarpeta.estado != "aprobada")),
-                )
-            )
+        ids_carpetas = select(Carpeta.id).join(Carpeta.asignacion).where(
+            Asignacion.curso_id == hito.curso_id,
+            Asignacion.semestre_id == hito.semestre_id,
         )
-        carpetas_afectadas = candidatas
+        # Coordina el registro de la prórroga con el dictamen final de cada ciclo.
+        db.scalars(
+            select(CicloCarpeta.carpeta_id)
+            .where(CicloCarpeta.carpeta_id.in_(ids_carpetas))
+            .order_by(CicloCarpeta.carpeta_id)
+            .with_for_update()
+        ).all()
+        carpetas_afectadas = list(db.scalars(
+            select(Carpeta)
+            .where(Carpeta.id.in_(ids_carpetas))
+            .outerjoin(CicloCarpeta, CicloCarpeta.carpeta_id == Carpeta.id)
+            .where(CicloCarpeta.estado.is_(None) | (CicloCarpeta.estado != "aprobada"))
+        ))
 
+    # Bloqueo compartido por ambos alcances, incluso cuando no hay carpetas.
+    db.refresh(hito, with_for_update={"key_share": True})
     vigente, _ = fecha_limite_vigente(db, hito, carpeta_id)
     nueva_utc = utc(fecha_limite_nueva)
     if nueva_utc <= vigente:
@@ -220,8 +249,16 @@ def listar_prorrogas(
     if semestre_id is not None:
         consulta = consulta.where(HitoEntrega.semestre_id == semestre_id)
     if carpeta_id is not None:
+        carpeta = db.get(Carpeta, carpeta_id)
+        if carpeta is None:
+            return []
         consulta = consulta.where(
-            ProrrogaHito.carpeta_id.is_(None) | (ProrrogaHito.carpeta_id == carpeta_id)
+            (ProrrogaHito.carpeta_id == carpeta_id)
+            | (
+                ProrrogaHito.carpeta_id.is_(None)
+                & (HitoEntrega.curso_id == carpeta.asignacion.curso_id)
+                & (HitoEntrega.semestre_id == carpeta.asignacion.semestre_id)
+            )
         )
     registros = db.scalars(consulta.order_by(ProrrogaHito.creada_en.desc(), ProrrogaHito.id.desc())).all()
     return [_serializar(p) for p in registros]

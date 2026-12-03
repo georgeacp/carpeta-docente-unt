@@ -5,6 +5,8 @@ import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.dialects.postgresql import insert as insert_postgresql
+from sqlalchemy.dialects.sqlite import insert as insert_sqlite
 from sqlalchemy.orm import Session
 
 from app.core.config import DEMO_PASSWORD, settings
@@ -58,14 +60,16 @@ def obtener_version_sesion(db: Session, usuario_id: int) -> int:
 
 def rotar_sesion_usuario(db: Session, usuario_id: int) -> int:
     ahora = datetime.now(timezone.utc)
-    registro = db.get(SesionUsuario, usuario_id)
-    if registro is None:
-        registro = SesionUsuario(usuario_id=usuario_id, version_token=2, actualizada_en=ahora)
-        db.add(registro)
-    else:
-        registro.version_token += 1
-        registro.actualizada_en = ahora
     db.flush()
+    insertar = insert_sqlite if db.get_bind().dialect.name == "sqlite" else insert_postgresql
+    # La inserción y el incremento bajo bloqueo forman una sola operación.
+    consulta = insertar(SesionUsuario).values(
+        usuario_id=usuario_id, version_token=2, actualizada_en=ahora,
+    ).on_conflict_do_update(
+        index_elements=[SesionUsuario.usuario_id],
+        set_={"version_token": SesionUsuario.version_token + 1, "actualizada_en": ahora},
+    ).returning(SesionUsuario)
+    registro = db.scalars(consulta, execution_options={"populate_existing": True}).one()
     return registro.version_token
 
 

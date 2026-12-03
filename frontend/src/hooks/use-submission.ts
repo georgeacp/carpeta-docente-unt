@@ -8,12 +8,14 @@ export function useSubmission() {
   const [error, setError] = useState("");
   const [completed, setCompleted] = useState(false);
 
+  const clearError = () => setError("");
+
   const run = async (operation: () => Promise<void>) => {
     if (locked.current) return;
 
     locked.current = true;
     setPending(true);
-    setError("");
+    clearError();
     setCompleted(false);
 
     try {
@@ -27,5 +29,5 @@ export function useSubmission() {
     }
   };
 
-  return { pending, error, completed, run };
+  return { pending, error, completed, clearError, run };
 }

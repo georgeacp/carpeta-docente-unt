@@ -68,7 +68,10 @@ export default function SecurityPage() {
                 autoComplete="current-password"
                 required
                 value={actual}
-                onChange={(e) => setActual(e.target.value)}
+                onChange={(e) => {
+                  setActual(e.target.value);
+                  state.clearError();
+                }}
                 className={inputClass}
               />
             </div>
@@ -86,7 +89,10 @@ export default function SecurityPage() {
                 required
                 minLength={12}
                 value={nueva}
-                onChange={(e) => setNueva(e.target.value)}
+                onChange={(e) => {
+                  setNueva(e.target.value);
+                  state.clearError();
+                }}
                 className={inputClass}
               />
             </div>
@@ -104,7 +110,10 @@ export default function SecurityPage() {
                 required
                 minLength={12}
                 value={confirmacion}
-                onChange={(e) => setConfirmacion(e.target.value)}
+                onChange={(e) => {
+                  setConfirmacion(e.target.value);
+                  state.clearError();
+                }}
                 className={inputClass}
               />
             </div>

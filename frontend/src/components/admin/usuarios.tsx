@@ -23,6 +23,7 @@ import {
 import {
   CatalogoAdmin,
   Usuario,
+  apiActualizarEstadoUsuario,
   apiActualizarUsuario,
   apiCrearUsuario,
   apiRestablecerContrasenaUsuario,
@@ -72,22 +73,11 @@ export function Usuarios({
     });
   };
 
-  const toggleActivo = async (u: Usuario) => {
+  const cambiarEstadoUsuario = async (u: Usuario) => {
     try {
-      const nuevoEstado = !(u.activo ?? true);
-      await apiActualizarUsuario(u.id, {
-        nombre: u.nombre,
-        email: u.email,
-        rol: u.rol,
-        escuela: u.escuela,
-        categoria: u.categoria ?? "Docente Ordinario",
-        activo: nuevoEstado,
-      });
-      toast.success(
-        nuevoEstado
-          ? `Cuenta de ${u.nombre} activada.`
-          : `Cuenta de ${u.nombre} desactivada.`,
-      );
+      const activo = !(u.activo ?? true);
+      await apiActualizarEstadoUsuario(u.id, activo);
+      toast.success(`Cuenta de ${u.nombre} ${activo ? "activada" : "desactivada"}.`);
       onUpdated();
     } catch (error) {
       toast.error(
@@ -276,7 +266,7 @@ export function Usuarios({
                         appearance="outline"
                         className="min-h-11"
                         isDisabled={esCuentaPropia && activo}
-                        onPress={() => void toggleActivo(u)}
+                        onPress={() => void cambiarEstadoUsuario(u)}
                       >
                         {activo ? "Desactivar" : "Activar"}
                       </Button>

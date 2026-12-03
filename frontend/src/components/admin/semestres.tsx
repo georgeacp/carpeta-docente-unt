@@ -18,6 +18,7 @@ import {
 } from "@/components/tailgrids/core/table";
 import {
   CatalogoAdmin,
+  apiActivarSemestre,
   apiActualizarSemestre,
   apiCrearSemestre,
 } from "@/lib/api";
@@ -95,13 +96,7 @@ export function Semestres({
 
   const activarRapido = async (item: SemestreItem) => {
     try {
-      await apiActualizarSemestre(item.id, {
-        nombre: item.nombre,
-        inicio: item.inicio,
-        fin: item.fin,
-        fecha_limite: item.fecha_limite,
-        activo: true,
-      });
+      await apiActivarSemestre(item.id);
       toast.success(`Semestre ${item.nombre} activado.`);
       onUpdated();
     } catch (error) {

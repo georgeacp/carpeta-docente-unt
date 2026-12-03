@@ -95,6 +95,7 @@ function ConfigurationLoader({
   catalogo: CatalogoAdmin;
 }) {
   const { t } = useI18n();
+  const [editorRevision, setEditorRevision] = useState(0);
   const [prorrogaOpen, setProrrogaOpen] = useState(false);
 
   const load = useCallback(
@@ -107,10 +108,11 @@ function ConfigurationLoader({
     [curso, semestre],
   );
 
-  const { data, error, loading, reload, setData } = useRemoteData(load);
+  const { data, error, loading, reload, refresh, setData } = useRemoteData(load);
   const {
     data: prorrogas,
     loading: loadingProrrogas,
+    error: errorProrrogas,
     reload: reloadProrrogas,
   } = useRemoteData(loadProrrogas);
 
@@ -135,11 +137,12 @@ function ConfigurationLoader({
         data && (
           <>
             <ConfigurationEditor
-              key={data.version}
+              key={editorRevision}
               initial={data}
               catalogo={catalogo}
               onSaved={(value) => {
                 setData(value);
+                setEditorRevision((revision) => revision + 1);
                 toast.success(t("modules.saved"));
               }}
             />
@@ -163,6 +166,8 @@ function ConfigurationLoader({
               </div>
               {loadingProrrogas ? (
                 <p className="text-sm text-text-secondary">{t("common.loading")}</p>
+              ) : errorProrrogas ? (
+                <RequestError error={errorProrrogas} onRetry={reloadProrrogas} />
               ) : !prorrogas?.length ? (
                 <p className="text-sm text-text-tertiary">
                   No se han registrado prórrogas para este curso y semestre.
@@ -202,10 +207,15 @@ function ConfigurationLoader({
                 title="Otorgar prórroga al curso y semestre"
                 subtitle="La prórroga se aplicará a todas las carpetas no aprobadas del curso en este semestre."
                 hitos={data.hitos.map((h) => ({
-                  id: h.id,
-                  codigo: h.codigo,
-                  nombre: h.nombre,
-                  fecha_limite: h.fecha_limite,
+                  ...h,
+                  fecha_limite: (prorrogas ?? []).reduce(
+                    (vigente, prorroga) =>
+                      prorroga.alcance === "curso_semestre" && prorroga.hito_codigo === h.codigo &&
+                      Date.parse(prorroga.fecha_limite_nueva) > Date.parse(vigente)
+                        ? prorroga.fecha_limite_nueva
+                        : vigente,
+                    h.fecha_limite,
+                  ),
                 }))}
                 onSubmit={async ({ hitoId, hitoCodigo, fechaLimiteNueva, motivo }) => {
                   await apiCrearProrrogaAdmin({
@@ -218,8 +228,8 @@ function ConfigurationLoader({
                     motivo,
                   });
                   toast.success("Prórroga registrada correctamente.");
-                  reload();
-                  reloadProrrogas();
+                  void refresh();
+                  void reloadProrrogas();
                 }}
               />
             </Card>
@@ -246,7 +256,17 @@ function ConfigurationEditor({
   onSaved: (value: ConfiguracionCurso) => void;
 }) {
   const { t } = useI18n();
+  const [base] = useState(initial);
   const [hitos, setHitos] = useState(initial.hitos);
+  // Una prórroga puede persistir los hitos predeterminados. Adopta esa versión
+  // solo si la configuración que originó el borrador sigue siendo la misma.
+  const mismosHitos = base.hitos.every((h, index) => {
+    const actual = initial.hitos[index];
+    return actual && h.codigo === actual.codigo && Date.parse(h.fecha_limite) === Date.parse(actual.fecha_limite) &&
+      h.item_ids.length === actual.item_ids.length && h.item_ids.every((id) => actual.item_ids.includes(id));
+  });
+  const version = base.version === 0 && initial.version === 1 &&
+    base.hitos.length === initial.hitos.length && mismosHitos ? initial.version : base.version;
   const state = useSubmission();
   const vigentes = new Set(initial.plantilla_ids ?? catalogo.plantillas.map((item) => item.id));
   const anteriores = new Set(initial.hitos.flatMap((hito) => hito.item_ids));
@@ -259,7 +279,7 @@ function ConfigurationEditor({
       onSubmit={(e) => {
         e.preventDefault();
         void state.run(async () =>
-          onSaved(await apiGuardarConfiguracion({ ...initial, hitos })),
+          onSaved(await apiGuardarConfiguracion({ ...initial, version, hitos })),
         );
       }}
     >

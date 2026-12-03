@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useI18n } from "@/context/i18n-context";
 import { AdminForm } from "./admin-form";
 import { useSubmission } from "@/hooks/use-submission";
@@ -66,6 +66,7 @@ export function Asignaciones({
 
   const [editando, setEditando] = useState<CarpetaSummary | null>(null);
   const [anulando, setAnulando] = useState<CarpetaSummary | null>(null);
+  const prorrogaRequest = useRef(0);
   const [prorrogaTarget, setProrrogaTarget] = useState<{
     carpeta: CarpetaSummary;
     hitos: ProrrogaHitoOption[];
@@ -95,11 +96,13 @@ export function Asignaciones({
   };
 
   const abrirProrroga = async (carpeta: CarpetaSummary) => {
+    const solicitud = ++prorrogaRequest.current;
     try {
       const config = await apiFetchConfiguracion(
         carpeta.curso.id,
         carpeta.semestre.id,
       );
+      if (solicitud !== prorrogaRequest.current) return;
       setProrrogaTarget({
         carpeta,
         hitos: config.hitos.map((h) => ({
@@ -110,6 +113,7 @@ export function Asignaciones({
         })),
       });
     } catch (error) {
+      if (solicitud !== prorrogaRequest.current) return;
       toast.error(
         error instanceof Error
           ? error.message
@@ -305,7 +309,7 @@ export function Asignaciones({
                           appearance="outline"
                           className="min-h-11"
                           isDisabled={a.bloqueada}
-                          onPress={() => setEditando(a)}
+                          onPress={() => setEditando({ ...a })}
                         >
                           Editar
                         </Button>
@@ -324,7 +328,7 @@ export function Asignaciones({
                           appearance="outline"
                           className="min-h-11"
                           isDisabled={a.bloqueada || tieneEvidencia}
-                          onPress={() => setAnulando(a)}
+                          onPress={() => setAnulando({ ...a })}
                         >
                           Anular
                         </Button>
@@ -351,7 +355,7 @@ export function Asignaciones({
             docentes={docentes.filter((d) => d.escuela === editando.curso.escuela)}
             onClose={() => setEditando(null)}
             onSaved={() => {
-              setEditando(null);
+              setEditando((actual) => actual === editando ? null : actual);
               onUpdated();
             }}
           />
@@ -370,7 +374,7 @@ export function Asignaciones({
             item={anulando}
             onClose={() => setAnulando(null)}
             onDeleted={() => {
-              setAnulando(null);
+              setAnulando((actual) => actual === anulando ? null : actual);
               onUpdated();
             }}
           />
