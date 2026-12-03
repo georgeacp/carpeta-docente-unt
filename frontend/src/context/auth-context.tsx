@@ -12,6 +12,7 @@ interface AuthContextType {
   loginWithDemoAccount: (rol: "docente" | "revisor" | "admin") => Promise<void>;
   logout: () => void;
   refreshUsuario: (signal?: AbortSignal) => Promise<void>;
+  updateSessionToken: (token: string, updatedUser?: Usuario) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -65,11 +66,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = () => navigate(() => {
+    const token = localStorage.getItem("unt_jwt_token");
+    if (token && token !== "qa-token") {
+      fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        keepalive: true,
+      }).catch(() => {});
+    }
     localStorage.removeItem("unt_jwt_token");
     localStorage.removeItem("unt_user");
     setUsuario(null);
     router.push("/login");
   });
+
+  const updateSessionToken = useCallback((token: string, updatedUser?: Usuario) => {
+    localStorage.setItem("unt_jwt_token", token);
+    if (updatedUser) {
+      localStorage.setItem("unt_user", JSON.stringify(updatedUser));
+      setUsuario(updatedUser);
+    }
+  }, []);
 
   const refreshUsuario = useCallback(async (signal?: AbortSignal) => {
     const token = localStorage.getItem("unt_jwt_token");
@@ -90,6 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginWithDemoAccount,
         logout,
         refreshUsuario,
+        updateSessionToken,
       }}
     >
       {children}

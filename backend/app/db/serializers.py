@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from app.db.models import Carpeta
-from app.db.ciclo import CicloCarpeta
+from app.db.ciclo import CicloCarpeta, HitoEntrega
 from sqlalchemy.orm import object_session
 from app.catalogo import secciones_vigentes
 
@@ -38,9 +38,18 @@ def serialize_carpeta_summary(carpeta: Carpeta) -> dict:
     fecha_limite = semestre.fecha_limite
     if fecha_limite and fecha_limite.tzinfo is None:
         fecha_limite = fecha_limite.replace(tzinfo=timezone.utc)
+    db = object_session(carpeta)
+    if db is not None:
+        hito_cierre = db.query(HitoEntrega).filter_by(
+            curso_id=asignacion.curso_id, semestre_id=asignacion.semestre_id, codigo="cierre"
+        ).first()
+        if hito_cierre is not None:
+            from app.prorrogas import fecha_limite_vigente
+            cierre_vigente, _ = fecha_limite_vigente(db, hito_cierre, carpeta.id)
+            if fecha_limite is None or cierre_vigente > fecha_limite:
+                fecha_limite = cierre_vigente
     vencida = bool(fecha_limite and now > fecha_limite and porcentaje_entrega < 100)
 
-    db = object_session(carpeta)
     control = db.get(CicloCarpeta, carpeta.id) if db else None
     estado_ciclo = control.estado if control else "borrador"
     from app.seguimiento import indicadores

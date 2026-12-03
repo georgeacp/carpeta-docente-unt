@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import DEMO_PASSWORD, settings
 from app.db import database
+from app.db.ciclo import SesionUsuario
 from app.db.models import Usuario
 
 security_scheme = HTTPBearer(auto_error=False)
@@ -38,11 +39,42 @@ def _token_store() -> str:
     return f"{database.ACTIVE_DB_ENGINE}:{database.ACTIVE_STORE_ID}"
 
 
+def validar_politica_contrasena(password: str, *, allow_demo: bool = False) -> None:
+    if not allow_demo and (len(password) < 12 or password.strip() in {"", DEMO_PASSWORD}):
+        raise HTTPException(
+            status_code=400,
+            detail="Indique una contraseña de al menos 12 caracteres que no sea la de demostración.",
+        )
+    if allow_demo and not password:
+        raise HTTPException(status_code=400, detail="Indique una contraseña válida.")
+    if len(password.encode("utf-8")) > 72:
+        raise HTTPException(status_code=400, detail="La contraseña supera el tamaño permitido.")
+
+
+def obtener_version_sesion(db: Session, usuario_id: int) -> int:
+    registro = db.get(SesionUsuario, usuario_id)
+    return registro.version_token if registro else 1
+
+
+def rotar_sesion_usuario(db: Session, usuario_id: int) -> int:
+    ahora = datetime.now(timezone.utc)
+    registro = db.get(SesionUsuario, usuario_id)
+    if registro is None:
+        registro = SesionUsuario(usuario_id=usuario_id, version_token=2, actualizada_en=ahora)
+        db.add(registro)
+    else:
+        registro.version_token += 1
+        registro.actualizada_en = ahora
+    db.flush()
+    return registro.version_token
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + (
         expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
+    to_encode.setdefault("tv", 1)
     to_encode.update({"store": _token_store(), "exp": expire})
     return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
@@ -87,15 +119,19 @@ def get_current_user(
         )
 
     user = db.query(Usuario).filter(Usuario.id == user_id, Usuario.activo == True).first()
+    token_version = payload.get("tv")
     if (
         not user
         or payload.get("email") != user.email
         or payload.get("rol") != user.rol
+        or not isinstance(token_version, int)
+        or isinstance(token_version, bool)
+        or token_version != obtener_version_sesion(db, user.id)
         or (not settings.demo_enabled and usa_contrasena_demo(user.password_hash))
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Usuario no encontrado o inactivo.",
+            detail="Sesión expirada o revocada. Inicie sesión nuevamente.",
         )
     return user
 

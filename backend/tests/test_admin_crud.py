@@ -1,0 +1,190 @@
+import os
+import unittest
+from datetime import date, datetime, timezone
+
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from fastapi.testclient import TestClient
+
+from app import ciclo
+from app.core.config import settings
+from app.core.security import create_access_token, get_current_user, get_password_hash
+from app.db.database import get_db
+from app.db.models import Asignacion, Carpeta, Curso, FormatoOficial, PlantillaSeccion, Semestre, Usuario
+from app.routers import admin, auth
+import test_ciclo as fixtures
+
+
+class AdminCrudTest(unittest.TestCase):
+    def setUp(self):
+        self.fixture = fixtures.CicloTest()
+        self.fixture.setUp()
+        self.db = self.fixture.db
+        self.admin = Usuario(
+            nombre="Admin QA",
+            email="admin-crud@example.test",
+            password_hash=get_password_hash("clave-admin-segura-1234"),
+            rol="admin",
+            escuela="Sistemas",
+        )
+        self.db.add(self.admin)
+        self.db.commit()
+        app = FastAPI()
+        app.include_router(admin.router)
+        app.include_router(auth.router)
+
+        @app.exception_handler(ciclo.ErrorCiclo)
+        async def error_ciclo(request, exc):
+            return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
+
+        app.dependency_overrides[get_db] = lambda: self.db
+        app.dependency_overrides[get_current_user] = lambda: self.admin
+        self.client = TestClient(app)
+
+    def tearDown(self):
+        self.client.close()
+        self.fixture.tearDown()
+
+    def test_semestre_auto_four_months_and_update(self):
+        # 31 Oct + 4 meses -> 28 Feb (no bisiesto) y 29 Feb (bisiesto)
+        r1 = self.client.post("/api/admin/semestres", json={"nombre": "2026-OCT", "inicio": "2026-10-31", "activo": False})
+        self.assertEqual(r1.status_code, 200, r1.text)
+        self.assertEqual(r1.json()["fin"], "2027-02-28")
+
+        r2 = self.client.post("/api/admin/semestres", json={"nombre": "2027-OCT", "inicio": "2027-10-31", "activo": True})
+        self.assertEqual(r2.status_code, 200, r2.text)
+        self.assertEqual(r2.json()["fin"], "2028-02-29")
+
+        # Actualizar semestre y activar el primero atómicamente
+        upd = self.client.put(
+            f"/api/admin/semestres/{r1.json()['id']}",
+            json={
+                "nombre": "2026-OCT-MOD",
+                "inicio": "2026-10-31",
+                "fin": "2027-03-05",
+                "fecha_limite": "2027-03-05T23:59:00-05:00",
+                "activo": True,
+            },
+        )
+        self.assertEqual(upd.status_code, 200, upd.text)
+        self.assertTrue(upd.json()["activo"])
+        self.db.refresh(self.db.get(Semestre, r2.json()["id"]))
+        self.assertFalse(self.db.get(Semestre, r2.json()["id"]).activo)
+
+    def test_usuario_crud_protections_and_session_revocation(self):
+        # Auto-desactivación prohibida
+        self_deact = self.client.put(
+            f"/api/admin/usuarios/{self.admin.id}",
+            json={
+                "nombre": self.admin.nombre,
+                "email": self.admin.email,
+                "rol": "admin",
+                "escuela": "Sistemas",
+                "categoria": "Admin",
+                "activo": False,
+            },
+        )
+        self.assertEqual(self_deact.status_code, 400)
+
+        # No cambiar escuela si tiene asignaciones
+        school_change = self.client.put(
+            f"/api/admin/usuarios/{self.fixture.docente.id}",
+            json={
+                "nombre": self.fixture.docente.nombre,
+                "email": self.fixture.docente.email,
+                "rol": "docente",
+                "escuela": "Industrial",
+                "categoria": "Ordinario",
+                "activo": True,
+            },
+        )
+        self.assertEqual(school_change.status_code, 400)
+
+        # Restablecer contraseña revoca token anterior del usuario
+        self.fixture.docente.password_hash = get_password_hash("clave-anterior-docente-123")
+        self.db.commit()
+        old_login = self.client.post("/api/auth/login", json={"email": self.fixture.docente.email, "password": "clave-anterior-docente-123"})
+        self.assertEqual(old_login.status_code, 200, old_login.text)
+        old_token = old_login.json()["access_token"]
+
+        reset = self.client.post(
+            f"/api/admin/usuarios/{self.fixture.docente.id}/restablecer-contrasena",
+            json={"password": "nueva-clave-institucional-2026"},
+        )
+        self.assertEqual(reset.status_code, 200, reset.text)
+
+        self.client.app.dependency_overrides.pop(get_current_user)
+        self.assertEqual(self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {old_token}"}).status_code, 401)
+        new_login = self.client.post("/api/auth/login", json={"email": self.fixture.docente.email, "password": "nueva-clave-institucional-2026"})
+        self.assertEqual(new_login.status_code, 200, new_login.text)
+
+    def test_curso_and_asignacion_crud_guards(self):
+        curso = self.fixture.carpeta.asignacion.curso
+        # No cambiar escuela con asignaciones
+        bad = self.client.put(
+            f"/api/admin/cursos/{curso.id}",
+            json={"codigo": "SIS-01", "nombre": "Editado", "escuela": "Derecho", "ciclo": 2},
+        )
+        self.assertEqual(bad.status_code, 400)
+
+        ok = self.client.put(
+            f"/api/admin/cursos/{curso.id}",
+            json={"codigo": "SIS-01", "nombre": "Curso Editado", "escuela": "Sistemas", "ciclo": 2},
+        )
+        self.assertEqual(ok.status_code, 200, ok.text)
+        self.assertEqual(ok.json()["nombre"], "Curso Editado")
+
+        # Reasignar docente en borrador registra historial
+        asig = self.fixture.carpeta.asignacion
+        reasig = self.client.put(
+            f"/api/admin/asignaciones/{asig.id}",
+            json={"docente_id": self.fixture.otro.id, "seccion": "b"},
+        )
+        self.assertEqual(reasig.status_code, 200, reasig.text)
+        self.assertEqual(reasig.json()["docente"]["id"], self.fixture.otro.id)
+        self.assertEqual(reasig.json()["seccion"], "B")
+
+        # Anular asignación vacía funciona; con evidencia falla 409
+        del_ok = self.client.delete(f"/api/admin/asignaciones/{asig.id}")
+        self.assertEqual(del_ok.status_code, 200, del_ok.text)
+        self.assertIsNone(self.db.get(Asignacion, asig.id))
+
+        # Crear nueva asignación, subir archivo y verificar bloqueo de anulación
+        sem_id = self.db.query(Semestre).first().id
+        creada = self.client.post(
+            "/api/admin/asignaciones",
+            json={"docente_id": self.fixture.docente.id, "curso_id": curso.id, "semestre_id": sem_id, "seccion": "C"},
+        )
+        self.assertEqual(creada.status_code, 200, creada.text)
+        carpeta_nueva = self.db.get(Carpeta, creada.json()["id"])
+        ciclo.cargar(self.db, carpeta_nueva.secciones[0].id, self.fixture.docente, "silabo.pdf", b"%PDF-1.4\nok", self.fixture.root)
+        del_blocked = self.client.delete(f"/api/admin/asignaciones/{carpeta_nueva.asignacion_id}")
+        self.assertEqual(del_blocked.status_code, 409)
+
+    def test_plantillas_crud_and_official_protection(self):
+        bad_type = self.client.post(
+            "/api/admin/plantillas",
+            json={"nombre": "Formato EXE", "descripcion": "No", "obligatoria": False, "orden": 99, "tipos_permitidos": "exe"},
+        )
+        self.assertEqual(bad_type.status_code, 400)
+
+        created = self.client.post(
+            "/api/admin/plantillas",
+            json={"nombre": "Acta de laboratorio", "descripcion": "Opcional", "obligatoria": False, "orden": 20, "tipos_permitidos": "pdf, docx, pdf"},
+        )
+        self.assertEqual(created.status_code, 200, created.text)
+        self.assertEqual(created.json()["tipos_permitidos"], "pdf,docx")
+
+        oficial = PlantillaSeccion(nombre="Formato Oficial Test", orden=1, obligatoria=True, tipos_permitidos="pdf")
+        self.db.add(oficial)
+        self.db.flush()
+        self.db.add(FormatoOficial(codigo="test_oficial", plantilla_id=oficial.id))
+        self.db.commit()
+
+        bad_official = self.client.put(
+            f"/api/admin/plantillas/{oficial.id}",
+            json={"nombre": "Formato Oficial Test", "descripcion": "Editado", "obligatoria": False, "orden": 1, "tipos_permitidos": "pdf"},
+        )
+        self.assertEqual(bad_official.status_code, 400)

@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Boolean, DateTime, case, cast, func, literal, null, select, true
 
 from app.configuracion import utc
-from app.db.ciclo import CicloCarpeta, DetalleEntrega, Entrega, HitoEntrega
+from app.db.ciclo import CicloCarpeta, DetalleEntrega, Entrega, HitoEntrega, ProrrogaHito
 from app.db.models import (
     Asignacion, Carpeta, CarpetaSeccion, Curso, Documento, FormatoOficial, Observacion, PlantillaSeccion, Semestre, Usuario,
 )
@@ -244,11 +244,48 @@ def _detalle(db, carpetas, pagina):
 
 
 def _pendientes(db, carpetas, codigo, pagina):
-    hitos = (
+    hitos_base = (
         select(carpetas.c.id.label("carpeta_id"), HitoEntrega.id.label("hito_id"),
                HitoEntrega.nombre.label("hito"), HitoEntrega.orden.label("orden_hito"), HitoEntrega.fecha_limite)
         .join(HitoEntrega, (HitoEntrega.curso_id == carpetas.c.curso_id) &
               (HitoEntrega.semestre_id == carpetas.c.semestre_id)).where(HitoEntrega.codigo == codigo if codigo else true())
+        .cte("hitos_base")
+    )
+    prorrogas_subq = (
+        select(
+            hitos_base.c.carpeta_id.label("carpeta_id"),
+            hitos_base.c.hito_id.label("hito_id"),
+            func.max(ProrrogaHito.fecha_limite_nueva).label("fecha_prorroga"),
+        )
+        .join(
+            ProrrogaHito,
+            (ProrrogaHito.hito_id == hitos_base.c.hito_id)
+            & (ProrrogaHito.carpeta_id.is_(None) | (ProrrogaHito.carpeta_id == hitos_base.c.carpeta_id)),
+        )
+        .group_by(hitos_base.c.carpeta_id, hitos_base.c.hito_id)
+        .cte("prorrogas_aplicables")
+    )
+    hitos = (
+        select(
+            hitos_base.c.carpeta_id,
+            hitos_base.c.hito_id,
+            hitos_base.c.hito,
+            hitos_base.c.orden_hito,
+            case(
+                (
+                    prorrogas_subq.c.fecha_prorroga.is_not(None)
+                    & (prorrogas_subq.c.fecha_prorroga > hitos_base.c.fecha_limite),
+                    prorrogas_subq.c.fecha_prorroga,
+                ),
+                else_=hitos_base.c.fecha_limite,
+            ).label("fecha_limite"),
+        )
+        .select_from(hitos_base)
+        .outerjoin(
+            prorrogas_subq,
+            (prorrogas_subq.c.carpeta_id == hitos_base.c.carpeta_id)
+            & (prorrogas_subq.c.hito_id == hitos_base.c.hito_id),
+        )
         .cte("hitos")
     )
     coincide = (Entrega.carpeta_id == hitos.c.carpeta_id) & (Entrega.hito_id == hitos.c.hito_id)

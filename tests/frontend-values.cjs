@@ -12,11 +12,16 @@ function load(relative) {
   return loaded.exports;
 }
 
-const {academicDeadline, validateSemester, formatAcademicDeadline} = load('lib/academic-dates.ts');
+const {academicDeadline, validateSemester, formatAcademicDeadline, addMonthsIso, suggestSemesterName} = load('lib/academic-dates.ts');
 const {apiMessage} = load('lib/api-message.ts');
 const {formatFileSize} = load('utils/format-file-size.ts');
 const {ApiError, apiProblem} = load('lib/api-error.ts');
 assert.equal(academicDeadline('2028-07-30','23:59'),'2028-07-31T04:59:00.000Z');
+assert.equal(addMonthsIso('2026-12-03', 4), '2027-04-03');
+assert.equal(addMonthsIso('2026-10-31', 4), '2027-02-28');
+assert.equal(addMonthsIso('2027-10-31', 4), '2028-02-29');
+assert.equal(suggestSemesterName('2027-04-01'), '2027-I');
+assert.equal(suggestSemesterName('2026-12-03'), '2026-II');
 assert.throws(()=>validateSemester('2028-08-01','2028-07-30','2028-07-30'));
 assert.throws(()=>validateSemester('2028-04-01','2028-07-30','2028-07-29'));
 assert.ok(formatAcademicDeadline('2026-10-28T23:08:00Z').includes('6:08'));

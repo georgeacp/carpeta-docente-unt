@@ -84,7 +84,20 @@ def consultar(db, curso_id, semestre_id):
     _, semestre = referencias(db, curso_id, semestre_id)
     control = db.get(ConfiguracionCurso, (curso_id, semestre_id))
     hitos = db.query(HitoEntrega).filter_by(curso_id=curso_id, semestre_id=semestre_id).order_by(HitoEntrega.orden).all()
-    datos = [{"codigo": h.codigo, "nombre": h.nombre, "fecha_limite": utc(h.fecha_limite).isoformat(), "item_ids": [r.plantilla_id for r in h.requisitos]} for h in hitos] if hitos else predeterminados(db, curso_id, semestre)
+    datos = (
+        [
+            {
+                "id": h.id,
+                "codigo": h.codigo,
+                "nombre": h.nombre,
+                "fecha_limite": utc(h.fecha_limite).isoformat(),
+                "item_ids": [r.plantilla_id for r in h.requisitos],
+            }
+            for h in hitos
+        ]
+        if hitos
+        else predeterminados(db, curso_id, semestre)
+    )
     bloqueada = bool(control and control.bloqueada) or tiene_evidencia(db, curso_id, semestre_id)
     vigentes = [p.id for p in plantillas_para_curso(db, curso_id, semestre)]
     return {"curso_id": curso_id, "semestre_id": semestre_id, "version": control.version if control else 0, "bloqueada": bloqueada, "motivo_bloqueo": "Ya existen documentos o entregas en este curso y semestre." if bloqueada else None, "hitos": datos, "plantilla_ids": vigentes}

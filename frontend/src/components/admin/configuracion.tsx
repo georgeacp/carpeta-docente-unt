@@ -4,17 +4,22 @@ import { toast } from "sonner";
 import { useCallback, useState } from "react";
 import { useI18n } from "@/context/i18n-context";
 import { RequestError } from "@/components/common/request-error";
+import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/tailgrids/core/card";
 import { Checkbox } from "@/components/tailgrids/core/checkbox";
+import { ProrrogaDialog } from "@/components/carpetas/prorroga-dialog";
 import { useRemoteData } from "@/hooks/use-remote-data";
 import { useSubmission } from "@/hooks/use-submission";
 import {
+  apiCrearProrrogaAdmin,
   apiFetchConfiguracion,
+  apiFetchProrrogas,
   apiGuardarConfiguracion,
   CatalogoAdmin,
   ConfiguracionCurso,
 } from "@/lib/api";
-import { academicDeadline } from "@/lib/academic-dates";
+import { academicDeadline, formatAcademicDeadline } from "@/lib/academic-dates";
 
 const input =
   "min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-brand-500 sm:text-sm";
@@ -90,16 +95,27 @@ function ConfigurationLoader({
   catalogo: CatalogoAdmin;
 }) {
   const { t } = useI18n();
+  const [prorrogaOpen, setProrrogaOpen] = useState(false);
 
   const load = useCallback(
     (signal: AbortSignal) => apiFetchConfiguracion(curso, semestre, signal),
     [curso, semestre],
   );
+  const loadProrrogas = useCallback(
+    (signal: AbortSignal) =>
+      apiFetchProrrogas({ curso_id: curso, semestre_id: semestre }, signal),
+    [curso, semestre],
+  );
 
   const { data, error, loading, reload, setData } = useRemoteData(load);
+  const {
+    data: prorrogas,
+    loading: loadingProrrogas,
+    reload: reloadProrrogas,
+  } = useRemoteData(loadProrrogas);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Button appearance="outline" isDisabled={loading} onPress={reload}>
         {t("modules.refresh")}
       </Button>
@@ -117,15 +133,97 @@ function ConfigurationLoader({
         </p>
       ) : (
         data && (
-          <ConfigurationEditor
-            key={data.version}
-            initial={data}
-            catalogo={catalogo}
-            onSaved={(value) => {
-              setData(value);
-              toast.success(t("modules.saved"));
-            }}
-          />
+          <>
+            <ConfigurationEditor
+              key={data.version}
+              initial={data}
+              catalogo={catalogo}
+              onSaved={(value) => {
+                setData(value);
+                toast.success(t("modules.saved"));
+              }}
+            />
+            <Card className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <CardHeader className="p-0">
+                    <CardTitle>Prórrogas de plazo (curso y semestre)</CardTitle>
+                    <CardDescription>
+                      Amplían la fecha límite de un hito para todo el curso y semestre, incluso cuando la configuración está bloqueada.
+                    </CardDescription>
+                  </CardHeader>
+                </div>
+                <Button
+                  appearance="outline"
+                  className="min-h-11"
+                  onPress={() => setProrrogaOpen(true)}
+                >
+                  Otorgar prórroga
+                </Button>
+              </div>
+              {loadingProrrogas ? (
+                <p className="text-sm text-text-secondary">{t("common.loading")}</p>
+              ) : !prorrogas?.length ? (
+                <p className="text-sm text-text-tertiary">
+                  No se han registrado prórrogas para este curso y semestre.
+                </p>
+              ) : (
+                <ul className="divide-y divide-card-border text-sm">
+                  {prorrogas.map((p) => (
+                    <li key={p.id} className="space-y-1 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-text-primary">
+                          {p.hito_nombre}
+                        </span>
+                        <Badge color={p.alcance === "carpeta" ? "warning" : "primary"} size="sm">
+                          {p.alcance === "carpeta"
+                            ? `Carpeta #${p.carpeta_id}`
+                            : "Curso completo"}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-text-secondary">
+                        Plazo anterior: {formatAcademicDeadline(p.fecha_limite_anterior)} → Nuevo plazo:{" "}
+                        <span className="font-semibold text-text-primary">
+                          {formatAcademicDeadline(p.fecha_limite_nueva)}
+                        </span>{" "}
+                        (Perú)
+                      </p>
+                      <p className="text-text-secondary">{p.motivo}</p>
+                      <p className="text-xs text-text-tertiary">
+                        Otorgada por {p.otorgante_nombre} · {formatAcademicDeadline(p.creada_en)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <ProrrogaDialog
+                isOpen={prorrogaOpen}
+                onOpenChange={setProrrogaOpen}
+                title="Otorgar prórroga al curso y semestre"
+                subtitle="La prórroga se aplicará a todas las carpetas no aprobadas del curso en este semestre."
+                hitos={data.hitos.map((h) => ({
+                  id: h.id,
+                  codigo: h.codigo,
+                  nombre: h.nombre,
+                  fecha_limite: h.fecha_limite,
+                }))}
+                onSubmit={async ({ hitoId, hitoCodigo, fechaLimiteNueva, motivo }) => {
+                  await apiCrearProrrogaAdmin({
+                    hito_id: hitoId ?? undefined,
+                    curso_id: curso,
+                    semestre_id: semestre,
+                    hito_codigo: hitoCodigo,
+                    carpeta_id: null,
+                    fecha_limite_nueva: fechaLimiteNueva,
+                    motivo,
+                  });
+                  toast.success("Prórroga registrada correctamente.");
+                  reload();
+                  reloadProrrogas();
+                }}
+              />
+            </Card>
+          </>
         )
       )}
     </div>

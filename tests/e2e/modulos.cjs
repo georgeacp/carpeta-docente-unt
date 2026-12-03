@@ -57,7 +57,7 @@ async function main() {
     await page.getByRole("heading", { name: "Administración académica", exact: true }).waitFor();
     await page.getByText("Con carpeta docente generada", { exact: true }).waitFor();
     await capture("admin-resumen");
-    for (const route of ["usuarios", "cursos", "semestres", "asignaciones"]) {
+    for (const route of ["usuarios", "cursos", "semestres", "asignaciones", "plantillas"]) {
       await page.goto(`${frontend}/admin/${route}`);
       await page.locator("form").waitFor();
       await capture(`admin-${route}`);
@@ -91,6 +91,7 @@ async function main() {
     await page.getByRole("button", { name: "Actualizar", exact: true }).click();
     await page.getByText(/Configuración bloqueada:/).waitFor();
     assert(await page.getByRole("button", { name: "Guardar configuración", exact: true }).isDisabled());
+    assert(await page.getByRole("button", { name: "Otorgar prórroga", exact: true }).isEnabled());
     await page.setViewportSize({ width: 390, height: 844 });
     await capture("admin-configuracion-mobile");
     await page.setViewportSize({ width: 1440, height: 1000 });

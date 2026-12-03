@@ -106,6 +106,7 @@ export function getNavDataByRole(
             "cursos",
             "semestres",
             "asignaciones",
+            "plantillas",
             "configuracion",
             "reportes",
           ].map((section) => ({

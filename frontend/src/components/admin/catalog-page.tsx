@@ -9,6 +9,7 @@ import { Asignaciones } from "./asignaciones";
 import { Cursos } from "./cursos";
 import { Usuarios } from "./usuarios";
 import { Semestres } from "./semestres";
+import { Plantillas } from "./plantillas";
 import { Configuracion } from "./configuracion";
 import { AdminNavigation, type AdminSection } from "./admin-navigation";
 
@@ -84,6 +85,9 @@ export function CatalogPage({ section }: { section: Exclude<AdminSection, "repor
           )}
           {section === "asignaciones" && (
             <Asignaciones catalogo={data} onUpdated={reload} />
+          )}
+          {section === "plantillas" && (
+            <Plantillas catalogo={data} onUpdated={reload} />
           )}
           {section === "configuracion" && <Configuracion catalogo={data} />}
         </>

@@ -71,6 +71,27 @@ class Entrega(Base):
     detalles = relationship("DetalleEntrega", foreign_keys="DetalleEntrega.entrega_id", order_by="DetalleEntrega.id")
 
 
+class SesionUsuario(Base):
+    __tablename__ = "sesiones_usuario"
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"), primary_key=True)
+    version_token = Column(Integer, nullable=False, default=1)
+    actualizada_en = Column(DateTime(timezone=True), nullable=False)
+
+
+class ProrrogaHito(Base):
+    __tablename__ = "prorrogas_hito"
+    id = Column(Integer, primary_key=True)
+    hito_id = Column(Integer, ForeignKey("hitos_entrega.id"), nullable=False, index=True)
+    carpeta_id = Column(Integer, ForeignKey("carpetas.id"), nullable=True, index=True)
+    fecha_limite_anterior = Column(DateTime(timezone=True), nullable=False)
+    fecha_limite_nueva = Column(DateTime(timezone=True), nullable=False)
+    motivo = Column(Text, nullable=False)
+    otorgada_por = Column(Integer, ForeignKey("usuarios.id"), nullable=False)
+    creada_en = Column(DateTime(timezone=True), nullable=False)
+    hito = relationship("HitoEntrega")
+    otorgante = relationship("Usuario", foreign_keys=[otorgada_por])
+
+
 class DetalleEntrega(Base):
     __tablename__ = "detalles_entrega"
     __table_args__ = (UniqueConstraint("entrega_id", "seccion_id"),)

@@ -7,7 +7,13 @@ import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
 import { Card } from "@/components/tailgrids/core/card";
 import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
-import { apiConcluirEntrega, apiEnviarEntrega, CarpetaDetail } from "@/lib/api";
+import {
+  apiConcluirEntrega,
+  apiCrearProrrogaRevisor,
+  apiEnviarEntrega,
+  CarpetaDetail,
+} from "@/lib/api";
+import { ProrrogaDialog } from "./prorroga-dialog";
 import { ReviewWorkspace } from "./review-workspace";
 import { DocumentoRevision } from "./documento-revision";
 
@@ -34,6 +40,7 @@ export function CicloCarpeta({
   );
 
   const [procesando, setProcesando] = useState(false);
+  const [prorrogaOpen, setProrrogaOpen] = useState(false);
   const ciclo = carpeta.ciclo;
   const aprobados = new Set<number>();
 
@@ -115,20 +122,32 @@ export function CicloCarpeta({
           <h2 className="text-lg font-semibold text-text-primary">
             Entregas y revisión
           </h2>
-          <Badge
-            color={
-              ciclo.estado === "aprobada"
-                ? "success"
-                : ciclo.estado === "observada"
-                  ? "warning"
-                  : "blue"
-            }
-            size="sm"
-          >
-            {ciclo.estado === "aprobada"
-              ? "Carpeta aprobada definitivamente"
-              : ciclo.estado.replaceAll("_", " ")}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            {director && ciclo.estado !== "aprobada" && (
+              <Button
+                size="xs"
+                appearance="outline"
+                className="min-h-11"
+                onPress={() => setProrrogaOpen(true)}
+              >
+                Otorgar prórroga
+              </Button>
+            )}
+            <Badge
+              color={
+                ciclo.estado === "aprobada"
+                  ? "success"
+                  : ciclo.estado === "observada"
+                    ? "warning"
+                    : "blue"
+              }
+              size="sm"
+            >
+              {ciclo.estado === "aprobada"
+                ? "Carpeta aprobada definitivamente"
+                : ciclo.estado.replaceAll("_", " ")}
+            </Badge>
+          </div>
         </div>
         {director ? <details className="text-sm text-text-secondary">
           <summary className="cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-brand-500">Sobre las entregas y la aprobación final</summary>
@@ -167,10 +186,20 @@ export function CicloCarpeta({
                 </option>
               ))}
             </select>
-            <p className="text-xs text-text-tertiary">
-              Fecha límite: {fecha(hito.fecha_limite)}. Las presentaciones
-              tardías se aceptan y quedan identificadas.
-            </p>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-text-tertiary">
+              <span>
+                Fecha límite: {fecha(hito.fecha_limite)}.
+                {hito.prorrogada && hito.fecha_limite_original
+                  ? ` (Original: ${fecha(hito.fecha_limite_original)})`
+                  : ""}{" "}
+                Las presentaciones tardías se aceptan y quedan identificadas.
+              </span>
+              {hito.prorrogada && (
+                <Badge color="primary" size="sm">
+                  Plazo prorrogado
+                </Badge>
+              )}
+            </div>
             {pendientes.length > 0 && (
               <div className="text-sm text-text-secondary">
                 <p>Obligatorios pendientes para este hito:</p>
@@ -191,6 +220,33 @@ export function CicloCarpeta({
               {reenviando ? "Reenviar a revisión" : "Enviar a revisión"}
             </Button>
           </div>
+        )}
+        {Boolean(ciclo.prorrogas?.length) && (
+          <details className="rounded-lg border border-card-border p-3 text-sm text-text-secondary">
+            <summary className="cursor-pointer font-medium text-text-primary focus-visible:outline-2 focus-visible:outline-brand-500">
+              Prórrogas vigentes ({ciclo.prorrogas?.length})
+            </summary>
+            <ul className="mt-3 divide-y divide-card-border text-xs">
+              {ciclo.prorrogas?.map((p) => (
+                <li key={p.id} className="space-y-1 py-2">
+                  <div className="font-semibold text-text-primary">
+                    {p.hito_nombre} ·{" "}
+                    {p.alcance === "carpeta" ? "Carpeta" : "Curso y semestre"}
+                  </div>
+                  <p>
+                    {fecha(p.fecha_limite_anterior)} →{" "}
+                    <span className="font-semibold text-text-primary">
+                      {fecha(p.fecha_limite_nueva)}
+                    </span>
+                  </p>
+                  <p>{p.motivo}</p>
+                  <p className="text-text-tertiary">
+                    Otorgada por {p.otorgante_nombre}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
         {director && showReview && (pendiente ? <ReviewWorkspace key={pendiente.id} entrega={pendiente} processing={procesando} onUpdated={onUpdated} onConclude={() => setConfirmar("dictaminar")} /> : <p className="text-sm text-text-secondary">No hay entregas pendientes de revisión.</p>)}
         <div className="space-y-3">
@@ -272,6 +328,31 @@ export function CicloCarpeta({
             </Button>
           </div>
         </Dialog>
+        {director && (
+          <ProrrogaDialog
+            isOpen={prorrogaOpen}
+            onOpenChange={setProrrogaOpen}
+            title={`Otorgar prórroga · ${carpeta.curso.codigo}`}
+            subtitle={`Ampliar el plazo de un hito para ${carpeta.docente.nombre} (Sección ${carpeta.seccion}).`}
+            hitos={ciclo.hitos.map((actual) => ({
+              id: actual.id,
+              codigo: actual.codigo,
+              nombre: actual.nombre,
+              fecha_limite: actual.fecha_limite,
+              disabled: aprobados.has(actual.id),
+            }))}
+            onSubmit={async ({ hitoId, fechaLimiteNueva, motivo }) => {
+              if (!hitoId) return;
+              const actualizada = await apiCrearProrrogaRevisor(carpeta.id, {
+                hito_id: hitoId,
+                fecha_limite_nueva: fechaLimiteNueva,
+                motivo,
+              });
+              onUpdated(actualizada);
+              toast.success("Prórroga registrada en la carpeta.");
+            }}
+          />
+        )}
       </Card>
     </section>
   );
