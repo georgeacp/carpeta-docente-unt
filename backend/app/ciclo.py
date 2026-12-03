@@ -72,13 +72,17 @@ def _historial(db, carpeta, usuario, accion, detalle):
     db.add(HistorialAccion(carpeta_id=carpeta.id, usuario_id=usuario.id, accion=accion, detalle=detalle))
 
 
+def inicializar_carpeta(db, carpeta):
+    from app.configuracion import asegurar
+    if db.get(CicloCarpeta, carpeta.id) is None:
+        db.add(CicloCarpeta(carpeta_id=carpeta.id))
+    asegurar(db, carpeta.asignacion.curso_id, carpeta.asignacion.semestre_id)
+
+
 def inicializar(db):
     """Inicialización aditiva e idempotente: no inventa envíos históricos."""
-    from app.configuracion import asegurar
     for carpeta in db.query(Carpeta).all():
-        if db.get(CicloCarpeta, carpeta.id) is None:
-            db.add(CicloCarpeta(carpeta_id=carpeta.id))
-        asegurar(db, carpeta.asignacion.curso_id, carpeta.asignacion.semestre_id)
+        inicializar_carpeta(db, carpeta)
     db.commit()
 
 

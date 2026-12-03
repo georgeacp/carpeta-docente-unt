@@ -53,6 +53,16 @@ class ConfiguracionTest(unittest.TestCase):
     def save(self, data=None):
         return self.client.put(self.url, json=data or self.config)
 
+    def test_assignment_rolls_back_when_its_initialization_fails(self):
+        with patch.object(admin, "inicializar_carpeta", side_effect=ciclo.ErrorCiclo("Fallo de prueba")):
+            respuesta = self.client.post("/api/admin/asignaciones", json={
+                "docente_id": self.fixture.docente.id, "curso_id": self.curso,
+                "semestre_id": self.semestre, "seccion": "QA",
+            })
+        self.assertEqual(respuesta.status_code, 409, respuesta.text)
+        self.db.rollback()
+        self.assertIsNone(self.db.query(Asignacion).filter_by(seccion="QA").first())
+
     def test_initial_password_preserves_spaces_used_to_log_in(self):
         email = "cuenta-qa@example.test"
         password = " frasebreve! "

@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
 from app import descargas_reportes, reportes
+from app.catalogo import bloquear_escrituras_catalogo
+from app.ciclo import inicializar_carpeta
 from app.core.config import DEMO_PASSWORD, settings
 from app.core.security import get_password_hash, require_roles
 from app.db.database import get_db
@@ -19,7 +21,6 @@ from app.db.models import (
 )
 from app.db.seed import crear_carpeta_para_asignacion
 from app.db.serializers import serialize_carpeta_summary
-from app.ciclo import inicializar
 
 router = APIRouter(prefix="/api/admin", tags=["Administración Académica"])
 
@@ -228,6 +229,7 @@ def crear_asignacion_con_carpeta(
         raise HTTPException(status_code=400, detail="El docente debe pertenecer a la escuela del curso.")
     if not payload.seccion.strip():
         raise HTTPException(status_code=400, detail="Indique la sección.")
+    bloquear_escrituras_catalogo(db)
     # Verificar duplicado
     dup = (
         db.query(Asignacion)
@@ -256,8 +258,8 @@ def crear_asignacion_con_carpeta(
 
     # RF4: Generar carpeta y secciones automáticamente
     carpeta = crear_carpeta_para_asignacion(db, nueva_asig, current_user.id)
+    inicializar_carpeta(db, carpeta)
     db.commit()
-    inicializar(db)
     db.refresh(carpeta)
     return serialize_carpeta_summary(carpeta)
 

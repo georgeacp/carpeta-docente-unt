@@ -75,11 +75,21 @@ def secciones_vigentes(carpeta):
     return oficiales or carpeta.secciones
 
 
+def bloquear_escrituras_catalogo(db):
+    """Coordina la selección de plantillas con la migración, hasta el fin de la transacción."""
+    dialecto = db.get_bind().dialect.name
+    if dialecto == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(460052026)"))
+    elif dialecto == "sqlite":
+        conexion = db.connection()
+        if not conexion.connection.driver_connection.in_transaction:
+            conexion.exec_driver_sql("BEGIN IMMEDIATE")
+
+
 def inicializar_catalogo(db):
     from app.configuracion import tiene_evidencia
 
-    if db.get_bind().dialect.name == "postgresql":
-        db.execute(text("SELECT pg_advisory_xact_lock(460052026)"))
+    bloquear_escrituras_catalogo(db)
     oficiales = {f.codigo: f for f in db.scalars(select(FormatoOficial)).all()}
     for orden, (codigo, nombre, descripcion, tipos) in enumerate(FORMATOS, 1):
         if codigo not in oficiales:

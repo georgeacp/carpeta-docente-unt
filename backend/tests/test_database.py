@@ -1,13 +1,18 @@
 import os
 import unittest
 from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from psycopg.errors import InsufficientPrivilege
+from sqlalchemy import URL, create_engine
 from sqlalchemy.exc import OperationalError, ProgrammingError
+from sqlalchemy.orm import Session
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
+from app.catalogo import bloquear_escrituras_catalogo
 from app.core.config import settings
 from app.db import database, inicializar
 
@@ -47,6 +52,21 @@ class DatabaseTest(unittest.TestCase):
         esquema.assert_not_called()
         session.assert_not_called()
         prompt.assert_not_called()
+
+    def test_sqlite_catalog_lock_excludes_another_writer_until_commit(self):
+        with TemporaryDirectory(prefix="catalogo-qa-") as temporal:
+            url = URL.create("sqlite", database=str(Path(temporal) / "catalogo.db"))
+            engine = create_engine(url, connect_args={"timeout": 0})
+            try:
+                with Session(engine) as primera, Session(engine) as segunda:
+                    bloquear_escrituras_catalogo(primera)
+                    with self.assertRaises(OperationalError):
+                        bloquear_escrituras_catalogo(segunda)
+                    segunda.rollback()
+                    primera.commit()
+                    bloquear_escrituras_catalogo(segunda)
+            finally:
+                engine.dispose()
 
     def test_demo_disabled_requires_an_explicit_jwt_secret(self):
         with (
