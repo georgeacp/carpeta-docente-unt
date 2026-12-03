@@ -115,13 +115,13 @@ def _contar_si(condicion):
     return func.coalesce(func.sum(case((condicion, 1), else_=0)), 0)
 
 
-def _filas(db, consulta, total, pagina):
+def _paginar(consulta, total, pagina):
     if pagina is not None:
         inicio, limite = pagina
         if inicio > 2**63 - 1 or (total is not None and inicio >= total):
-            return []
-        consulta = consulta.offset(inicio).limit(limite)
-    return db.execute(consulta).all()
+            return consulta.limit(0)
+        return consulta.offset(inicio).limit(limite)
+    return consulta
 
 
 def _identificacion(fila):
@@ -129,7 +129,7 @@ def _identificacion(fila):
             "curso": f"{fila.codigo_curso} · {fila.curso}", "seccion": fila.seccion}
 
 
-def _avance(db, carpetas, pagina, incluir_resumen):
+def _datos_avance(carpetas):
     secciones = _secciones(carpetas)
     con_archivo = (
         select(Documento.carpeta_seccion_id).join(secciones, secciones.c.id == Documento.carpeta_seccion_id)
@@ -147,22 +147,32 @@ def _avance(db, carpetas, pagina, incluir_resumen):
         select(Entrega.carpeta_id, func.count().label("entregas"), _contar_si(Entrega.tardia).label("tardias"))
         .join(carpetas, carpetas.c.id == Entrega.carpeta_id).group_by(Entrega.carpeta_id).cte("entregas_por_carpeta")
     )
-    # Los agregados globales leen contadores, mientras la vista solo trae las filas de la página.
     base = carpetas.outerjoin(documentos, documentos.c.carpeta_id == carpetas.c.id).outerjoin(
         entregas, entregas.c.carpeta_id == carpetas.c.id
     )
+    return base, documentos, entregas
+
+
+def _avance(db, carpetas, pagina, incluir_resumen):
     total = resumen = None
     if incluir_resumen:
+        base, documentos, entregas = _datos_avance(carpetas)
         docentes, total, con_documentos, con_entrega, aprobadas = db.execute(
             select(func.count(func.distinct(carpetas.c.docente_id)), func.count(), _contar_si(documentos.c.archivos > 0),
                    _contar_si(entregas.c.entregas > 0), _contar_si(carpetas.c.estado == "aprobada")).select_from(base)
         ).one()
         resumen = {"Docentes": docentes, "Carpetas": total, "Con documentos": con_documentos,
                    "Con entrega formal": con_entrega, "Cierre aprobado": aprobadas}
+    if pagina is not None:
+        # Los contadores de la vista previa solo necesitan las carpetas de esta página.
+        consulta = select(carpetas).order_by(*_orden_carpetas(carpetas))
+        carpetas = _paginar(consulta, total, pagina).cte("carpetas_pagina")
+    if pagina is not None or not incluir_resumen:
+        base, documentos, entregas = _datos_avance(carpetas)
     consulta = select(carpetas, documentos.c.cargados, documentos.c.requeridos, entregas.c.entregas,
                       entregas.c.tardias).select_from(base).order_by(*_orden_carpetas(carpetas))
     filas = []
-    for fila in _filas(db, consulta, total, pagina):
+    for fila in db.execute(consulta):
         cargados, requeridos = fila.cargados or 0, fila.requeridos or 0
         filas.append({
             **_identificacion(fila), "estado": ESTADOS[fila.estado or "borrador"],
@@ -193,7 +203,7 @@ def _detalle(db, carpetas, pagina, incluir_resumen):
         .join(secciones, secciones.c.carpeta_id == carpetas.c.id).where(visibles)
         .order_by(*_orden_carpetas(carpetas), secciones.c.historica, secciones.c.orden, secciones.c.id)
     )
-    seleccion = _filas(db, consulta, total, pagina)
+    seleccion = db.execute(_paginar(consulta, total, pagina)).all()
     ids = [fila.seccion_id for fila in seleccion]
     observaciones = defaultdict(list)
     ultimos = {}
@@ -246,15 +256,7 @@ def _pendientes(db, carpetas, codigo, pagina, incluir_resumen):
               (HitoEntrega.semestre_id == carpetas.c.semestre_id)).where(HitoEntrega.codigo == codigo if codigo else true())
         .cte("hitos")
     )
-    intentos = (
-        select(Entrega.id.label("entrega_id"), Entrega.carpeta_id, Entrega.hito_id, Entrega.estado, Entrega.tardia,
-               Entrega.numero, Entrega.enviada_en,
-               func.row_number().over(partition_by=(Entrega.carpeta_id, Entrega.hito_id),
-                   order_by=(Entrega.enviada_en.desc(), Entrega.id.desc())).label("orden"))
-        .join(hitos, (Entrega.carpeta_id == hitos.c.carpeta_id) & (Entrega.hito_id == hitos.c.hito_id))
-        .cte("intentos")
-    )
-    coincide = (intentos.c.carpeta_id == hitos.c.carpeta_id) & (intentos.c.hito_id == hitos.c.hito_id)
+    coincide = (Entrega.carpeta_id == hitos.c.carpeta_id) & (Entrega.hito_id == hitos.c.hito_id)
     sin_aprobar = func.coalesce(carpetas.c.estado, "borrador") != "aprobada"
     columnas = (hitos.c.carpeta_id, hitos.c.hito, hitos.c.orden_hito, hitos.c.fecha_limite)
     vencidos_consulta = (
@@ -262,15 +264,20 @@ def _pendientes(db, carpetas, codigo, pagina, incluir_resumen):
                cast(null(), DateTime(timezone=True)).label("enviada_en"), cast(null(), Boolean).label("tardia"))
         .join(carpetas, carpetas.c.id == hitos.c.carpeta_id)
         .where(sin_aprobar, hitos.c.fecha_limite < datetime.now(timezone.utc),
-               ~select(intentos.c.hito_id).where(coincide).exists())
+               ~select(Entrega.id).where(coincide).exists())
     )
-    revision = (intentos.c.orden == 1) & (intentos.c.estado == "pendiente")
-    subsanar = (intentos.c.orden == 1) & (intentos.c.estado == "observada") & sin_aprobar
+    intento = Entrega.__table__.alias("intento")
+    ultimo_id = (
+        select(intento.c.id).where(intento.c.carpeta_id == hitos.c.carpeta_id, intento.c.hito_id == hitos.c.hito_id)
+        .order_by(intento.c.enviada_en.desc(), intento.c.id.desc()).limit(1).correlate(hitos).scalar_subquery()
+    )
+    revision = (Entrega.estado == "pendiente") & (Entrega.id == ultimo_id)
+    subsanar = (Entrega.estado == "observada") & sin_aprobar & (Entrega.id == ultimo_id)
     por_revisar = (
-        select(*columnas, case((revision, "revision"), (subsanar, "subsanar"), else_=intentos.c.estado).label("situacion"),
-               intentos.c.entrega_id, intentos.c.numero, intentos.c.enviada_en, intentos.c.tardia)
-        .join(intentos, coincide).join(carpetas, carpetas.c.id == hitos.c.carpeta_id)
-        .where(revision | subsanar | intentos.c.tardia)
+        select(*columnas, case((revision, "revision"), (subsanar, "subsanar"), else_=Entrega.estado).label("situacion"),
+               Entrega.id.label("entrega_id"), Entrega.numero, Entrega.enviada_en, Entrega.tardia)
+        .select_from(hitos).join(Entrega, coincide).join(carpetas, carpetas.c.id == hitos.c.carpeta_id)
+        .where(revision | subsanar | Entrega.tardia)
     )
     pendientes = vencidos_consulta.union_all(por_revisar).cte("pendientes")
     total = resumen = None
@@ -294,7 +301,7 @@ def _pendientes(db, carpetas, codigo, pagina, incluir_resumen):
         "fecha_limite": _fecha(fila.fecha_limite), "numero": fila.numero if fila.numero is not None else "",
         "presentacion": _fecha(fila.enviada_en),
         "tardia": "" if fila.tardia is None else ("Sí" if fila.tardia else "No"),
-    } for fila in _filas(db, consulta, total, pagina)]
+    } for fila in db.execute(_paginar(consulta, total, pagina))]
     return Reporte("Pendientes y vencimientos", (*IDENTIFICACION, ("hito", "Hito"), ("situacion", "Situación"),
         ("fecha_limite", "Plazo (hora Perú)"), ("numero", "Intento"), ("presentacion", "Presentación (hora Perú)"),
         ("tardia", "Entrega tardía")), filas, resumen, total)

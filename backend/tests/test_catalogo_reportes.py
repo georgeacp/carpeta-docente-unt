@@ -163,3 +163,22 @@ class CatalogoReportesTest(unittest.TestCase):
                 self.assertEqual(solo_filas.filas, segunda.filas)
                 self.assertIsNone(solo_filas.resumen)
                 self.assertIsNone(solo_filas.total)
+
+    def test_pendientes_distingue_el_ultimo_intento_de_retrasos_anteriores(self):
+        hito = self.db.get(HitoEntrega, self.fixture.hitos[0]["id"])
+        hito.fecha_limite = datetime.now(timezone.utc) - timedelta(days=1)
+        self.db.commit()
+        self.fixture.completar(self.fixture.hitos[0])
+        anterior = self.fixture.enviar()
+        self.fixture.evaluar(anterior, "observado", "Corregir la evidencia")
+        ciclo.concluir(self.db, anterior.id, self.fixture.director)
+        self.fixture.cargar(self.carpeta.secciones[0])
+        hito.fecha_limite = datetime.now(timezone.utc) + timedelta(days=1)
+        self.db.commit()
+        nuevo = self.fixture.enviar()
+        filtros = reportes.FiltrosReporte(tipo="pendientes", hito="inicio")
+        filas = reportes.generar(self.db, filtros).filas
+        self.assertEqual([(fila["numero"], fila["situacion"], fila["tardia"]) for fila in filas], [
+            (nuevo.numero, "Pendiente de revisión", "No"),
+            (anterior.numero, "Observada", "Sí"),
+        ])
