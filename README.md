@@ -44,6 +44,29 @@ npm run dev:back
 
 El backend se ejecuta dentro de su carpeta para conservar las rutas de `.env`, almacenamiento y base de datos local.
 
+## Base de datos en Aiven
+
+1. En el proyecto **geocast**, abre el servicio PostgreSQL **ludo** y selecciona la base `carpeta-docente-unt` en la información de conexión. Copia el URI de esa base en `backend/.env` y usa el controlador `postgresql+psycopg`. El URI de la consola ya codifica la contraseña para su uso en una URL. [Conexión a PostgreSQL en Aiven](https://aiven.io/docs/products/postgresql/howto/connect-python)
+2. Guarda la configuración en el archivo local `backend/.env`. El URI de Aiven usa `sslmode=require` para cifrar la conexión. Para verificar también el certificado y el nombre del servidor, descarga el certificado CA como `backend/aiven-ca.pem` y usa `sslmode=verify-full&sslrootcert=aiven-ca.pem`. [Certificados TLS de Aiven](https://aiven.io/docs/platform/concepts/tls-ssl-certificates)
+
+   ```dotenv
+   DATABASE_URL=postgresql+psycopg://USUARIO:CONTRASEÑA@ludo-geocast.f.aivencloud.com:11807/carpeta-docente-unt?sslmode=require
+   DATABASE_SCHEMA=carpeta_docente
+   JWT_SECRET_KEY=REEMPLAZAR_POR_UN_SECRETO_ALEATORIO_DE_AL_MENOS_32_BYTES
+   SEED_DEMO_DATA=false
+   ```
+
+   Las tablas de la aplicación se crean en el esquema privado `carpeta_docente`. Los documentos se guardan en el directorio del backend definido por `UPLOAD_DIR`.
+
+3. Inicializa las tablas y el catálogo, y crea el primer administrador. El comando pide la contraseña sin mostrarla y comienza con los datos académicos vacíos.
+
+   ```powershell
+   cd backend
+   .venv/Scripts/python.exe -m app.db.inicializar --crear-admin correo@unitru.edu.pe
+   ```
+
+4. Inicia la instancia principal. Comprueba que `http://localhost:8000/api/health` muestre `PostgreSQL (Aiven)`. Registra el semestre `2026-II` e ingresa sus fechas en **Administración → Semestres** para usar los formatos de las semanas 01 a 08. **Administración → Reportes docentes** ofrece las vistas y las descargas correspondientes.
+
 ## Skills del proyecto
 
 Las skills compartidas se versionan en `.agents/skills/` y sus fuentes se
