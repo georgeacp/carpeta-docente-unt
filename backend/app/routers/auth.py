@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.security import create_access_token, get_current_user, verify_password
 from app.db.database import get_db
 from app.db.models import Usuario
@@ -53,6 +54,8 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 @router.post("/demo-login")
 def demo_login(payload: DemoRoleRequest, db: Session = Depends(get_db)):
     """Acceso rápido de 1 clic para pruebas del MVP por rol (docente, revisor, admin) o Google Institucional."""
+    if not settings.demo_enabled:
+        raise HTTPException(status_code=404, detail="El acceso de demostración está deshabilitado.")
     email_map = {
         "docente": "docente@unitru.edu.pe",
         "revisor": "revisor@unitru.edu.pe",

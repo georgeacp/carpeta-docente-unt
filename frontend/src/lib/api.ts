@@ -175,6 +175,7 @@ export interface ResumenRevisor {
 }
 
 export interface CatalogoAdmin {
+  demo_enabled?: boolean;
   semestres: Array<{
     id: number;
     nombre: string;

@@ -33,6 +33,7 @@ export function Usuarios({
   const [usrNombre, setUsrNombre] = useState("");
   const [usrEmail, setUsrEmail] = useState("");
   const [usrRol, setUsrRol] = useState("docente");
+  const [password, setPassword] = useState("");
 
   const [usrCategoria, setUsrCategoria] = useState(
     "Docente Ordinario - Auxiliar TC",
@@ -48,9 +49,11 @@ export function Usuarios({
         rol: usrRol,
         escuela: cuenta?.escuela ?? "Ingeniería de Sistemas",
         categoria: usrCategoria,
+        password: password || undefined,
       });
       setUsrNombre("");
       setUsrEmail("");
+      setPassword("");
       toast.success("Usuario institucional creado correctamente.");
       onUpdated();
     });
@@ -139,6 +142,21 @@ export function Usuarios({
               className="min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:text-sm"
             />
           </div>
+          {catalogo.demo_enabled === false && (
+            <label className="block space-y-1 text-sm font-medium text-text-secondary">
+              Contraseña inicial (mínimo 12 caracteres)
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={12}
+                aria-describedby="usuario-feedback"
+                className="min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-brand-500 sm:text-sm"
+              />
+            </label>
+          )}
           <Button
             type="submit"
             variant="primary"

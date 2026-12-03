@@ -16,7 +16,7 @@ from app.core.security import get_current_user
 from app.db.database import get_db
 from app.db.ciclo import CambioConfiguracion, ConfiguracionCurso, HitoEntrega
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Documento, Semestre
-from app.routers import admin, carpetas, revision
+from app.routers import admin, auth, carpetas, revision
 import test_ciclo as fixtures
 
 
@@ -33,7 +33,7 @@ class ConfiguracionTest(unittest.TestCase):
         self.curso, self.semestre = asignacion.curso_id, asignacion.semestre_id
         self.url = f"/api/admin/cursos/{self.curso}/semestres/{self.semestre}/configuracion"
         app = FastAPI()
-        for router in (admin.router, carpetas.router, revision.router):
+        for router in (admin.router, auth.router, carpetas.router, revision.router):
             app.include_router(router)
 
         @app.exception_handler(ciclo.ErrorCiclo)
@@ -51,6 +51,19 @@ class ConfiguracionTest(unittest.TestCase):
 
     def save(self, data=None):
         return self.client.put(self.url, json=data or self.config)
+
+    def test_initial_password_preserves_spaces_used_to_log_in(self):
+        email = "cuenta-qa@example.test"
+        password = " frasebreve! "
+        with patch("app.core.config.settings.SEED_DEMO_DATA", False):
+            creada = self.client.post("/api/admin/usuarios", json={
+                "nombre": "Docente de prueba", "email": email, "password": password,
+            })
+        self.assertEqual(creada.status_code, 200, creada.text)
+        login = self.client.post("/api/auth/login", json={"email": email, "password": password})
+        self.assertEqual(login.status_code, 200, login.text)
+        sin_espacios = self.client.post("/api/auth/login", json={"email": email, "password": password.strip()})
+        self.assertEqual(sin_espacios.status_code, 401)
 
     def test_configuration_saved_atomically_and_audited(self):
         self.config["hitos"][0]["item_ids"] = [self.fixture.carpeta.secciones[0].plantilla_id]

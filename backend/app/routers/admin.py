@@ -1,10 +1,11 @@
-from typing import Literal
+from typing import Annotated, Literal
 from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.security import get_password_hash, require_roles
 from app.db.database import get_db
 from app.db.models import (
@@ -53,7 +54,7 @@ class CrearCursoRequest(SolicitudAdmin):
 class CrearUsuarioRequest(SolicitudAdmin):
     nombre: str = Field(min_length=1, max_length=150)
     email: str = Field(max_length=150, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
-    password: str = "unt2026"
+    password: Annotated[str, StringConstraints(strip_whitespace=False)] = ""
     rol: Literal["docente", "revisor", "admin"] = "docente"
     escuela: str = "Ingeniería de Sistemas"
     categoria: str = "Docente Ordinario"
@@ -78,6 +79,7 @@ def obtener_catalogo_completo(
     carpetas = db.query(Carpeta).all()
 
     return {
+        "demo_enabled": settings.demo_enabled,
         "semestres": [
             {
                 "id": s.id,
@@ -185,10 +187,18 @@ def crear_usuario(
     if db.query(Usuario).filter(Usuario.email == email_clean).first():
         raise HTTPException(status_code=400, detail="El correo institucional ya se encuentra registrado.")
 
+    password = payload.password or ("unt2026" if settings.demo_enabled else "")
+    if not settings.demo_enabled and (len(password) < 12 or password.strip() in {"", "unt2026"}):
+        raise HTTPException(
+            status_code=400,
+            detail="Indique una contraseña de al menos 12 caracteres que no sea la de demostración.",
+        )
+    if len(password.encode("utf-8")) > 72:
+        raise HTTPException(status_code=400, detail="La contraseña supera el tamaño permitido.")
     nuevo = Usuario(
         nombre=payload.nombre.strip(),
         email=email_clean,
-        password_hash=get_password_hash(payload.password or "unt2026"),
+        password_hash=get_password_hash(password),
         rol=payload.rol,
         escuela=payload.escuela,
         categoria=payload.categoria,

@@ -1,12 +1,18 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
+from urllib.parse import urlparse
+
+
+DEMO_JWT_SECRET = "unt-carpeta-docente-secret-key-2026-ii-acreditacion"
 
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Sistema de Carpeta Docente UNT"
     VERSION: str = "1.0.0-MVP"
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/carpeta_docente_unt"
-    JWT_SECRET_KEY: str = "unt-carpeta-docente-secret-key-2026-ii-acreditacion"
+    DATABASE_SCHEMA: str | None = None
+    SEED_DEMO_DATA: bool = True
+    JWT_SECRET_KEY: str = DEMO_JWT_SECRET
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
     UPLOAD_DIR: str = "./storage"
@@ -18,6 +24,15 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @property
+    def database_is_local(self) -> bool:
+        url = urlparse(self.DATABASE_URL)
+        return url.scheme.startswith("sqlite") or url.hostname in {"localhost", "127.0.0.1", "::1"}
+
+    @property
+    def demo_enabled(self) -> bool:
+        return self.SEED_DEMO_DATA and self.database_is_local
 
     @property
     def storage_path(self) -> Path:

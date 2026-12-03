@@ -1,0 +1,45 @@
+import os
+import unittest
+from unittest.mock import Mock, patch
+
+from psycopg.errors import InsufficientPrivilege
+from sqlalchemy.exc import OperationalError, ProgrammingError
+
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+
+from app.core.config import settings
+from app.db import database
+
+
+class DatabaseTest(unittest.TestCase):
+    def test_in_memory_sqlite_shares_schema_between_separate_connections(self):
+        engine = database._sqlite("sqlite:///:memory:")
+        self.addCleanup(engine.dispose)
+        with engine.connect() as first, engine.connect() as second:
+            self.assertIsNot(first.connection.driver_connection, second.connection.driver_connection)
+            first.exec_driver_sql("CREATE TABLE qa (id INTEGER PRIMARY KEY)")
+            first.commit()
+            self.assertEqual(second.exec_driver_sql("SELECT count(*) FROM qa").scalar_one(), 0)
+            second.exec_driver_sql("INSERT INTO qa VALUES (1)")
+            second.rollback()
+            self.assertEqual(first.exec_driver_sql("SELECT count(*) FROM qa").scalar_one(), 0)
+
+    def test_local_database_without_create_privileges_uses_fallback_only_without_schema(self):
+        postgres = Mock()
+        postgres.connect.side_effect = OperationalError(None, None, Exception("database missing"))
+        denied = ProgrammingError(None, None, InsufficientPrivilege("permission denied"))
+        with (
+            patch.object(settings, "DATABASE_URL", "postgresql+psycopg://localhost/qa"),
+            patch.object(database, "create_engine", return_value=postgres),
+            patch.object(database, "_create_local_database", side_effect=denied),
+            patch.object(database, "_sqlite") as sqlite,
+        ):
+            with patch.object(settings, "DATABASE_SCHEMA", None):
+                engine, _ = database._init_engine()
+                self.assertIs(engine, sqlite.return_value)
+            sqlite.reset_mock()
+            with patch.object(settings, "DATABASE_SCHEMA", "qa"):
+                with self.assertRaises(RuntimeError) as failure:
+                    database._init_engine()
+            self.assertIs(failure.exception.__cause__, denied)
+            sqlite.assert_not_called()
