@@ -8,6 +8,9 @@ import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
 import { Card, CardHeader, CardTitle } from "@/components/tailgrids/core/card";
+import { FieldError, FieldLabel } from "@/components/tailgrids/core/field";
+import { Input } from "@/components/tailgrids/core/input";
+import { TextField } from "@/components/tailgrids/core/text-field";
 import {
   TableBody,
   TableCell,
@@ -143,19 +146,20 @@ export function Usuarios({
             />
           </div>
           {catalogo.demo_enabled === false && (
-            <label className="block space-y-1 text-sm font-medium text-text-secondary">
-              Contraseña inicial (mínimo 12 caracteres)
-              <input
-                type="password"
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={12}
-                aria-describedby="usuario-feedback"
-                className="min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-brand-500 sm:text-sm"
-              />
-            </label>
+            <TextField
+              className="gap-1"
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={setPassword}
+              required
+              minLength={12}
+              validationBehavior="native"
+            >
+              <FieldLabel>Contraseña inicial (mínimo 12 caracteres)</FieldLabel>
+              <Input aria-describedby="usuario-feedback" className="min-h-11 w-full" />
+              <FieldError />
+            </TextField>
           )}
           <Button
             type="submit"
