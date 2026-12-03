@@ -1,5 +1,6 @@
 from typing import Annotated, Literal
 from datetime import date, datetime, timezone
+import unicodedata
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from zoneinfo import ZoneInfo
@@ -27,6 +28,16 @@ router = APIRouter(prefix="/api/admin", tags=["Administración Académica"])
 
 class SolicitudAdmin(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
+
+    @model_validator(mode="after")
+    def validar_sin_caracteres_de_control(self):
+        for campo in type(self).model_fields:
+            if campo == "password":
+                continue
+            valor = getattr(self, campo)
+            if isinstance(valor, str) and any(unicodedata.category(c) == "Cc" for c in valor):
+                raise ValueError("El texto no puede contener caracteres de control.")
+        return self
 
 
 class CrearSemestreRequest(SolicitudAdmin):
@@ -229,37 +240,41 @@ def crear_asignacion_con_carpeta(
         raise HTTPException(status_code=400, detail="El docente debe pertenecer a la escuela del curso.")
     if not payload.seccion.strip():
         raise HTTPException(status_code=400, detail="Indique la sección.")
-    bloquear_escrituras_catalogo(db)
-    # Verificar duplicado
-    dup = (
-        db.query(Asignacion)
-        .filter(
-            Asignacion.docente_id == payload.docente_id,
-            Asignacion.curso_id == payload.curso_id,
-            Asignacion.semestre_id == payload.semestre_id,
-            Asignacion.seccion == payload.seccion.strip().upper(),
+    try:
+        bloquear_escrituras_catalogo(db)
+        # Verificar duplicado
+        dup = (
+            db.query(Asignacion)
+            .filter(
+                Asignacion.docente_id == payload.docente_id,
+                Asignacion.curso_id == payload.curso_id,
+                Asignacion.semestre_id == payload.semestre_id,
+                Asignacion.seccion == payload.seccion.strip().upper(),
+            )
+            .first()
         )
-        .first()
-    )
-    if dup:
-        raise HTTPException(
-            status_code=400,
-            detail="Ya existe una asignación y carpeta generada para este docente, curso, semestre y sección.",
+        if dup:
+            raise HTTPException(
+                status_code=400,
+                detail="Ya existe una asignación y carpeta generada para este docente, curso, semestre y sección.",
+            )
+
+        nueva_asig = Asignacion(
+            docente_id=payload.docente_id,
+            curso_id=payload.curso_id,
+            semestre_id=payload.semestre_id,
+            seccion=payload.seccion.strip().upper(),
         )
+        db.add(nueva_asig)
+        db.flush()
 
-    nueva_asig = Asignacion(
-        docente_id=payload.docente_id,
-        curso_id=payload.curso_id,
-        semestre_id=payload.semestre_id,
-        seccion=payload.seccion.strip().upper(),
-    )
-    db.add(nueva_asig)
-    db.flush()
-
-    # RF4: Generar carpeta y secciones automáticamente
-    carpeta = crear_carpeta_para_asignacion(db, nueva_asig, current_user.id)
-    inicializar_carpeta(db, carpeta)
-    db.commit()
+        # RF4: Generar carpeta y secciones automáticamente
+        carpeta = crear_carpeta_para_asignacion(db, nueva_asig, current_user.id)
+        inicializar_carpeta(db, carpeta)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(carpeta)
     return serialize_carpeta_summary(carpeta)
 
@@ -293,7 +308,6 @@ def guardar_configuracion(curso_id: int, semestre_id: int, payload: ConfigurarCu
 
 class VistaReporte(reportes.FiltrosReporte):
     pagina: int = Field(default=1, ge=1)
-    incluir_resumen: bool = True
 
 
 @router.get("/reportes/opciones")
@@ -312,7 +326,7 @@ def consultar_reporte(
 ):
     por_pagina = 50
     inicio = (filtros.pagina - 1) * por_pagina
-    reporte = reportes.generar(db, filtros, pagina=(inicio, por_pagina), incluir_resumen=filtros.incluir_resumen)
+    reporte = reportes.generar(db, filtros, pagina=(inicio, por_pagina))
     return {
         "titulo": reporte.titulo, "columnas": reporte.columnas, "resumen": reporte.resumen,
         "filas": reporte.filas,

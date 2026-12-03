@@ -60,8 +60,8 @@ class ConfiguracionTest(unittest.TestCase):
                 "semestre_id": self.semestre, "seccion": "QA",
             })
         self.assertEqual(respuesta.status_code, 409, respuesta.text)
-        self.db.rollback()
         self.assertIsNone(self.db.query(Asignacion).filter_by(seccion="QA").first())
+        self.assertEqual(self.db.query(Carpeta).count(), 1)
 
     def test_initial_password_preserves_spaces_used_to_log_in(self):
         email = "cuenta-qa@example.test"
@@ -250,3 +250,27 @@ class ConfiguracionTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/revision/carpetas?curso_id=9999").json()["carpetas"], [])
         self.usuario = self.fixture.docente
         self.assertEqual(self.client.get("/api/carpetas/mis-carpetas?q=NO-EXISTE").json(), [])
+
+    def test_admin_requests_reject_control_characters(self):
+        self.assertEqual(
+            self.client.post("/api/admin/usuarios", json={"nombre": "Docente\x01QA", "email": "ctrl@example.test"}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/admin/semestres", json={
+                "nombre": "2027\x07I", "inicio": "2027-04-01", "fin": "2027-07-30",
+                "fecha_limite": "2027-07-30T23:59:00-05:00", "activo": False,
+            }).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/admin/cursos", json={"codigo": "SIS\x001", "nombre": "Curso QA"}).status_code,
+            422,
+        )
+        self.assertEqual(
+            self.client.post("/api/admin/asignaciones", json={
+                "docente_id": self.fixture.docente.id, "curso_id": self.curso,
+                "semestre_id": self.semestre, "seccion": "A\x1f",
+            }).status_code,
+            422,
+        )

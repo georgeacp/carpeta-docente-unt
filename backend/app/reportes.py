@@ -50,8 +50,8 @@ class Reporte:
     titulo: str
     columnas: tuple[tuple[str, str], ...]
     filas: list[dict[str, Celda]]
-    resumen: dict[str, int] | None
-    total: int | None
+    resumen: dict[str, int]
+    total: int
 
 
 def opciones(db):
@@ -118,7 +118,7 @@ def _contar_si(condicion):
 def _paginar(consulta, total, pagina):
     if pagina is not None:
         inicio, limite = pagina
-        if inicio > 2**63 - 1 or (total is not None and inicio >= total):
+        if inicio > 2**63 - 1 or inicio >= total:
             return consulta.limit(0)
         return consulta.offset(inicio).limit(limite)
     return consulta
@@ -153,21 +153,18 @@ def _datos_avance(carpetas):
     return base, documentos, entregas
 
 
-def _avance(db, carpetas, pagina, incluir_resumen):
-    total = resumen = None
-    if incluir_resumen:
-        base, documentos, entregas = _datos_avance(carpetas)
-        docentes, total, con_documentos, con_entrega, aprobadas = db.execute(
-            select(func.count(func.distinct(carpetas.c.docente_id)), func.count(), _contar_si(documentos.c.archivos > 0),
-                   _contar_si(entregas.c.entregas > 0), _contar_si(carpetas.c.estado == "aprobada")).select_from(base)
-        ).one()
-        resumen = {"Docentes": docentes, "Carpetas": total, "Con documentos": con_documentos,
-                   "Con entrega formal": con_entrega, "Cierre aprobado": aprobadas}
+def _avance(db, carpetas, pagina):
+    base, documentos, entregas = _datos_avance(carpetas)
+    docentes, total, con_documentos, con_entrega, aprobadas = db.execute(
+        select(func.count(func.distinct(carpetas.c.docente_id)), func.count(), _contar_si(documentos.c.archivos > 0),
+               _contar_si(entregas.c.entregas > 0), _contar_si(carpetas.c.estado == "aprobada")).select_from(base)
+    ).one()
+    resumen = {"Docentes": docentes, "Carpetas": total, "Con documentos": con_documentos,
+               "Con entrega formal": con_entrega, "Cierre aprobado": aprobadas}
     if pagina is not None:
         # Los contadores de la vista previa solo necesitan las carpetas de esta página.
         consulta = select(carpetas).order_by(*_orden_carpetas(carpetas))
         carpetas = _paginar(consulta, total, pagina).cte("carpetas_pagina")
-    if pagina is not None or not incluir_resumen:
         base, documentos, entregas = _datos_avance(carpetas)
     consulta = select(carpetas, documentos.c.cargados, documentos.c.requeridos, entregas.c.entregas,
                       entregas.c.tardias).select_from(base).order_by(*_orden_carpetas(carpetas))
@@ -186,17 +183,15 @@ def _avance(db, carpetas, pagina, incluir_resumen):
         ("tardias", "Presentaciones tardías")), filas, resumen, total)
 
 
-def _detalle(db, carpetas, pagina, incluir_resumen):
+def _detalle(db, carpetas, pagina):
     secciones = _secciones(carpetas)
     observadas = select(Observacion.id).where(Observacion.carpeta_seccion_id == secciones.c.id).exists()
     presentadas = select(DetalleEntrega.id).where(DetalleEntrega.seccion_id == secciones.c.id).exists()
     tiene_archivo = select(Documento.id).where(Documento.carpeta_seccion_id == secciones.c.id).exists()
     visibles = ~secciones.c.historica | tiene_archivo | observadas | presentadas
-    total = resumen = None
-    if incluir_resumen:
-        total = db.scalar(select(func.count()).select_from(secciones).where(visibles))
-        cantidad_carpetas = db.scalar(select(func.count()).select_from(carpetas))
-        resumen = {"Carpetas": cantidad_carpetas, "Formatos": total}
+    total = db.scalar(select(func.count()).select_from(secciones).where(visibles))
+    cantidad_carpetas = db.scalar(select(func.count()).select_from(carpetas))
+    resumen = {"Carpetas": cantidad_carpetas, "Formatos": total}
     consulta = (
         select(carpetas, secciones.c.id.label("seccion_id"), secciones.c.estado.label("estado_documental"),
                secciones.c.nombre.label("formato"), secciones.c.historica)
@@ -248,7 +243,7 @@ def _detalle(db, carpetas, pagina, incluir_resumen):
         filas, resumen, total)
 
 
-def _pendientes(db, carpetas, codigo, pagina, incluir_resumen):
+def _pendientes(db, carpetas, codigo, pagina):
     hitos = (
         select(carpetas.c.id.label("carpeta_id"), HitoEntrega.id.label("hito_id"),
                HitoEntrega.nombre.label("hito"), HitoEntrega.orden.label("orden_hito"), HitoEntrega.fecha_limite)
@@ -280,15 +275,13 @@ def _pendientes(db, carpetas, codigo, pagina, incluir_resumen):
         .where(revision | subsanar | Entrega.tardia)
     )
     pendientes = vencidos_consulta.union_all(por_revisar).cte("pendientes")
-    total = resumen = None
-    if incluir_resumen:
-        total, vencidos, pendientes_revision, subsanacion, tardias = db.execute(
-            select(func.count(), _contar_si(pendientes.c.situacion == "vencido"),
-                   _contar_si(pendientes.c.situacion == "revision"), _contar_si(pendientes.c.situacion == "subsanar"),
-                   _contar_si(pendientes.c.tardia))
-        ).one()
-        resumen = {"Vencidos sin entrega": vencidos, "Por revisar": pendientes_revision,
-                   "Por subsanar": subsanacion, "Entregas tardías": tardias}
+    total, vencidos, pendientes_revision, subsanacion, tardias = db.execute(
+        select(func.count(), _contar_si(pendientes.c.situacion == "vencido"),
+               _contar_si(pendientes.c.situacion == "revision"), _contar_si(pendientes.c.situacion == "subsanar"),
+               _contar_si(pendientes.c.tardia))
+    ).one()
+    resumen = {"Vencidos sin entrega": vencidos, "Por revisar": pendientes_revision,
+               "Por subsanar": subsanacion, "Entregas tardías": tardias}
     consulta = (
         select(carpetas, pendientes).join(pendientes, pendientes.c.carpeta_id == carpetas.c.id)
         .order_by(*_orden_carpetas(carpetas), pendientes.c.orden_hito,
@@ -307,10 +300,10 @@ def _pendientes(db, carpetas, codigo, pagina, incluir_resumen):
         ("tardia", "Entrega tardía")), filas, resumen, total)
 
 
-def generar(db, filtros, pagina: tuple[int, int] | None = None, *, incluir_resumen: bool = True):
+def generar(db, filtros, pagina: tuple[int, int] | None = None):
     carpetas = _carpetas(filtros)
     if filtros.tipo == "avance":
-        return _avance(db, carpetas, pagina, incluir_resumen)
+        return _avance(db, carpetas, pagina)
     if filtros.tipo == "docente":
-        return _detalle(db, carpetas, pagina, incluir_resumen)
-    return _pendientes(db, carpetas, filtros.hito, pagina, incluir_resumen)
+        return _detalle(db, carpetas, pagina)
+    return _pendientes(db, carpetas, filtros.hito, pagina)

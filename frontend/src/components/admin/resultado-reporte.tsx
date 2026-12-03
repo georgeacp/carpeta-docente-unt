@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { RequestError } from "@/components/common/request-error";
 import { Button } from "@/components/tailgrids/core/button";
 import { useI18n } from "@/context/i18n-context";
@@ -50,15 +50,10 @@ export function ResultadoReporte({
   const { t } = useI18n();
   const titulo = t(`reportes.${filtros.tipo}`);
   const [pagina, setPagina] = useState(1);
-  const resumenInicial = useRef<Pick<VistaReporte, "resumen" | "total"> | null>(null);
-  const cargar = useCallback(async (signal: AbortSignal): Promise<VistaReporte> => {
-    const previo = resumenInicial.current;
-    const vista = await apiVistaReporte(filtros, pagina, signal, !previo);
-    if (previo) return { ...vista, ...previo };
-    const resumen = { resumen: vista.resumen ?? {}, total: vista.total ?? 0 };
-    if (!signal.aborted) resumenInicial.current = resumen;
-    return { ...vista, ...resumen };
-  }, [filtros, pagina]);
+  const cargar = useCallback(
+    (signal: AbortSignal) => apiVistaReporte(filtros, pagina, signal),
+    [filtros, pagina],
+  );
   const { data, loading, error, reload } = useRemoteData(cargar);
   const descarga = useSubmission();
   const datos = data;

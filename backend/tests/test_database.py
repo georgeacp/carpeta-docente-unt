@@ -108,3 +108,32 @@ class DatabaseTest(unittest.TestCase):
                     database._init_engine()
             self.assertIs(failure.exception.__cause__, denied)
             sqlite.assert_not_called()
+
+    def test_local_url_with_remote_pghostaddr_or_pgservice_enforces_verify_full(self):
+        local_url = "postgresql+psycopg://localhost/qa?sslrootcert=qa-ca.pem"
+        for env in (
+            {"PGHOSTADDR": "203.0.113.10", "PGSERVICE": ""},
+            {"PGHOSTADDR": "127.0.0.1,203.0.113.10", "PGSERVICE": ""},
+            {"PGHOSTADDR": "", "PGSERVICE": "prod"},
+        ):
+            with (
+                self.subTest(env=env),
+                patch.dict(os.environ, env, clear=False),
+                patch.object(settings, "DATABASE_URL", local_url),
+                patch.object(settings, "JWT_SECRET_KEY", "x" * 32),
+                patch.object(database, "create_engine") as create,
+                patch.object(database, "_sqlite") as sqlite,
+            ):
+                self.assertFalse(settings.database_is_local)
+                database._init_engine()
+                url = create.call_args.args[0]
+                self.assertEqual(url.query["sslmode"], "verify-full")
+                self.assertEqual(url.query["gssencmode"], "disable")
+                create.return_value.connect.assert_not_called()
+                sqlite.assert_not_called()
+
+        with (
+            patch.dict(os.environ, {"PGHOSTADDR": "127.0.0.1", "PGSERVICE": ""}, clear=False),
+            patch.object(settings, "DATABASE_URL", "postgresql+psycopg://localhost/qa"),
+        ):
+            self.assertTrue(settings.database_is_local)

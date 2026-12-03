@@ -1,16 +1,20 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from io import BytesIO
 import unittest
 
 from openpyxl import load_workbook
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
 from app import ciclo, configuracion, reportes
-from app.catalogo import FORMATOS, inicializar_catalogo
+from app.catalogo import FORMATOS, SECCIONES_UNT, inicializar_catalogo
+from app.db.base import Base
 from app.db.ciclo import CambioConfiguracion, HitoEntrega, RequisitoHito
-from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Semestre
-from app.db.seed import crear_carpeta_para_asignacion
+from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Curso, PlantillaSeccion, Semestre, Usuario
+from app.db.seed import crear_carpeta_para_asignacion, seed_initial_data
 from app.db.serializers import serialize_carpeta_detail
-from app.descargas_reportes import excel, ficha_pdf
+from app.descargas_reportes import HOJA_TEXTO_COMPLETO, MAX_CELDA_EXCEL, excel, ficha_pdf
 from app.routers.admin import ConfigurarCursoRequest
 import test_ciclo as fixtures
 
@@ -159,10 +163,108 @@ class CatalogoReportesTest(unittest.TestCase):
                 self.assertEqual(fuera.filas, [])
                 self.assertEqual({primera.total, segunda.total, fuera.total}, {len(completo.filas)})
                 self.assertEqual(fuera.resumen, completo.resumen)
-                solo_filas = reportes.generar(self.db, filtros, pagina=(1, 1), incluir_resumen=False)
-                self.assertEqual(solo_filas.filas, segunda.filas)
-                self.assertIsNone(solo_filas.resumen)
-                self.assertIsNone(solo_filas.total)
+
+        tercera = Asignacion(docente=asignacion.docente, curso=asignacion.curso, semestre=asignacion.semestre, seccion="QB")
+        self.db.add(tercera)
+        self.db.flush()
+        crear_carpeta_para_asignacion(self.db, tercera, self.fixture.docente.id)
+        self.db.commit()
+        actualizada = reportes.generar(self.db, reportes.FiltrosReporte(), pagina=(1, 1))
+        self.assertEqual(actualizada.total, 3)
+        self.assertEqual(actualizada.resumen["Carpetas"], 3)
+
+    def test_inicializar_catalogo_habilita_otros_semestres_sin_usuarios_demo(self):
+        engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        event.listen(engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"))
+        self.addCleanup(engine.dispose)
+        Base.metadata.create_all(engine)
+        with Session(engine) as db:
+            for _ in range(2):
+                inicializar_catalogo(db)
+            db.commit()
+            self.assertEqual(db.query(Usuario).count(), 0)
+            self.assertEqual(db.query(PlantillaSeccion).filter(PlantillaSeccion.formato_oficial.has()).count(), len(FORMATOS))
+            self.assertEqual(db.query(PlantillaSeccion).filter(~PlantillaSeccion.formato_oficial.has()).count(), len(SECCIONES_UNT))
+
+            docente = Usuario(nombre="Docente QA", email="doc-qa@example.test", password_hash="x", rol="docente", escuela="Sistemas")
+            curso = Curso(codigo="SIS-99", nombre="Curso futuro", escuela="Sistemas", ciclo=7)
+            sem_futuro = Semestre(nombre="2027-I", inicio=date(2027, 4, 1), fin=date(2027, 7, 31),
+                                  fecha_limite=datetime(2027, 8, 5, tzinfo=timezone.utc))
+            sem_oficial = Semestre(nombre="2026-II", inicio=date(2026, 8, 24), fin=date(2026, 12, 18),
+                                   fecha_limite=datetime(2026, 12, 22, tzinfo=timezone.utc))
+            db.add_all([docente, curso, sem_futuro, sem_oficial])
+            db.flush()
+
+            asig_futuro = Asignacion(docente=docente, curso=curso, semestre=sem_futuro, seccion="A")
+            asig_oficial = Asignacion(docente=docente, curso=curso, semestre=sem_oficial, seccion="A")
+            db.add_all([asig_futuro, asig_oficial])
+            db.flush()
+
+            carpeta_futuro = crear_carpeta_para_asignacion(db, asig_futuro, docente.id)
+            ciclo.inicializar_carpeta(db, carpeta_futuro)
+            carpeta_oficial = crear_carpeta_para_asignacion(db, asig_oficial, docente.id)
+            ciclo.inicializar_carpeta(db, carpeta_oficial)
+            db.commit()
+
+            self.assertEqual([s.plantilla.nombre for s in carpeta_futuro.secciones], [item["nombre"] for item in SECCIONES_UNT])
+            self.assertEqual([s.plantilla.nombre for s in carpeta_oficial.secciones], [formato[1] for formato in FORMATOS])
+            self.assertEqual(len(configuracion.consultar(db, curso.id, sem_futuro.id)["plantilla_ids"]), len(SECCIONES_UNT))
+
+        # Verificar que seed_initial_data tras inicializar_catalogo no duplica SECCIONES_UNT.
+        engine_seed = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        self.addCleanup(engine_seed.dispose)
+        Base.metadata.create_all(engine_seed)
+        with Session(engine_seed) as db:
+            inicializar_catalogo(db)
+            db.commit()
+            seed_initial_data(db)
+            self.assertEqual(db.query(PlantillaSeccion).filter(~PlantillaSeccion.formato_oficial.has()).count(), len(SECCIONES_UNT))
+
+    def test_exportacion_sanea_caracteres_de_control_y_conserva_observaciones_extensas(self):
+        normal = reportes.Reporte(
+            titulo="Detalle por docente",
+            columnas=(("docente", "Docente"), ("observaciones", "Observaciones")),
+            filas=[{"docente": "Docente Normal", "observaciones": "Sin novedades"}],
+            resumen={"Carpetas": 1},
+            total=1,
+        )
+        libro_normal = load_workbook(BytesIO(excel(normal)))
+        self.assertEqual(libro_normal.sheetnames, ["Reporte", "Resumen"])
+        libro_normal.close()
+
+        segundo_tramo = "=CONTINUACION\x02DE_OBS"
+        texto_largo = ("A" * MAX_CELDA_EXCEL) + segundo_tramo
+        extenso = reportes.Reporte(
+            titulo="Detalle\x01 por docente",
+            columnas=(
+                ("docente", "Docente"), ("semestre", "Semestre"), ("curso", "Curso"), ("seccion", "Sección"),
+                ("formato", "Formato"), ("catalogo", "Catálogo"), ("version", "Última versión"),
+                ("estado", "Estado documental"), ("hito", "Último hito presentado"),
+                ("presentacion", "Presentación (hora Perú)"), ("dictamen", "Evaluación"),
+                ("titulo_presentado", "Nombre en la entrega"), ("observaciones", "Observaciones"),
+            ),
+            filas=[{
+                "docente": "=Docente\x01QA\x0b\x0c\x1f\ufffe\uffff", "semestre": "2026-II",
+                "curso": "SIS-01 · Curso", "seccion": "A", "formato": "SILABO", "catalogo": "Vigente",
+                "version": 1, "estado": "Observado", "hito": "Inicio", "presentacion": "01/12/2026 10:00",
+                "dictamen": "Observado", "titulo_presentado": "SILABO", "observaciones": texto_largo,
+            }],
+            resumen={"Carpetas": 1, "Formatos": 1},
+            total=1,
+        )
+        libro = load_workbook(BytesIO(excel(extenso)))
+        self.assertEqual(libro.sheetnames, ["Reporte", "Resumen", HOJA_TEXTO_COMPLETO])
+        hoja = libro["Reporte"]
+        self.assertEqual((hoja["A2"].data_type, hoja["A2"].value), ("s", "=DocenteQA"))
+        valor_obs = hoja["M2"].value
+        self.assertEqual(len(valor_obs), MAX_CELDA_EXCEL)
+        self.assertIn(HOJA_TEXTO_COMPLETO, valor_obs)
+        extra = libro[HOJA_TEXTO_COMPLETO]
+        partes = [extra.cell(row=r, column=4).value for r in range(2, extra.max_row + 1)]
+        self.assertEqual([extra.cell(row=r, column=4).data_type for r in range(2, extra.max_row + 1)], ["s", "s"])
+        self.assertEqual("".join(partes), ("A" * MAX_CELDA_EXCEL) + "=CONTINUACIONDE_OBS")
+        libro.close()
+        self.assertTrue(ficha_pdf(extenso).startswith(b"%PDF-"))
 
     def test_pendientes_distingue_el_ultimo_intento_de_retrasos_anteriores(self):
         hito = self.db.get(HitoEntrega, self.fixture.hitos[0]["id"])

@@ -1,3 +1,4 @@
+import os
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -33,8 +34,17 @@ class Settings(BaseSettings):
             return True
         loopbacks = {"localhost", "127.0.0.1", "::1"}
         parametros = parse_qs(url.query, keep_blank_values=True)
-        destinos = {url.hostname, *parametros.get("host", ()), *parametros.get("hostaddr", ())}
-        return "service" not in parametros and destinos <= loopbacks
+        if "service" in parametros or os.environ.get("PGSERVICE"):
+            return False
+        crudos = [
+            *([] if url.hostname is None else [url.hostname]),
+            *parametros.get("host", ()),
+            *parametros.get("hostaddr", ()),
+        ]
+        if os.environ.get("PGHOSTADDR"):
+            crudos.append(os.environ["PGHOSTADDR"])
+        destinos = {parte.strip().lower() for valor in crudos for parte in valor.split(",")}
+        return bool(destinos) and destinos <= loopbacks
 
     @property
     def demo_enabled(self) -> bool:

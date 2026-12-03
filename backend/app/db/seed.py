@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import DEMO_PASSWORD, settings
 from app.core.security import get_password_hash
-from app.catalogo import plantillas_para_curso
+from app.catalogo import SECCIONES_UNT, plantillas_para_curso
 from app.db.models import (
     Asignacion,
     Carpeta,
@@ -17,80 +17,6 @@ from app.db.models import (
     Semestre,
     Usuario,
 )
-
-
-SECCIONES_UNT = [
-    {
-        "orden": 1,
-        "nombre": "1. Datos del docente y carga horaria",
-        "descripcion": "Ficha curricular resumida, horario oficial y resolución de carga lectiva y no lectiva visada por el Departamento Académico.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx",
-    },
-    {
-        "orden": 2,
-        "nombre": "2. Sílabo por competencias visado",
-        "descripcion": "Sílabo oficial en formato UNT alineado al currículo vigente, firmado por el docente y visado por la Dirección de Escuela.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx",
-    },
-    {
-        "orden": 3,
-        "nombre": "3. Plan de sesiones y avance de contenidos",
-        "descripcion": "Cronograma detallado de las 16 semanas lectivas y registro de cumplimiento porcentual por unidad.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx,xlsx",
-    },
-    {
-        "orden": 4,
-        "nombre": "4. Registro de asistencia de estudiantes",
-        "descripcion": "Reporte consolidado de asistencia por unidad académica exportado del SUV o plantilla oficial.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,xlsx",
-    },
-    {
-        "orden": 5,
-        "nombre": "5. Registro de notas y registro auxiliar",
-        "descripcion": "Actas promocionales y registro auxiliar detallado de evaluaciones continuas y de unidad.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,xlsx",
-    },
-    {
-        "orden": 6,
-        "nombre": "6. Instrumentos de evaluación (exámenes, rúbricas, listas de cotejo)",
-        "descripcion": "Exámenes parciales/finales aplicados, rúbricas de proyectos y matrices de evaluación por resultados del estudiante.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx,xlsx",
-    },
-    {
-        "orden": 7,
-        "nombre": "7. Material didáctico empleado",
-        "descripcion": "Guías de laboratorio, diapositivas de cátedra, lecturas seleccionadas y recursos publicados en el Aula Virtual UNT.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx,png,jpg",
-    },
-    {
-        "orden": 8,
-        "nombre": "8. Evidencias de estudiantes (muestras de trabajos)",
-        "descripcion": "Muestras representativas (nota alta, promedio y baja) de informes, proyectos integradores o exámenes calificados.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx,png,jpg",
-    },
-    {
-        "orden": 9,
-        "nombre": "9. Informe final del curso y mejora continua",
-        "descripcion": "Análisis estadístico de aprobados/desaprobados, logro de competencias, dificultades encontradas y plan de mejora.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx",
-    },
-    {
-        "orden": 10,
-        "nombre": "10. Tutoría, investigación formativa y RSU (si aplica)",
-        "descripcion": "Evidencias de consejería académica, vinculación con proyectos de Responsabilidad Social Universitaria o I+D.",
-        "obligatoria": False,
-        "tipos_permitidos": "pdf,docx,png,jpg",
-    },
-]
 
 
 def _write_dummy_pdf(filepath: Path, title: str):
@@ -190,12 +116,10 @@ def seed_initial_data(db: Session):
     db.flush()
 
     # 2. Plantilla de las 10 secciones UNT
-    plantillas_objs = []
-    for item in SECCIONES_UNT:
-        ps = PlantillaSeccion(**item)
-        db.add(ps)
-        plantillas_objs.append(ps)
-    db.flush()
+    if not db.query(PlantillaSeccion).filter(~PlantillaSeccion.formato_oficial.has()).first():
+        for item in SECCIONES_UNT:
+            db.add(PlantillaSeccion(**item))
+        db.flush()
 
     # 3. Semestres Académicos
     sem_actual = Semestre(
