@@ -240,9 +240,10 @@ def inicializar_catalogo(db):
     for oferta in {(hito.curso_id, hito.semestre_id) for hito in hitos_actualizados}:
         control = controles.get(oferta)
         if control is None:
-            db.add(ConfiguracionCurso(curso_id=oferta[0], semestre_id=oferta[1], version=2, bloqueada=False))
-        else:
-            control.version += 1
+            control = ConfiguracionCurso(curso_id=oferta[0], semestre_id=oferta[1], bloqueada=False)
+            db.add(control)
+            db.flush()
+        control.version += 1
     db.flush()
     for hito in hitos_actualizados:
         db.expire(hito, ["requisitos"])

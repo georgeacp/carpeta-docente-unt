@@ -10,7 +10,7 @@ from sqlalchemy.pool import StaticPool
 from app import ciclo, configuracion, reportes
 from app.catalogo import FORMATOS, SECCIONES_UNT, inicializar_catalogo
 from app.db.base import Base
-from app.db.ciclo import CambioConfiguracion, HitoEntrega, RequisitoHito
+from app.db.ciclo import CambioConfiguracion, ConfiguracionCurso, HitoEntrega, RequisitoHito
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Curso, PlantillaSeccion, Semestre, Usuario
 from app.db.seed import crear_carpeta_para_asignacion, seed_initial_data
 from app.db.serializers import serialize_carpeta_detail
@@ -109,6 +109,17 @@ class CatalogoReportesTest(unittest.TestCase):
         self.fixture.completar(cierre)
         entrega = self.fixture.enviar(2)
         self.assertEqual({d.seccion_id for d in entrega.detalles}, {s["id"] for s in vigentes})
+
+    def test_migracion_sin_control_previo_persiste_version_dos(self):
+        asignacion = self.carpeta.asignacion
+        oferta = asignacion.curso_id, asignacion.semestre_id
+        self.db.delete(self.db.get(ConfiguracionCurso, oferta))
+        self.db.commit()
+        self.assertIsNone(self.db.get(ConfiguracionCurso, oferta))
+        inicializar_catalogo(self.db)
+        self.db.commit()
+        with Session(self.fixture.engine) as lectura:
+            self.assertEqual(lectura.get(ConfiguracionCurso, oferta).version, 2)
 
     def test_catalogo_conserva_la_configuracion_guardada_aunque_sea_editable(self):
         asignacion = self.carpeta.asignacion

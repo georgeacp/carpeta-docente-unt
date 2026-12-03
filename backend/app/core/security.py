@@ -34,13 +34,16 @@ def usa_contrasena_demo(password_hash: str) -> bool:
     return verify_password(DEMO_PASSWORD, password_hash)
 
 
+def _token_store() -> str:
+    return f"{database.ACTIVE_DB_ENGINE}:{database.ACTIVE_STORE_ID}"
+
+
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + (
         expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    to_encode.setdefault("store", database.ACTIVE_DB_ENGINE)
-    to_encode.update({"exp": expire})
+    to_encode.update({"store": _token_store(), "exp": expire})
     return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
@@ -66,7 +69,7 @@ def get_current_user(
             )
         if (payload.get("demo") or auth_kind == "demo") and not settings.demo_enabled:
             raise HTTPException(status_code=401, detail="El acceso de demostración está deshabilitado.")
-        if payload.get("store") != database.ACTIVE_DB_ENGINE:
+        if payload.get("store") != _token_store():
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Sesión inválida para la base de datos activa.",

@@ -166,6 +166,9 @@ class ConfiguracionTest(unittest.TestCase):
             headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
             self.assertEqual(self.client.get("/api/admin/reportes", headers=headers).status_code, 200)
 
+            with patch.object(database, "ACTIVE_STORE_ID", "otro-almacen"):
+                self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 401)
+
         with patch.object(database, "ACTIVE_DB_ENGINE", database.SQLITE_FALLBACK):
             self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 401)
             self.assertEqual(self.client.get("/api/admin/reportes", headers=headers).status_code, 401)

@@ -84,6 +84,15 @@ def _init_engine():
     return postgres, "PostgreSQL (Aiven)" if aiven else "PostgreSQL"
 
 
+def _store_id():
+    if settings.demo_enabled:
+        return uuid4()
+    if settings.JWT_STORE_ID is None:
+        raise RuntimeError("Configure JWT_STORE_ID con un UUID propio de la base y esquema activos.")
+    return settings.JWT_STORE_ID
+
+
+ACTIVE_STORE_ID = _store_id()
 engine, ACTIVE_DB_ENGINE = _init_engine()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
