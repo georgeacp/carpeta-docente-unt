@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import DEMO_PASSWORD, settings
-from app.db.database import get_db
+from app.db import database
 from app.db.models import Usuario
 
 security_scheme = HTTPBearer(auto_error=False)
@@ -39,13 +39,14 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     expire = datetime.now(timezone.utc) + (
         expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
+    to_encode.setdefault("store", database.ACTIVE_DB_ENGINE)
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
-    db: Session = Depends(get_db),
+    db: Session = Depends(database.get_db),
 ) -> Usuario:
     if not credentials:
         raise HTTPException(
@@ -57,8 +58,19 @@ def get_current_user(
         payload = jwt.decode(
             token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
         )
-        if payload.get("demo") and not settings.demo_enabled:
+        auth_kind = payload.get("auth")
+        if auth_kind not in {"password", "demo"}:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token inválido.",
+            )
+        if (payload.get("demo") or auth_kind == "demo") and not settings.demo_enabled:
             raise HTTPException(status_code=401, detail="El acceso de demostración está deshabilitado.")
+        if payload.get("store") != database.ACTIVE_DB_ENGINE:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Sesión inválida para la base de datos activa.",
+            )
         user_id: Optional[int] = payload.get("sub_id")
         if user_id is None:
             raise HTTPException(
@@ -72,7 +84,12 @@ def get_current_user(
         )
 
     user = db.query(Usuario).filter(Usuario.id == user_id, Usuario.activo == True).first()
-    if not user or (not settings.demo_enabled and usa_contrasena_demo(user.password_hash)):
+    if (
+        not user
+        or payload.get("email") != user.email
+        or payload.get("rol") != user.rol
+        or (not settings.demo_enabled and usa_contrasena_demo(user.password_hash))
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario no encontrado o inactivo.",

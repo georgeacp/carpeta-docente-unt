@@ -76,8 +76,21 @@ class CatalogoReportesTest(unittest.TestCase):
         seccion_anterior = self.carpeta.secciones[-1]
         self.db.commit()
 
+        curso_id, semestre_id = self.carpeta.asignacion.curso_id, self.carpeta.asignacion.semestre_id
+        previa = configuracion.consultar(self.db, curso_id, semestre_id)
         for _ in range(2):
             inicializar_catalogo(self.db)
+        self.db.commit()
+        actual = configuracion.consultar(self.db, curso_id, semestre_id)
+        self.assertEqual(actual["version"], previa["version"] + 1)
+        self.assertEqual(self.db.query(CambioConfiguracion).count(), 0)
+        with self.assertRaisesRegex(ciclo.ErrorCiclo, "La configuración cambió"):
+            configuracion.guardar(
+                self.db, curso_id, semestre_id,
+                ConfigurarCursoRequest.model_validate({"version": previa["version"], "hitos": actual["hitos"]}),
+                self.fixture.otro,
+            )
+
         detalle = serialize_carpeta_detail(self.carpeta)
         vigentes = [s for s in detalle["secciones"] if not s["historica"]]
         self.assertEqual([s["plantilla"]["nombre"] for s in vigentes], [formato[1] for formato in FORMATOS])
@@ -88,7 +101,6 @@ class CatalogoReportesTest(unittest.TestCase):
         # Simula una carpeta ya migrada que aún conserva un requisito histórico en el cierre.
         self.db.add(RequisitoHito(hito_id=cierre["id"], plantilla_id=seccion_anterior.plantilla_id))
         self.db.commit()
-        curso_id, semestre_id = self.carpeta.asignacion.curso_id, self.carpeta.asignacion.semestre_id
         anterior = configuracion.consultar(self.db, curso_id, semestre_id)
         with self.assertRaisesRegex(ciclo.ErrorCiclo, "histórico"):
             self.fixture.cargar(seccion_anterior)

@@ -9,11 +9,13 @@ os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
+import jwt
 from sqlalchemy.orm import Session
 
 from app import ciclo, configuracion
-from app.core.config import DEMO_PASSWORD
+from app.core.config import DEMO_PASSWORD, settings
 from app.core.security import get_current_user, get_password_hash
+from app.db import database
 from app.db.database import get_db
 from app.db.ciclo import CambioConfiguracion, ConfiguracionCurso, HitoEntrega
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Documento, Semestre
@@ -134,6 +136,48 @@ class ConfiguracionTest(unittest.TestCase):
         with patch("app.core.config.settings.SEED_DEMO_DATA", False):
             self.assertEqual(self.client.get(me_url, headers=demo_headers).status_code, 401)
             self.assertEqual(self.client.get(me_url, headers=regular_headers).status_code, 200)
+
+    def test_rejects_unmarked_legacy_tokens_from_older_issuer(self):
+        self.client.app.dependency_overrides.pop(get_current_user)
+        self.admin.password_hash = get_password_hash("una clave institucional de prueba")
+        self.db.commit()
+        legacy_token = jwt.encode(
+            {
+                "sub_id": self.admin.id,
+                "email": self.admin.email,
+                "rol": self.admin.rol,
+                "exp": datetime.now(timezone.utc) + timedelta(minutes=30),
+            },
+            settings.JWT_SECRET_KEY,
+            algorithm=settings.JWT_ALGORITHM,
+        )
+        headers = {"Authorization": f"Bearer {legacy_token}"}
+        self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 401)
+        self.assertEqual(self.client.get("/api/admin/reportes", headers=headers).status_code, 401)
+
+    def test_rejects_session_after_store_switch_or_account_mismatch(self):
+        self.client.app.dependency_overrides.pop(get_current_user)
+        password = "una clave institucional de prueba"
+        self.admin.password_hash = get_password_hash(password)
+        self.db.commit()
+        with patch.object(database, "ACTIVE_DB_ENGINE", "PostgreSQL"):
+            login = self.client.post("/api/auth/login", json={"email": self.admin.email, "password": password})
+            self.assertEqual(login.status_code, 200, login.text)
+            headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+            self.assertEqual(self.client.get("/api/admin/reportes", headers=headers).status_code, 200)
+
+        with patch.object(database, "ACTIVE_DB_ENGINE", database.SQLITE_FALLBACK):
+            self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 401)
+            self.assertEqual(self.client.get("/api/admin/reportes", headers=headers).status_code, 401)
+
+        with patch.object(database, "ACTIVE_DB_ENGINE", "PostgreSQL"):
+            self.admin.rol = "docente"
+            self.db.commit()
+            self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 401)
+            self.admin.rol = "admin"
+            self.admin.email = "otra-cuenta@example.test"
+            self.db.commit()
+            self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 401)
 
     def test_configuration_saved_atomically_and_audited(self):
         self.config["hitos"][0]["item_ids"] = [self.fixture.carpeta.secciones[0].plantilla_id]
