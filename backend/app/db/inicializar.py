@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app import ciclo
 from app.catalogo import inicializar_catalogo
-from app.core.security import get_password_hash
+from app.core.security import get_password_hash, usa_contrasena_demo
 from app.db.database import ACTIVE_DB_ENGINE, SessionLocal, inicializar_esquema
 from app.db.models import Usuario
 
@@ -23,8 +23,9 @@ def main():
             email = args.crear_admin.strip().lower()
             if len(email) > 150 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
                 parser.error("Indique un correo válido.")
-            if db.scalar(select(Usuario.id).where(Usuario.rol == "admin").limit(1)):
-                parser.error("Ya existe un administrador. Use Administración para crear otro usuario.")
+            admin_hashes = db.scalars(select(Usuario.password_hash).where(Usuario.rol == "admin", Usuario.activo.is_(True)))
+            if any(not usa_contrasena_demo(password_hash) for password_hash in admin_hashes):
+                parser.error("Ya existe un administrador con acceso. Use Administración para crear otro usuario.")
             if db.scalar(select(Usuario.id).where(Usuario.email == email)):
                 parser.error("El correo ya está registrado.")
             clave = getpass("Contraseña del nuevo administrador: ")

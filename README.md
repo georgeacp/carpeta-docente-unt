@@ -52,13 +52,15 @@ El backend se ejecuta dentro de su carpeta para conservar las rutas de `.env`, a
    ```dotenv
    DATABASE_URL=postgresql+psycopg://USUARIO:CONTRASEÑA@ludo-geocast.f.aivencloud.com:11807/carpeta-docente-unt?sslmode=require
    DATABASE_SCHEMA=carpeta_docente
-   JWT_SECRET_KEY=REEMPLAZAR_POR_UN_SECRETO_ALEATORIO_DE_AL_MENOS_32_BYTES
+   JWT_SECRET_KEY=
    SEED_DEMO_DATA=false
    ```
 
+   Antes de iniciar la aplicación, genera un secreto con `python -c "import secrets; print(secrets.token_hex(32))"` y guarda el resultado en `JWT_SECRET_KEY` dentro de `backend/.env`. Al salir del modo demo, usa un secreto nuevo para invalidar también los tokens emitidos antes del cambio.
+
    Las tablas de la aplicación se crean en el esquema privado `carpeta_docente`. Los documentos se guardan en el directorio del backend definido por `UPLOAD_DIR`.
 
-3. Inicializa las tablas y el catálogo, y crea el primer administrador. El comando pide la contraseña sin mostrarla y comienza con los datos académicos vacíos.
+3. Inicializa las tablas y el catálogo, y crea el primer administrador. El comando pide la contraseña sin mostrarla. Si migraste una base que solo tiene cuentas administrativas con la contraseña demo, usa un correo libre para crear un administrador con acceso.
 
    ```powershell
    cd backend

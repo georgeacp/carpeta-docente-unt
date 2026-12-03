@@ -42,6 +42,10 @@ def _create_local_database(url):
 
 
 def _init_engine():
+    if not settings.demo_enabled and (
+        settings.JWT_SECRET_KEY == DEMO_JWT_SECRET or len(settings.JWT_SECRET_KEY.encode("utf-8")) < 32
+    ):
+        raise RuntimeError("Configure una JWT_SECRET_KEY propia de al menos 32 bytes fuera del modo demo.")
     url = make_url(settings.DATABASE_URL)
     if url.get_backend_name() == "sqlite":
         return _sqlite(url), "SQLite"
@@ -53,8 +57,6 @@ def _init_engine():
     aiven = bool(url.host and url.host.endswith(".aivencloud.com"))
     esquema = settings.DATABASE_SCHEMA
     if not settings.database_is_local:
-        if settings.JWT_SECRET_KEY == DEMO_JWT_SECRET or len(settings.JWT_SECRET_KEY.encode("utf-8")) < 32:
-            raise RuntimeError("Configure una JWT_SECRET_KEY propia de al menos 32 bytes para PostgreSQL remoto.")
         if url.query.get("sslmode") not in {"require", "verify-ca", "verify-full"}:
             url = url.update_query_dict({"sslmode": "require"})
     if esquema and not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", esquema):

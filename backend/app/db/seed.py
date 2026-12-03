@@ -2,7 +2,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import DEMO_PASSWORD, settings
 from app.core.security import get_password_hash
 from app.catalogo import plantillas_para_semestre
 from app.db.models import (
@@ -142,7 +142,7 @@ def seed_initial_data(db: Session):
     if db.query(Usuario).first() is not None:
         return
 
-    pw_hash = get_password_hash("unt2026")
+    pw_hash = get_password_hash(DEMO_PASSWORD)
 
     # 1. Usuarios (Docentes, Revisor, Admin)
     admin_user = Usuario(

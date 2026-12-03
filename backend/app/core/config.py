@@ -4,6 +4,7 @@ from urllib.parse import urlparse
 
 
 DEMO_JWT_SECRET = "unt-carpeta-docente-secret-key-2026-ii-acreditacion"
+DEMO_PASSWORD = "unt2026"
 
 
 class Settings(BaseSettings):

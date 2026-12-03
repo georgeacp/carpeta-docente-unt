@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
 from app import descargas_reportes, reportes
-from app.core.config import settings
+from app.core.config import DEMO_PASSWORD, settings
 from app.core.security import get_password_hash, require_roles
 from app.db.database import get_db
 from app.db.models import (
@@ -188,8 +188,8 @@ def crear_usuario(
     if db.query(Usuario).filter(Usuario.email == email_clean).first():
         raise HTTPException(status_code=400, detail="El correo institucional ya se encuentra registrado.")
 
-    password = payload.password or ("unt2026" if settings.demo_enabled else "")
-    if not settings.demo_enabled and (len(password) < 12 or password.strip() in {"", "unt2026"}):
+    password = payload.password or (DEMO_PASSWORD if settings.demo_enabled else "")
+    if not settings.demo_enabled and (len(password) < 12 or password.strip() in {"", DEMO_PASSWORD}):
         raise HTTPException(
             status_code=400,
             detail="Indique una contraseña de al menos 12 caracteres que no sea la de demostración.",

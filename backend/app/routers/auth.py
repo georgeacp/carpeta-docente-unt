@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import DEMO_PASSWORD, settings
 from app.core.security import create_access_token, get_current_user, verify_password
 from app.db.database import get_db
 from app.db.models import Usuario
@@ -37,7 +37,11 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         .filter(Usuario.email == payload.email.strip().lower(), Usuario.activo == True)
         .first()
     )
-    if not user or not verify_password(payload.password, user.password_hash):
+    if (
+        not user
+        or (not settings.demo_enabled and payload.password == DEMO_PASSWORD)
+        or not verify_password(payload.password, user.password_hash)
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Credenciales institucionales incorrectas.",
@@ -71,7 +75,7 @@ def demo_login(payload: DemoRoleRequest, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=404, detail=f"No se encontró cuenta demo para el rol {payload.rol}.")
 
-    token = create_access_token({"sub_id": user.id, "email": user.email, "rol": user.rol})
+    token = create_access_token({"sub_id": user.id, "email": user.email, "rol": user.rol, "demo": True})
     return {
         "access_token": token,
         "token_type": "bearer",

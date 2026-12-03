@@ -12,7 +12,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app import ciclo, configuracion
-from app.core.security import get_current_user
+from app.core.config import DEMO_PASSWORD
+from app.core.security import get_current_user, get_password_hash
 from app.db.database import get_db
 from app.db.ciclo import CambioConfiguracion, ConfiguracionCurso, HitoEntrega
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Documento, Semestre
@@ -64,6 +65,28 @@ class ConfiguracionTest(unittest.TestCase):
         self.assertEqual(login.status_code, 200, login.text)
         sin_espacios = self.client.post("/api/auth/login", json={"email": email, "password": password.strip()})
         self.assertEqual(sin_espacios.status_code, 401)
+
+    def test_disabling_demo_revokes_default_credentials_and_demo_sessions(self):
+        self.client.app.dependency_overrides.pop(get_current_user)
+        self.admin.password_hash = get_password_hash(DEMO_PASSWORD)
+        self.db.commit()
+        url = "/api/auth/login"
+        credenciales = {"email": self.admin.email, "password": DEMO_PASSWORD}
+        with patch("app.core.config.settings.SEED_DEMO_DATA", True):
+            anterior = self.client.post(url, json=credenciales)
+            self.assertEqual(anterior.status_code, 200)
+            demo = self.client.post("/api/auth/demo-login", json={"rol": "admin"})
+            self.assertEqual(demo.status_code, 200)
+        with patch("app.core.config.settings.SEED_DEMO_DATA", False):
+            self.assertEqual(self.client.post(url, json=credenciales).status_code, 401)
+            token = anterior.json()["access_token"]
+            self.assertEqual(self.client.get("/api/admin/reportes", headers={"Authorization": f"Bearer {token}"}).status_code, 401)
+            credenciales["password"] = "una clave institucional de prueba"
+            self.admin.password_hash = get_password_hash(credenciales["password"])
+            self.db.commit()
+            token_demo = demo.json()["access_token"]
+            self.assertEqual(self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token_demo}"}).status_code, 401)
+            self.assertEqual(self.client.post(url, json=credenciales).status_code, 200)
 
     def test_configuration_saved_atomically_and_audited(self):
         self.config["hitos"][0]["item_ids"] = [self.fixture.carpeta.secciones[0].plantilla_id]

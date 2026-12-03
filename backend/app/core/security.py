@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import List, Optional
 import bcrypt
 import jwt
@@ -6,7 +7,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import DEMO_PASSWORD, settings
 from app.db.database import get_db
 from app.db.models import Usuario
 
@@ -26,6 +27,11 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         )
     except Exception:
         return False
+
+
+@lru_cache(maxsize=256)
+def usa_contrasena_demo(password_hash: str) -> bool:
+    return verify_password(DEMO_PASSWORD, password_hash)
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
@@ -51,6 +57,8 @@ def get_current_user(
         payload = jwt.decode(
             token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
         )
+        if payload.get("demo") and not settings.demo_enabled:
+            raise HTTPException(status_code=401, detail="El acceso de demostración está deshabilitado.")
         user_id: Optional[int] = payload.get("sub_id")
         if user_id is None:
             raise HTTPException(
@@ -64,7 +72,7 @@ def get_current_user(
         )
 
     user = db.query(Usuario).filter(Usuario.id == user_id, Usuario.activo == True).first()
-    if not user:
+    if not user or (not settings.demo_enabled and usa_contrasena_demo(user.password_hash)):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuario no encontrado o inactivo.",

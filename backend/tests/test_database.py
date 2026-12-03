@@ -12,6 +12,14 @@ from app.db import database
 
 
 class DatabaseTest(unittest.TestCase):
+    def test_demo_disabled_requires_an_explicit_jwt_secret(self):
+        with (
+            patch.object(settings, "SEED_DEMO_DATA", False),
+            patch.object(settings, "JWT_SECRET_KEY", ""),
+            self.assertRaisesRegex(RuntimeError, "JWT_SECRET_KEY"),
+        ):
+            database._init_engine()
+
     def test_in_memory_sqlite_shares_schema_between_separate_connections(self):
         engine = database._sqlite("sqlite:///:memory:")
         self.addCleanup(engine.dispose)
