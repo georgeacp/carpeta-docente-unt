@@ -44,7 +44,6 @@ Desde la raíz, en Windows:
 
 ```powershell
 npm run test:backend
-npm run lint:anti-slop
 ```
 
 Las pruebas del backend usan `unittest`, una base SQLite en memoria y archivos temporales aislados; no requieren instalar dependencias. Las pruebas HTTP sustituyen las dependencias de identidad y base de datos.
