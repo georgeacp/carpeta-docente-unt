@@ -109,3 +109,28 @@ class CatalogoReportesTest(unittest.TestCase):
         libro.close()
         detalle = reportes.generar(self.db, reportes.FiltrosReporte(tipo="docente", docente_id=self.fixture.docente.id))
         self.assertTrue(ficha_pdf(detalle).startswith(b"%PDF-"))
+
+    def test_vista_paginada_conserva_el_orden_y_totales_de_las_descargas(self):
+        asignacion = self.carpeta.asignacion
+        otra = Asignacion(docente=asignacion.docente, curso=asignacion.curso, semestre=asignacion.semestre, seccion="QA")
+        self.db.add(otra)
+        self.db.flush()
+        crear_carpeta_para_asignacion(self.db, otra, self.fixture.docente.id)
+        for hito in self.db.query(HitoEntrega):
+            hito.fecha_limite = datetime.now(timezone.utc) - timedelta(days=1)
+        self.db.commit()
+        for filtros in (
+            reportes.FiltrosReporte(),
+            reportes.FiltrosReporte(tipo="docente", docente_id=self.fixture.docente.id),
+            reportes.FiltrosReporte(tipo="pendientes"),
+        ):
+            with self.subTest(tipo=filtros.tipo):
+                completo = reportes.generar(self.db, filtros)
+                self.assertGreaterEqual(completo.total, 2)
+                primera = reportes.generar(self.db, filtros, pagina=(0, 1))
+                segunda = reportes.generar(self.db, filtros, pagina=(1, 1))
+                fuera = reportes.generar(self.db, filtros, pagina=(2**64, 1))
+                self.assertEqual(primera.filas + segunda.filas, completo.filas[:2])
+                self.assertEqual(fuera.filas, [])
+                self.assertEqual({primera.total, segunda.total, fuera.total}, {len(completo.filas)})
+                self.assertEqual(fuera.resumen, completo.resumen)

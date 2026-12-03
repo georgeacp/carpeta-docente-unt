@@ -307,13 +307,13 @@ def consultar_reporte(
     _: Usuario = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
-    reporte = reportes.generar(db, filtros)
     por_pagina = 50
     inicio = (filtros.pagina - 1) * por_pagina
+    reporte = reportes.generar(db, filtros, pagina=(inicio, por_pagina))
     return {
         "titulo": reporte.titulo, "columnas": reporte.columnas, "resumen": reporte.resumen,
-        "filas": reporte.filas[inicio:inicio + por_pagina],
-        "total": len(reporte.filas), "pagina": filtros.pagina, "por_pagina": por_pagina,
+        "filas": reporte.filas,
+        "total": reporte.total, "pagina": filtros.pagina, "por_pagina": por_pagina,
     }
 
 

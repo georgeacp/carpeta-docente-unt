@@ -15,13 +15,15 @@ def excel(reporte: Reporte) -> bytes:
     hoja = libro.active
     hoja.title = "Reporte"
     hoja.append([titulo for _, titulo in reporte.columnas])
-    for fila in reporte.filas:
-        hoja.append([fila[clave] for clave, _ in reporte.columnas])
-        # Los nombres y comentarios se escriben como texto, incluso si empiezan por "=".
-        for celda in hoja[hoja.max_row]:
-            if isinstance(celda.value, str):
+    texto_multilinea = Alignment(vertical="top", wrap_text=True)
+    for numero, fila in enumerate(reporte.filas, start=2):
+        for columna, (clave, _) in enumerate(reporte.columnas, start=1):
+            valor = fila[clave]
+            celda = hoja.cell(row=numero, column=columna, value=valor)
+            # Los nombres y comentarios se escriben como texto, incluso si empiezan por "=".
+            if isinstance(valor, str):
                 celda.data_type = "s"
-                celda.alignment = Alignment(vertical="top", wrap_text=True)
+                celda.alignment = texto_multilinea
 
     for celda in hoja[1]:
         celda.font = Font(color="FFFFFF", bold=True)
