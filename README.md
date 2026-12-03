@@ -78,7 +78,6 @@ están excluidas.
 Las skills compartidas se versionan en `.agents/skills/` y sus fuentes se
 registran en `skills-lock.json`:
 
-- `git-workflow-and-versioning`: commits atómicos, ramas y pull requests.
 - `impeccable`: diseño y revisión de interfaces con `PRODUCT.md` y `DESIGN.md`.
 - `web-design-guidelines`: revisión de accesibilidad y buenas prácticas de UI.
 
