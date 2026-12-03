@@ -1,6 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 
 DEMO_JWT_SECRET = "unt-carpeta-docente-secret-key-2026-ii-acreditacion"
@@ -29,7 +29,12 @@ class Settings(BaseSettings):
     @property
     def database_is_local(self) -> bool:
         url = urlparse(self.DATABASE_URL)
-        return url.scheme.startswith("sqlite") or url.hostname in {"localhost", "127.0.0.1", "::1"}
+        if url.scheme.startswith("sqlite"):
+            return True
+        loopbacks = {"localhost", "127.0.0.1", "::1"}
+        parametros = parse_qs(url.query, keep_blank_values=True)
+        destinos = {url.hostname, *parametros.get("host", ()), *parametros.get("hostaddr", ())}
+        return "service" not in parametros and destinos <= loopbacks
 
     @property
     def demo_enabled(self) -> bool:

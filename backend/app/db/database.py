@@ -57,8 +57,7 @@ def _init_engine():
     aiven = bool(url.host and url.host.endswith(".aivencloud.com"))
     esquema = settings.DATABASE_SCHEMA
     if not settings.database_is_local:
-        if url.query.get("sslmode") not in {"require", "verify-ca", "verify-full"}:
-            url = url.update_query_dict({"sslmode": "require"})
+        url = url.update_query_dict({"sslmode": "verify-full", "gssencmode": "disable"})
     if esquema and not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", esquema):
         raise RuntimeError("DATABASE_SCHEMA debe ser un nombre de esquema PostgreSQL válido.")
 

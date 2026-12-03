@@ -55,10 +55,10 @@ El backend se ejecuta dentro de su carpeta para conservar las rutas de `.env`, a
 ## Base de datos en Aiven
 
 1. En el proyecto **geocast**, abre el servicio PostgreSQL **ludo** y selecciona la base `carpeta-docente-unt` en la información de conexión. Copia el URI de esa base en `backend/.env` y usa el controlador `postgresql+psycopg`. El URI de la consola ya codifica la contraseña para su uso en una URL. [Conexión a PostgreSQL en Aiven](https://aiven.io/docs/products/postgresql/howto/connect-python)
-2. Guarda la configuración en el archivo local `backend/.env`. El URI de Aiven usa `sslmode=require` para cifrar la conexión. Para verificar también el certificado y el nombre del servidor, descarga el certificado CA como `backend/aiven-ca.pem` y usa `sslmode=verify-full&sslrootcert=aiven-ca.pem`. [Certificados TLS de Aiven](https://aiven.io/docs/platform/concepts/tls-ssl-certificates)
+2. Descarga el certificado CA del proyecto de Aiven como `backend/aiven-ca.pem` y guarda la configuración en `backend/.env`. Usa el nombre del servidor que figura en el URI de Aiven. El backend exige `sslmode=verify-full` para PostgreSQL remoto, que comprueba la cadena del certificado y el nombre del servidor. [Certificados TLS de Aiven](https://aiven.io/docs/platform/concepts/tls-ssl-certificates)
 
    ```dotenv
-   DATABASE_URL=postgresql+psycopg://USUARIO:CONTRASEÑA@ludo-geocast.f.aivencloud.com:11807/carpeta-docente-unt?sslmode=require
+   DATABASE_URL=postgresql+psycopg://USUARIO:CONTRASEÑA@ludo-geocast.f.aivencloud.com:11807/carpeta-docente-unt?sslmode=verify-full&sslrootcert=aiven-ca.pem
    DATABASE_SCHEMA=carpeta_docente
    JWT_SECRET_KEY=
    SEED_DEMO_DATA=false

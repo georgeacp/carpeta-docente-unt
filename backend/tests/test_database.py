@@ -12,6 +12,24 @@ from app.db import database
 
 
 class DatabaseTest(unittest.TestCase):
+    def test_remote_postgresql_verifies_certificate_and_hostname(self):
+        for direccion in (
+            "postgresql+psycopg://db.example.test/qa?sslmode=require&sslrootcert=qa-ca.pem",
+            "postgresql+psycopg://localhost/qa?host=db.example.test&sslmode=verify-ca&sslrootcert=qa-ca.pem",
+        ):
+            with (
+                self.subTest(direccion=direccion),
+                patch.object(settings, "DATABASE_URL", direccion),
+                patch.object(settings, "JWT_SECRET_KEY", "x" * 32),
+                patch.object(database, "create_engine") as create,
+            ):
+                database._init_engine()
+                url = create.call_args.args[0]
+                self.assertEqual(url.query["sslmode"], "verify-full")
+                self.assertEqual(url.query["gssencmode"], "disable")
+                self.assertEqual(url.query["sslrootcert"], "qa-ca.pem")
+                create.return_value.connect.assert_not_called()
+
     def test_demo_disabled_requires_an_explicit_jwt_secret(self):
         with (
             patch.object(settings, "SEED_DEMO_DATA", False),
