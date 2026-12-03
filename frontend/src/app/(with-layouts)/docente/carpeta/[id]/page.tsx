@@ -98,7 +98,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   );
 
   const [filtroLista, setFiltroLista] = useState<
-    "todas" | "observado" | "pendiente" | "aprobado"
+    "todas" | "observado" | "pendiente" | "aprobado" | "anteriores"
   >("todas");
 
   const [uploading, setUploading] = useState(false);
@@ -155,21 +155,23 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
 
   const { curso, semestre, metricas, secciones, historial } = carpeta;
 
+  const seccionesFiltradas = secciones.filter((s) => {
+    if (filtroLista === "anteriores") return s.historica;
+    if (s.historica) return false;
+    if (filtroLista === "todas") return true;
+
+    return s.estado === filtroLista;
+  });
+
   const seccionActiva =
-    secciones.find((s) => s.id === selectedSeccionId) ||
-    secciones.find((s) => s.estado === "observado") ||
-    secciones[0];
+    seccionesFiltradas.find((s) => s.id === selectedSeccionId) ??
+    seccionesFiltradas.find((s) => s.estado === "observado") ??
+    seccionesFiltradas[0];
 
   const formatosPermitidos =
     (seccionActiva?.plantilla.tipos_permitidos ?? "pdf,docx,xlsx")
       .toLowerCase()
       .match(/\b(?:pdf|docx|xlsx)\b/g) ?? [];
-
-  const seccionesFiltradas = secciones.filter((s) => {
-    if (filtroLista === "todas") return true;
-
-    return s.estado === filtroLista;
-  });
 
   const getEstadoColor = (estado: SeccionCarpeta["estado"]) => {
     switch (estado) {
@@ -296,7 +298,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
               <div className="flex flex-wrap gap-1.5 border-b border-card-border px-4 py-2.5">
                 {(
                   [
-                    { key: "todas", label: `Todas (${secciones.length})` },
+                    { key: "todas", label: `Todas (${metricas.total_secciones})` },
                     {
                       key: "observado",
                       label: `Observados (${metricas.observadas})`,
@@ -309,6 +311,9 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                       key: "aprobado",
                       label: `Aprobados (${metricas.aprobadas})`,
                     },
+                    ...(secciones.some((s) => s.historica)
+                      ? [{ key: "anteriores", label: "Catálogo anterior" } as const]
+                      : []),
                   ] as const
                 ).map((f) => (
                   <button
@@ -378,11 +383,13 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
 
           {/* Columna Derecha (8/12): Panel de Gestión Documental de la Sección Seleccionada */}
           <div className="lg:col-span-8">
-            {seccionActiva && (
+            {seccionActiva ? (
               <Card className="space-y-5">
                 <CardHeader className="border-b border-card-border pb-4">
                   <span className="text-sm text-text-secondary">
-                    {seccionActiva.plantilla.obligatoria
+                    {seccionActiva.historica
+                      ? "Formato del catálogo anterior"
+                      : seccionActiva.plantilla.obligatoria
                       ? "Documento obligatorio"
                       : "Documento opcional"}
                   </span>
@@ -528,6 +535,12 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                     </TableRoot>
                   )}
                 </div>
+              </Card>
+            ) : (
+              <Card className="py-8 text-center">
+                <p role="status" className="text-sm text-text-secondary">
+                  {t("modules.noFilteredSections")}
+                </p>
               </Card>
             )}
           </div>

@@ -12,8 +12,9 @@ from uuid import uuid4
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.catalogo import secciones_vigentes
 from app.db.ciclo import CicloCarpeta, DetalleEntrega, Entrega, HitoEntrega, RequisitoHito
-from app.db.models import Carpeta, CarpetaSeccion, Documento, HistorialAccion, PlantillaSeccion, Usuario
+from app.db.models import Carpeta, CarpetaSeccion, Documento, HistorialAccion, Usuario
 
 
 class ErrorCiclo(ValueError):
@@ -158,7 +159,11 @@ def enviar(db, carpeta_id, hito_id, usuario, storage):
         if control.estado == "observada" and otra_observada and otra_observada.hito_id != hito_id and hito.codigo != "cierre":
             raise ErrorCiclo("Reenvíe el hito observado o presente el cierre integral.")
         item_ids = {r.plantilla_id for r in hito.requisitos}
-        secciones = [s for s in carpeta.secciones if s.plantilla_id in item_ids or (hito.codigo == "cierre" and s.plantilla.obligatoria)]
+        vigentes = {s.id for s in secciones_vigentes(carpeta)}
+        secciones = [
+            s for s in carpeta.secciones
+            if s.plantilla_id in item_ids or (hito.codigo == "cierre" and s.id in vigentes and s.plantilla.obligatoria)
+        ]
         for seccion in secciones:
             db.expire(seccion, ["documentos"])
         if not secciones:

@@ -84,6 +84,16 @@ class PlantillaSeccion(Base):
     orden = Column(Integer, nullable=False)
     tipos_permitidos = Column(String(120), default="pdf,docx,xlsx,png,jpg")
 
+    formato_oficial = relationship("FormatoOficial", uselist=False, back_populates="plantilla")
+
+
+class FormatoOficial(Base):
+    __tablename__ = "formatos_oficiales"
+
+    codigo = Column(String(32), primary_key=True)
+    plantilla_id = Column(Integer, ForeignKey("plantilla_secciones.id"), unique=True, nullable=False)
+    plantilla = relationship("PlantillaSeccion", back_populates="formato_oficial")
+
 
 class Carpeta(Base):
     __tablename__ = "carpetas"

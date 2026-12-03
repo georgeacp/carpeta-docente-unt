@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import get_password_hash
+from app.catalogo import plantillas_para_semestre
 from app.db.models import (
     Asignacion,
     Carpeta,
@@ -106,8 +107,12 @@ def _write_dummy_pdf(filepath: Path, title: str):
     filepath.write_bytes(content.encode("utf-8"))
 
 
-def crear_carpeta_para_asignacion(db: Session, asignacion: Asignacion, actor_id: int) -> Carpeta:
-    plantillas = db.query(PlantillaSeccion).order_by(PlantillaSeccion.orden.asc()).all()
+def crear_carpeta_para_asignacion(db: Session, asignacion: Asignacion, actor_id: int, *, plantillas=None) -> Carpeta:
+    if plantillas is None:
+        plantillas = plantillas_para_semestre(db, asignacion.semestre.nombre)
+    if not plantillas:
+        from app.ciclo import ErrorCiclo
+        raise ErrorCiclo("El semestre no tiene un catálogo de formatos configurado.", 400)
     carpeta = Carpeta(asignacion_id=asignacion.id)
     db.add(carpeta)
     db.flush()
@@ -246,10 +251,11 @@ def seed_initial_data(db: Session):
     db.add_all([asig_1, asig_2, asig_3, asig_4])
     db.flush()
 
-    carpeta_1 = crear_carpeta_para_asignacion(db, asig_1, admin_user.id)
-    carpeta_2 = crear_carpeta_para_asignacion(db, asig_2, admin_user.id)
-    carpeta_3 = crear_carpeta_para_asignacion(db, asig_3, admin_user.id)
-    carpeta_4 = crear_carpeta_para_asignacion(db, asig_4, admin_user.id)
+    plantillas_demo = db.query(PlantillaSeccion).filter(~PlantillaSeccion.formato_oficial.has()).all()
+    carpeta_1 = crear_carpeta_para_asignacion(db, asig_1, admin_user.id, plantillas=plantillas_demo)
+    carpeta_2 = crear_carpeta_para_asignacion(db, asig_2, admin_user.id, plantillas=plantillas_demo)
+    carpeta_3 = crear_carpeta_para_asignacion(db, asig_3, admin_user.id, plantillas=plantillas_demo)
+    carpeta_4 = crear_carpeta_para_asignacion(db, asig_4, admin_user.id, plantillas=plantillas_demo)
 
     # 6. Poblar documentos, estados y observaciones reales en Carpeta 1 (Ingeniería de Software II - Dr. Carlos Alcántara)
     secciones_c1 = (

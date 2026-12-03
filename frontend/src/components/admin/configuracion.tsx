@@ -150,6 +150,9 @@ function ConfigurationEditor({
   const { t } = useI18n();
   const [hitos, setHitos] = useState(initial.hitos);
   const state = useSubmission();
+  const vigentes = new Set(initial.plantilla_ids ?? catalogo.plantillas.map((item) => item.id));
+  const anteriores = new Set(initial.hitos.flatMap((hito) => hito.item_ids));
+  const plantillas = catalogo.plantillas.filter((item) => vigentes.has(item.id) || anteriores.has(item.id));
 
   return (
     <form
@@ -200,7 +203,7 @@ function ConfigurationEditor({
               />
             </label>
             <div className="grid gap-x-6 gap-y-2 lg:grid-cols-2">
-              {catalogo.plantillas.map((item) => (
+              {plantillas.map((item) => (
                 <Checkbox
                   key={item.id}
                   className="min-h-11 text-sm text-text-primary"
@@ -208,7 +211,7 @@ function ConfigurationEditor({
                   isDisabled={
                     initial.bloqueada ||
                     state.pending ||
-                    (hito.codigo === "cierre" && item.obligatoria)
+                    (hito.codigo === "cierre" && item.obligatoria && vigentes.has(item.id) && hito.item_ids.includes(item.id))
                   }
                   onChange={(selected) =>
                     setHitos(
@@ -227,6 +230,7 @@ function ConfigurationEditor({
                 >
                   <span>
                     {item.nombre}
+                    {!vigentes.has(item.id) && " (catálogo anterior)"}
                     <span className="block text-xs text-text-tertiary">
                       {t(
                         item.obligatoria

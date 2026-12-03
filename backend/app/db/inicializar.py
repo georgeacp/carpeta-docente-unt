@@ -6,6 +6,7 @@ import re
 from sqlalchemy import select
 
 from app import ciclo
+from app.catalogo import inicializar_catalogo
 from app.core.security import get_password_hash
 from app.db.database import ACTIVE_DB_ENGINE, SessionLocal, inicializar_esquema
 from app.db.models import Usuario
@@ -17,6 +18,7 @@ def main():
     args = parser.parse_args()
     inicializar_esquema()
     with SessionLocal() as db:
+        inicializar_catalogo(db)
         if args.crear_admin:
             email = args.crear_admin.strip().lower()
             if len(email) > 150 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
@@ -33,7 +35,7 @@ def main():
             db.add(Usuario(nombre="Administración académica", email=email, rol="admin", password_hash=get_password_hash(clave)))
             db.flush()
         ciclo.inicializar(db)
-    print(f"Esquema inicializado en {ACTIVE_DB_ENGINE}.")
+    print(f"Esquema y catálogo inicializados en {ACTIVE_DB_ENGINE}.")
 
 
 if __name__ == "__main__":

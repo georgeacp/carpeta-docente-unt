@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from app import ciclo
+from app.catalogo import inicializar_catalogo
 
 from app.core.config import settings
 from app.db.database import ACTIVE_DB_ENGINE, SessionLocal, inicializar_esquema
@@ -16,6 +17,7 @@ async def lifespan(app: FastAPI):
     with SessionLocal() as db:
         if settings.demo_enabled:
             seed_initial_data(db)
+        inicializar_catalogo(db)
         ciclo.inicializar(db)
     yield
 

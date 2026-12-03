@@ -93,6 +93,7 @@ export interface ObservacionItem {
 
 export interface SeccionCarpeta {
   id: number;
+  historica?: boolean;
   estado: "pendiente" | "entregado" | "observado" | "aprobado";
   plantilla: {
     id: number;
@@ -210,6 +211,7 @@ export interface ConfiguracionCurso {
   bloqueada: boolean;
   motivo_bloqueo: string | null;
   hitos: Omit<HitoEntrega, "id">[];
+  plantilla_ids?: number[];
 }
 
 export async function apiFetchConfiguracion(
