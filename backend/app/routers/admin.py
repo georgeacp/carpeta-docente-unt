@@ -1,10 +1,11 @@
 from typing import Annotated, Literal
 from datetime import date, datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
+from app import descargas_reportes, reportes
 from app.core.config import settings
 from app.core.security import get_password_hash, require_roles
 from app.db.database import get_db
@@ -286,3 +287,52 @@ def guardar_configuracion(curso_id: int, semestre_id: int, payload: ConfigurarCu
                           db: Session = Depends(get_db)):
     from app.configuracion import guardar
     return guardar(db, curso_id, semestre_id, payload, current_user)
+
+
+class VistaReporte(reportes.FiltrosReporte):
+    pagina: int = Field(default=1, ge=1)
+
+
+@router.get("/reportes/opciones")
+def opciones_reportes(
+    _: Usuario = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    return reportes.opciones(db)
+
+
+@router.get("/reportes")
+def consultar_reporte(
+    filtros: Annotated[VistaReporte, Query()],
+    _: Usuario = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    reporte = reportes.generar(db, filtros)
+    por_pagina = 50
+    inicio = (filtros.pagina - 1) * por_pagina
+    return {
+        "titulo": reporte.titulo, "columnas": reporte.columnas, "resumen": reporte.resumen,
+        "filas": reporte.filas[inicio:inicio + por_pagina],
+        "total": len(reporte.filas), "pagina": filtros.pagina, "por_pagina": por_pagina,
+    }
+
+
+@router.get("/reportes/{formato}")
+def descargar_reporte(
+    formato: Literal["xlsx", "pdf"],
+    filtros: Annotated[reportes.FiltrosReporte, Query()],
+    _: Usuario = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    if formato == "pdf" and filtros.tipo != "docente":
+        raise HTTPException(status_code=400, detail="El PDF está disponible para el detalle por docente.")
+    reporte = reportes.generar(db, filtros)
+    if formato == "pdf":
+        datos, mime = descargas_reportes.ficha_pdf(reporte), "application/pdf"
+    else:
+        datos = descargas_reportes.excel(reporte)
+        mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    return Response(datos, media_type=mime, headers={
+        "Content-Disposition": f'attachment; filename="reporte-{filtros.tipo}.{formato}"',
+        "Cache-Control": "no-store",
+    })

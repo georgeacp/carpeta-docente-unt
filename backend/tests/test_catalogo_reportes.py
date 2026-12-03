@@ -1,10 +1,16 @@
+from datetime import datetime, timedelta, timezone
+from io import BytesIO
 import unittest
 
-from app import ciclo
+from openpyxl import load_workbook
+
+from app import ciclo, reportes
 from app.catalogo import FORMATOS, inicializar_catalogo
+from app.db.ciclo import HitoEntrega
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Semestre
 from app.db.seed import crear_carpeta_para_asignacion
 from app.db.serializers import serialize_carpeta_detail
+from app.descargas_reportes import excel, ficha_pdf
 import test_ciclo as fixtures
 
 
@@ -56,3 +62,26 @@ class CatalogoReportesTest(unittest.TestCase):
         carpeta_nueva = crear_carpeta_para_asignacion(self.db, nueva, self.fixture.docente.id)
         self.db.expire(carpeta_nueva, ["secciones"])
         self.assertEqual([s.plantilla.nombre for s in carpeta_nueva.secciones], esperados)
+
+    def test_reporte_separa_carga_presentacion_y_hito_vencido(self):
+        hito = self.db.get(HitoEntrega, self.fixture.hitos[0]["id"])
+        hito.fecha_limite = datetime.now(timezone.utc) - timedelta(days=1)
+        self.fixture.docente.nombre = "=QA()"
+        self.db.commit()
+        self.fixture.completar(self.fixture.hitos[0])
+        avance = reportes.generar(self.db, reportes.FiltrosReporte())
+        self.assertEqual(avance.resumen["Con documentos"], 1)
+        self.assertEqual(avance.resumen["Con entrega formal"], 0)
+        filtros = reportes.FiltrosReporte(tipo="pendientes", hito="inicio")
+        self.assertEqual(reportes.generar(self.db, filtros).resumen["Vencidos sin entrega"], 1)
+        self.fixture.enviar()
+        resultado = reportes.generar(self.db, filtros)
+        self.assertEqual(resultado.resumen["Vencidos sin entrega"], 0)
+        self.assertEqual(resultado.resumen["Por revisar"], 1)
+        self.assertEqual(resultado.resumen["Entregas tardías"], 1)
+        libro = load_workbook(BytesIO(excel(resultado)))
+        celda = libro["Reporte"]["A2"]
+        self.assertEqual((celda.data_type, celda.value), ("s", "=QA()"))
+        libro.close()
+        detalle = reportes.generar(self.db, reportes.FiltrosReporte(tipo="docente", docente_id=self.fixture.docente.id))
+        self.assertTrue(ficha_pdf(detalle).startswith(b"%PDF-"))
