@@ -48,3 +48,6 @@ Thumbs.db
 
 # Local Impeccable workspace
 /.impeccable/
+
+# Local Codex configuration
+/.codex/
