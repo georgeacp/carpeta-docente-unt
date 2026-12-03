@@ -68,7 +68,7 @@ El backend se ejecuta dentro de su carpeta para conservar las rutas de `.env`, a
 
    Las tablas de la aplicación se crean en el esquema privado `carpeta_docente`. Los documentos se guardan en el directorio del backend definido por `UPLOAD_DIR`.
 
-3. Inicializa las tablas y el catálogo, y crea el primer administrador. El comando pide la contraseña sin mostrarla. Si migraste una base que solo tiene cuentas administrativas con la contraseña demo, usa un correo libre para crear un administrador con acceso.
+3. Inicializa las tablas y el catálogo, y crea el primer administrador. El comando pide la contraseña sin mostrarla. Si migraste una base que solo tiene cuentas administrativas con la contraseña demo, usa un correo libre para crear un administrador con acceso. Si la conexión con un PostgreSQL local falla, el comando se detiene antes de escribir en la base de respaldo.
 
    ```powershell
    cd backend

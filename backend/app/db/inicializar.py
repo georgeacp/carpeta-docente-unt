@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app import ciclo
 from app.catalogo import inicializar_catalogo
 from app.core.security import get_password_hash, usa_contrasena_demo
-from app.db.database import ACTIVE_DB_ENGINE, SessionLocal, inicializar_esquema
+from app.db.database import ACTIVE_DB_ENGINE, SQLITE_FALLBACK, SessionLocal, inicializar_esquema
 from app.db.models import Usuario
 
 
@@ -16,24 +16,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--crear-admin", metavar="CORREO", help="Crear el primer administrador con este correo.")
     args = parser.parse_args()
+    if ACTIVE_DB_ENGINE == SQLITE_FALLBACK:
+        parser.error("PostgreSQL local no está disponible. Restablezca la conexión o configure SQLite explícitamente.")
     inicializar_esquema()
+    if args.crear_admin:
+        email = args.crear_admin.strip().lower()
+        if len(email) > 150 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            parser.error("Indique un correo válido.")
+        clave = getpass("Contraseña del nuevo administrador: ")
+        if len(clave) < 12 or len(clave.encode("utf-8")) > 72:
+            parser.error("La contraseña debe tener al menos 12 caracteres y un máximo de 72 bytes.")
+        if clave != getpass("Repite la contraseña: "):
+            parser.error("Las contraseñas no coinciden.")
+        password_hash = get_password_hash(clave)
     with SessionLocal() as db:
         inicializar_catalogo(db)
         if args.crear_admin:
-            email = args.crear_admin.strip().lower()
-            if len(email) > 150 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
-                parser.error("Indique un correo válido.")
             admin_hashes = db.scalars(select(Usuario.password_hash).where(Usuario.rol == "admin", Usuario.activo.is_(True)))
             if any(not usa_contrasena_demo(password_hash) for password_hash in admin_hashes):
                 parser.error("Ya existe un administrador con acceso. Use Administración para crear otro usuario.")
             if db.scalar(select(Usuario.id).where(Usuario.email == email)):
                 parser.error("El correo ya está registrado.")
-            clave = getpass("Contraseña del nuevo administrador: ")
-            if len(clave) < 12 or len(clave.encode("utf-8")) > 72:
-                parser.error("La contraseña debe tener al menos 12 caracteres y un máximo de 72 bytes.")
-            if clave != getpass("Repite la contraseña: "):
-                parser.error("Las contraseñas no coinciden.")
-            db.add(Usuario(nombre="Administración académica", email=email, rol="admin", password_hash=get_password_hash(clave)))
+            db.add(Usuario(nombre="Administración académica", email=email, rol="admin", password_hash=password_hash))
             db.flush()
         ciclo.inicializar(db)
     print(f"Esquema y catálogo inicializados en {ACTIVE_DB_ENGINE}.")

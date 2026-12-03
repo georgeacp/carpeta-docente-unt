@@ -1,5 +1,6 @@
 import os
 import unittest
+from io import StringIO
 from unittest.mock import Mock, patch
 
 from psycopg.errors import InsufficientPrivilege
@@ -8,7 +9,7 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
 from app.core.config import settings
-from app.db import database
+from app.db import database, inicializar
 
 
 class DatabaseTest(unittest.TestCase):
@@ -29,6 +30,23 @@ class DatabaseTest(unittest.TestCase):
                 self.assertEqual(url.query["gssencmode"], "disable")
                 self.assertEqual(url.query["sslrootcert"], "qa-ca.pem")
                 create.return_value.connect.assert_not_called()
+
+    def test_bootstrap_rejects_fallback_before_preparing_the_database(self):
+        with (
+            patch.object(inicializar, "ACTIVE_DB_ENGINE", database.SQLITE_FALLBACK),
+            patch.object(inicializar, "inicializar_esquema") as esquema,
+            patch.object(inicializar, "SessionLocal") as session,
+            patch.object(inicializar, "getpass") as prompt,
+            patch("sys.argv", ["inicializar", "--crear-admin", "qa@example.test"]),
+            patch("sys.stderr", new_callable=StringIO) as stderr,
+            self.assertRaises(SystemExit) as error,
+        ):
+            inicializar.main()
+        self.assertEqual(error.exception.code, 2)
+        self.assertIn("PostgreSQL local no está disponible", stderr.getvalue())
+        esquema.assert_not_called()
+        session.assert_not_called()
+        prompt.assert_not_called()
 
     def test_demo_disabled_requires_an_explicit_jwt_secret(self):
         with (

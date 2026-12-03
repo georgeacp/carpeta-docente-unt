@@ -12,6 +12,7 @@ from app.core.config import DEMO_JWT_SECRET, settings
 from app.db.base import Base
 
 logger = logging.getLogger("uvicorn.error")
+SQLITE_FALLBACK = "SQLite (respaldo local)"
 
 
 def _sqlite(url):
@@ -79,7 +80,7 @@ def _init_engine():
                 if esquema:
                     raise RuntimeError("No se pudo conectar al esquema PostgreSQL configurado.") from error
                 logger.warning("PostgreSQL local no está disponible. Se usará SQLite de respaldo.")
-                return _sqlite("sqlite:///./carpeta_docente_unt.db"), "SQLite (respaldo local)"
+                return _sqlite("sqlite:///./carpeta_docente_unt.db"), SQLITE_FALLBACK
     return postgres, "PostgreSQL (Aiven)" if aiven else "PostgreSQL"
 
 
