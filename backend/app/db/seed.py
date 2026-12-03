@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import DEMO_PASSWORD, settings
 from app.core.security import get_password_hash
-from app.catalogo import plantillas_para_semestre
+from app.catalogo import plantillas_para_curso
 from app.db.models import (
     Asignacion,
     Carpeta,
@@ -109,7 +109,7 @@ def _write_dummy_pdf(filepath: Path, title: str):
 
 def crear_carpeta_para_asignacion(db: Session, asignacion: Asignacion, actor_id: int, *, plantillas=None) -> Carpeta:
     if plantillas is None:
-        plantillas = plantillas_para_semestre(db, asignacion.semestre.nombre)
+        plantillas = plantillas_para_curso(db, asignacion.curso_id, asignacion.semestre)
     if not plantillas:
         from app.ciclo import ErrorCiclo
         raise ErrorCiclo("El semestre no tiene un catálogo de formatos configurado.", 400)

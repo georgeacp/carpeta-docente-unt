@@ -67,7 +67,7 @@ El backend se ejecuta dentro de su carpeta para conservar las rutas de `.env`, a
    .venv/Scripts/python.exe -m app.db.inicializar --crear-admin correo@unitru.edu.pe
    ```
 
-4. Inicia la instancia principal. Comprueba que `http://localhost:8000/api/health` muestre `PostgreSQL (Aiven)`. Registra el semestre `2026-II` e ingresa sus fechas en **Administración → Semestres** para usar los formatos de las semanas 01 a 08. **Administración → Reportes docentes** ofrece las vistas y las descargas correspondientes.
+4. Inicia la instancia principal. Comprueba que `http://localhost:8000/api/health` muestre `PostgreSQL (Aiven)`. Registra el semestre `2026-II` e ingresa sus fechas en **Administración → Semestres** para usar los formatos de las semanas 01 a 08. Las ofertas con evidencia o entregas conservan su catálogo y sus requisitos. **Administración → Reportes docentes** ofrece las vistas y las descargas correspondientes.
 
 ## Skills del proyecto
 

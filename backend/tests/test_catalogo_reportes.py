@@ -6,7 +6,7 @@ from openpyxl import load_workbook
 
 from app import ciclo, reportes
 from app.catalogo import FORMATOS, inicializar_catalogo
-from app.db.ciclo import HitoEntrega
+from app.db.ciclo import HitoEntrega, RequisitoHito
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Semestre
 from app.db.seed import crear_carpeta_para_asignacion
 from app.db.serializers import serialize_carpeta_detail
@@ -24,7 +24,7 @@ class CatalogoReportesTest(unittest.TestCase):
     def tearDown(self):
         self.fixture.tearDown()
 
-    def test_catalogo_idempotente_conserva_archivos_dictamenes_y_otros_semestres(self):
+    def test_catalogo_conserva_requisitos_y_formatos_de_una_oferta_bloqueada(self):
         silabo = self.carpeta.secciones[0]
         titulo_anterior = "2. Sílabo por competencias visado"
         silabo.plantilla.nombre = titulo_anterior
@@ -41,16 +41,18 @@ class CatalogoReportesTest(unittest.TestCase):
         self.fixture.evaluar(entrega)
         ciclo.concluir(self.db, entrega.id, self.fixture.director)
         respaldo = [(d.seccion_id, d.titulo, d.documento_id, d.dictamen) for d in entrega.detalles]
+        requisitos_anteriores = ciclo.consultar(self.db, self.carpeta)["hitos"]
+        titulos_anteriores = [s.plantilla.nombre for s in self.carpeta.secciones]
         documento = silabo.documentos[0]
         for _ in range(2):
             inicializar_catalogo(self.db)
         self.db.commit()
         detalle = serialize_carpeta_detail(self.carpeta)
-        esperados = [formato[1] for formato in FORMATOS]
-        self.assertEqual([s["plantilla"]["nombre"] for s in detalle["secciones"] if not s["historica"]], esperados)
+        self.assertEqual([s["plantilla"]["nombre"] for s in detalle["secciones"]], titulos_anteriores)
+        self.assertEqual(detalle["ciclo"]["hitos"], requisitos_anteriores)
         self.assertEqual(detalle["ciclo"]["estado"], "aprobada")
         self.assertEqual([(d.seccion_id, d.titulo, d.documento_id, d.dictamen) for d in entrega.detalles], respaldo)
-        self.assertEqual(silabo.plantilla.nombre, esperados[2])
+        self.assertEqual(silabo.plantilla.nombre, titulo_anterior)
         self.assertEqual(silabo.documentos[0].id, documento.id)
         self.assertTrue((self.fixture.root / documento.ruta).is_file())
         self.assertEqual(otra.secciones[0].plantilla.nombre, titulo_anterior)
@@ -61,7 +63,29 @@ class CatalogoReportesTest(unittest.TestCase):
         self.db.flush()
         carpeta_nueva = crear_carpeta_para_asignacion(self.db, nueva, self.fixture.docente.id)
         self.db.expire(carpeta_nueva, ["secciones"])
-        self.assertEqual([s.plantilla.nombre for s in carpeta_nueva.secciones], esperados)
+        self.assertEqual([s.plantilla.nombre for s in carpeta_nueva.secciones], titulos_anteriores)
+
+    def test_catalogo_migra_oferta_sin_evidencia_y_cierre_excluye_requisitos_retirados(self):
+        silabo = self.carpeta.secciones[0]
+        silabo.plantilla.nombre = "2. Sílabo por competencias visado"
+        seccion_anterior = self.carpeta.secciones[-1]
+        self.db.commit()
+
+        for _ in range(2):
+            inicializar_catalogo(self.db)
+        detalle = serialize_carpeta_detail(self.carpeta)
+        vigentes = [s for s in detalle["secciones"] if not s["historica"]]
+        self.assertEqual([s["plantilla"]["nombre"] for s in vigentes], [formato[1] for formato in FORMATOS])
+        self.assertIn(seccion_anterior.id, {s["id"] for s in detalle["secciones"] if s["historica"]})
+        cierre = detalle["ciclo"]["hitos"][2]
+        self.assertEqual(set(cierre["item_ids"]), {s["plantilla"]["id"] for s in vigentes})
+
+        # Simula una carpeta ya migrada que aún conserva un requisito histórico en el cierre.
+        self.db.add(RequisitoHito(hito_id=cierre["id"], plantilla_id=seccion_anterior.plantilla_id))
+        self.db.commit()
+        self.fixture.completar(cierre)
+        entrega = self.fixture.enviar(2)
+        self.assertEqual({d.seccion_id for d in entrega.detalles}, {s["id"] for s in vigentes})
 
     def test_reporte_separa_carga_presentacion_y_hito_vencido(self):
         hito = self.db.get(HitoEntrega, self.fixture.hitos[0]["id"])

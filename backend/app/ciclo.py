@@ -159,10 +159,10 @@ def enviar(db, carpeta_id, hito_id, usuario, storage):
         if control.estado == "observada" and otra_observada and otra_observada.hito_id != hito_id and hito.codigo != "cierre":
             raise ErrorCiclo("Reenvíe el hito observado o presente el cierre integral.")
         item_ids = {r.plantilla_id for r in hito.requisitos}
-        vigentes = {s.id for s in secciones_vigentes(carpeta)}
+        candidatas = secciones_vigentes(carpeta) if hito.codigo == "cierre" else carpeta.secciones
         secciones = [
-            s for s in carpeta.secciones
-            if s.plantilla_id in item_ids or (hito.codigo == "cierre" and s.id in vigentes and s.plantilla.obligatoria)
+            s for s in candidatas
+            if s.plantilla_id in item_ids or (hito.codigo == "cierre" and s.plantilla.obligatoria)
         ]
         for seccion in secciones:
             db.expire(seccion, ["documentos"])

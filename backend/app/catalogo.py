@@ -2,7 +2,7 @@
 from sqlalchemy import select, text
 from sqlalchemy.orm import selectinload
 
-from app.db.ciclo import HitoEntrega, RequisitoHito
+from app.db.ciclo import ConfiguracionCurso, HitoEntrega, RequisitoHito
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, FormatoOficial, PlantillaSeccion, Semestre
 
 SEMESTRE_OFICIAL = "2026-II"
@@ -40,12 +40,30 @@ def plantillas_para_semestre(db, nombre):
     return db.scalars(consulta.where(~oficiales)).all()
 
 
+def plantillas_para_curso(db, curso_id, semestre):
+    if semestre.nombre == SEMESTRE_OFICIAL:
+        # Las nuevas asignaciones de un curso que conserva carpetas anteriores
+        # necesitan las mismas plantillas que sus requisitos congelados.
+        tiene_formatos = Carpeta.secciones.any(
+            CarpetaSeccion.plantilla.has(PlantillaSeccion.formato_oficial.has())
+        )
+        anterior = select(Carpeta.id).join(Carpeta.asignacion).where(
+            Asignacion.curso_id == curso_id, Asignacion.semestre_id == semestre.id,
+            Carpeta.secciones.any(), ~tiene_formatos,
+        )
+        if db.scalar(anterior.limit(1)) is not None:
+            return plantillas_para_semestre(db, None)
+    return plantillas_para_semestre(db, semestre.nombre)
+
+
 def secciones_vigentes(carpeta):
     oficiales = [s for s in carpeta.secciones if s.plantilla.formato_oficial]
     return oficiales or carpeta.secciones
 
 
 def inicializar_catalogo(db):
+    from app.configuracion import tiene_evidencia
+
     if db.get_bind().dialect.name == "postgresql":
         db.execute(text("SELECT pg_advisory_xact_lock(460052026)"))
     oficiales = {f.codigo: f for f in db.scalars(select(FormatoOficial)).all()}
@@ -64,10 +82,22 @@ def inicializar_catalogo(db):
         p.id: oficiales[EQUIVALENTES[p.nombre]].plantilla
         for p in db.scalars(select(PlantillaSeccion).where(PlantillaSeccion.nombre.in_(EQUIVALENTES)))
     }
+    bloqueos = {}
+
+    def bloqueado(curso_id, semestre_id):
+        oferta = (curso_id, semestre_id)
+        if oferta not in bloqueos:
+            control = db.get(ConfiguracionCurso, oferta, with_for_update=True)
+            bloqueos[oferta] = bool(control and control.bloqueada) or tiene_evidencia(db, *oferta)
+        return bloqueos[oferta]
+
     for carpeta in db.scalars(
         select(Carpeta).join(Asignacion).join(Semestre).where(Semestre.nombre == SEMESTRE_OFICIAL)
-        .options(selectinload(Carpeta.secciones))
+        .options(selectinload(Carpeta.asignacion), selectinload(Carpeta.secciones))
     ):
+        asignacion = carpeta.asignacion
+        if bloqueado(asignacion.curso_id, asignacion.semestre_id):
+            continue
         presentes = {s.plantilla_id for s in carpeta.secciones}
         for seccion in carpeta.secciones:
             plantilla = equivalentes.get(seccion.plantilla_id)
@@ -79,21 +109,28 @@ def inicializar_catalogo(db):
                 carpeta.secciones.append(CarpetaSeccion(plantilla=formato.plantilla, estado="pendiente"))
 
     hitos_actualizados = []
+    ids_oficiales = {formato.plantilla_id for formato in oficiales.values()}
     for hito in db.scalars(
         select(HitoEntrega).join(Semestre).where(Semestre.nombre == SEMESTRE_OFICIAL)
         .options(selectinload(HitoEntrega.requisitos))
     ):
-        anteriores = [r for r in hito.requisitos if r.plantilla_id in equivalentes]
-        if not anteriores:
+        if bloqueado(hito.curso_id, hito.semestre_id):
             continue
         presentes = {requisito.plantilla_id for requisito in hito.requisitos}
-        for requisito in anteriores:
-            plantilla_id = equivalentes[requisito.plantilla_id].id
-            if plantilla_id not in presentes:
+        vigentes = (presentes & ids_oficiales) | {
+            equivalentes[id_plantilla].id for id_plantilla in presentes & equivalentes.keys()
+        }
+        if hito.codigo == "cierre" or (hito.codigo == "seguimiento" and not vigentes):
+            vigentes = ids_oficiales
+        elif not vigentes:
+            vigentes = {oficiales[codigo].plantilla_id for codigo in FORMATOS_INICIO}
+        if vigentes != presentes:
+            for requisito in hito.requisitos:
+                if requisito.plantilla_id not in vigentes:
+                    db.delete(requisito)
+            for plantilla_id in vigentes - presentes:
                 db.add(RequisitoHito(hito_id=hito.id, plantilla_id=plantilla_id))
-                presentes.add(plantilla_id)
-            db.delete(requisito)
-        hitos_actualizados.append(hito)
+            hitos_actualizados.append(hito)
     db.flush()
     for hito in hitos_actualizados:
         db.expire(hito, ["requisitos"])

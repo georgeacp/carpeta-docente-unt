@@ -58,8 +58,9 @@ export function CicloCarpeta({
   if (hito) {
     for (const seccion of carpeta.secciones) {
       if (
-        ((hito.codigo === "cierre" && !seccion.historica) ||
-          hito.item_ids.includes(seccion.plantilla.id)) &&
+        (hito.codigo === "cierre"
+          ? !seccion.historica
+          : hito.item_ids.includes(seccion.plantilla.id)) &&
         seccion.plantilla.obligatoria &&
         seccion.documentos.length === 0
       )
