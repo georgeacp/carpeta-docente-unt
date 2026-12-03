@@ -13,6 +13,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from app import ciclo
 from app.core.config import settings
+from app.core.config import DEMO_PASSWORD
+from app.core.security import get_password_hash
 from app.db.database import get_db
 from app.db.models import Usuario
 from app.routers import admin, auth, carpetas, revision
@@ -30,7 +32,9 @@ async def lifespan(app):
         fixture.docente.email = "docente@unitru.edu.pe"
         fixture.director.nombre = "QA Director ficticio"
         fixture.director.email = "revisor@unitru.edu.pe"
-        fixture.db.add(Usuario(nombre="QA Administración ficticia", email="admin@unitru.edu.pe", password_hash="qa-unused", rol="admin", escuela="Sistemas"))
+        demo_hash = get_password_hash(DEMO_PASSWORD)
+        fixture.docente.password_hash = fixture.director.password_hash = demo_hash
+        fixture.db.add(Usuario(nombre="QA Administración ficticia", email="admin@unitru.edu.pe", password_hash=demo_hash, rol="admin", escuela="Sistemas"))
         fixture.db.commit()
         fixture.completar(fixture.hitos[0])
         fixture.enviar()

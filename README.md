@@ -23,7 +23,15 @@ backend/.venv/Scripts/python.exe -m pip install -r backend/requirements.txt
 
 La creación del entorno virtual solo es necesaria si `backend/.venv` todavía no existe. Si ya tienes las dependencias instaladas, puedes omitir su instalación.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:f7631684de84fd46a4487f5b68b33b5af79bf558ff71759fd43c2fed37b27b28 -->
+
+Para probar el acceso rápido con cuentas ficticias, configura `DATABASE_URL=sqlite:///:memory:` y `SEED_DEMO_DATA=true` en `backend/.env`. La base de demostración se pierde al reiniciar. Las bases persistentes, incluidas las locales, requieren una `JWT_SECRET_KEY` propia de al menos 32 bytes y no habilitan el acceso demo.
+
 Para iniciar ambos servicios desde la raíz:
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ```powershell
 npm run dev

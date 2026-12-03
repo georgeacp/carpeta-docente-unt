@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.config import DEMO_PASSWORD, settings
-from app.core.security import create_access_token, get_current_user, verify_password
+from app.core.security import create_access_token, get_current_user, usa_contrasena_demo, verify_password
 from app.db.database import get_db
 from app.db.models import Usuario
 
@@ -73,10 +73,7 @@ def demo_login(payload: DemoRoleRequest, db: Session = Depends(get_db)):
     user = None
     if target_email:
         user = db.query(Usuario).filter(Usuario.email == target_email, Usuario.activo == True).first()
-    if not user:
-        user = db.query(Usuario).filter(Usuario.rol == payload.rol, Usuario.activo == True).first()
-
-    if not user:
+    if not user or user.rol != payload.rol or not usa_contrasena_demo(user.password_hash):
         raise HTTPException(status_code=404, detail=f"No se encontró cuenta demo para el rol {payload.rol}.")
 
     token = create_access_token({"sub_id": user.id, "email": user.email, "rol": user.rol, "demo": True})

@@ -68,6 +68,7 @@ class ConfiguracionTest(unittest.TestCase):
 
     def test_disabling_demo_revokes_default_credentials_and_demo_sessions(self):
         self.client.app.dependency_overrides.pop(get_current_user)
+        self.admin.email = "admin@unitru.edu.pe"
         self.admin.password_hash = get_password_hash(DEMO_PASSWORD)
         self.db.commit()
         url = "/api/auth/login"
@@ -87,6 +88,21 @@ class ConfiguracionTest(unittest.TestCase):
             token_demo = demo.json()["access_token"]
             self.assertEqual(self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token_demo}"}).status_code, 401)
             self.assertEqual(self.client.post(url, json=credenciales).status_code, 200)
+
+    def test_demo_does_not_use_existing_administrator_accounts(self):
+        self.admin.email = "admin@unitru.edu.pe"
+        self.admin.password_hash = get_password_hash("una clave institucional de prueba")
+        self.db.commit()
+        for url in ("sqlite:///:memory:", "sqlite:///records.db", "postgresql://localhost/records"):
+            with self.subTest(database=url), patch("app.core.config.settings.DATABASE_URL", url):
+                response = self.client.post("/api/auth/demo-login", json={"rol": "admin"})
+                self.assertEqual(response.status_code, 404)
+                if url != "sqlite:///:memory:":
+                    self.assertIn("deshabilitado", response.json()["detail"])
+        self.admin.email = "other-admin@example.test"
+        self.admin.password_hash = get_password_hash(DEMO_PASSWORD)
+        self.db.commit()
+        self.assertEqual(self.client.post("/api/auth/demo-login", json={"rol": "admin"}).status_code, 404)
 
     def test_disabling_demo_rejects_login_token_after_password_change(self):
         self.client.app.dependency_overrides.pop(get_current_user)

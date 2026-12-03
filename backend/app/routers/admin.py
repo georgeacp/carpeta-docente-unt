@@ -291,6 +291,7 @@ def guardar_configuracion(curso_id: int, semestre_id: int, payload: ConfigurarCu
 
 class VistaReporte(reportes.FiltrosReporte):
     pagina: int = Field(default=1, ge=1)
+    incluir_resumen: bool = True
 
 
 @router.get("/reportes/opciones")
@@ -309,7 +310,7 @@ def consultar_reporte(
 ):
     por_pagina = 50
     inicio = (filtros.pagina - 1) * por_pagina
-    reporte = reportes.generar(db, filtros, pagina=(inicio, por_pagina))
+    reporte = reportes.generar(db, filtros, pagina=(inicio, por_pagina), incluir_resumen=filtros.incluir_resumen)
     return {
         "titulo": reporte.titulo, "columnas": reporte.columnas, "resumen": reporte.resumen,
         "filas": reporte.filas,

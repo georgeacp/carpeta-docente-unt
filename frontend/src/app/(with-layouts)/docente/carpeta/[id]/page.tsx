@@ -167,6 +167,9 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
     seccionesFiltradas.find((s) => s.id === selectedSeccionId) ??
     seccionesFiltradas.find((s) => s.estado === "observado") ??
     seccionesFiltradas[0];
+  const soloConsulta = seccionActiva?.historica && !carpeta.ciclo?.hitos.some(
+    (hito) => hito.codigo !== "cierre" && hito.item_ids.includes(seccionActiva.plantilla.id),
+  );
 
   const formatosPermitidos =
     (seccionActiva?.plantilla.tipos_permitidos ?? "pdf,docx,xlsx")
@@ -437,7 +440,9 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                   ))}
 
                 {/* Zona Interactiva de Subida y Versionado (RF5) */}
-                <div className="rounded-xl border border-dashed border-input-border bg-background-gray-primary p-6 text-center">
+                {soloConsulta ? (
+                  <p className="text-sm text-text-secondary">Este formato se conserva para consulta. Cargue la evidencia en un formato vigente.</p>
+                ) : <div className="rounded-xl border border-dashed border-input-border bg-background-gray-primary p-6 text-center">
                   <h3 className="text-base font-semibold text-text-primary">
                     {seccionActiva.documentos.length > 0
                       ? `Subir versión ${seccionActiva.documentos[0].version + 1}`
@@ -476,7 +481,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                           : "Seleccionar archivo"}
                     </Button>
                   </div>
-                </div>
+                </div>}
 
                 {/* Tabla de Control de Versiones del Documento (RF5) */}
                 <div>

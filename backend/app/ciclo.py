@@ -109,20 +109,31 @@ def cargar(db, seccion_id, usuario, nombre, contenido, storage):
     carpeta = seccion.carpeta
     autorizar(carpeta, usuario, propietario=True)
     extension = Path(nombre).suffix.lower().lstrip(".")
-    permitidos = set((seccion.plantilla.tipos_permitidos or "pdf,docx,xlsx").split(",")) & {"pdf", "docx", "xlsx"}
-    if extension not in permitidos or not contenido:
-        raise ErrorCiclo("Seleccione un archivo no vacío en formato PDF, DOCX o XLSX permitido por el ítem.", 400)
     ruta = f"carpetas/{carpeta.id}/{uuid4().hex}.{extension}"
     archivo = Path(storage) / ruta
     creado = False
     try:
         with _cambio(db, carpeta.id) as control:
-            db.refresh(seccion)
-            db.expire(seccion, ["documentos"])
             if control.estado in ("enviada", "reenviada", "aprobada"):
                 raise ErrorCiclo("La carpeta está bloqueada durante la revisión o después de su aprobación final.")
             from app.configuracion import bloquear_por_carga
             bloquear_por_carga(db, carpeta)
+            db.refresh(seccion)
+            db.expire(carpeta, ["secciones"])
+            if seccion not in secciones_vigentes(carpeta):
+                asignacion = carpeta.asignacion
+                requisito_parcial = db.query(RequisitoHito).join(HitoEntrega).filter(
+                    HitoEntrega.curso_id == asignacion.curso_id,
+                    HitoEntrega.semestre_id == asignacion.semestre_id,
+                    HitoEntrega.codigo != "cierre",
+                    RequisitoHito.plantilla_id == seccion.plantilla_id,
+                ).first()
+                if requisito_parcial is None:
+                    raise ErrorCiclo("Este formato es histórico. Cargue el documento en un formato vigente.")
+            permitidos = set((seccion.plantilla.tipos_permitidos or "pdf,docx,xlsx").split(",")) & {"pdf", "docx", "xlsx"}
+            if extension not in permitidos or not contenido:
+                raise ErrorCiclo("Seleccione un archivo no vacío en formato PDF, DOCX o XLSX permitido por el ítem.", 400)
+            db.expire(seccion, ["documentos"])
             version = max((d.version for d in seccion.documentos), default=0) + 1
             archivo.parent.mkdir(parents=True, exist_ok=True)
             with archivo.open("xb") as destino:

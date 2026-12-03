@@ -421,10 +421,13 @@ export async function apiOpcionesReporte(signal?: AbortSignal) {
   }));
 }
 
-export async function apiVistaReporte(filtros: FiltrosReporte, pagina: number, signal?: AbortSignal) {
+export async function apiVistaReporte(filtros: FiltrosReporte, pagina: number, signal?: AbortSignal, incluirResumen = true) {
   const parametros = parametrosReporte(filtros);
   parametros.set("pagina", String(pagina));
-  return handleResponse<VistaReporte>(await request(`/api/admin/reportes?${parametros}`, {
+  if (!incluirResumen) parametros.set("incluir_resumen", "false");
+  return handleResponse<Omit<VistaReporte, "resumen" | "total"> & {
+    resumen: VistaReporte["resumen"] | null; total: number | null;
+  }>(await request(`/api/admin/reportes?${parametros}`, {
     signal, headers: getAuthHeaders(), cache: "no-store",
   }));
 }

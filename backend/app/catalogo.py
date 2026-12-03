@@ -2,7 +2,7 @@
 from sqlalchemy import select, text
 from sqlalchemy.orm import selectinload
 
-from app.db.ciclo import ConfiguracionCurso, HitoEntrega, RequisitoHito
+from app.db.ciclo import CambioConfiguracion, ConfiguracionCurso, HitoEntrega, RequisitoHito
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, FormatoOficial, PlantillaSeccion, Semestre
 
 SEMESTRE_OFICIAL = "2026-II"
@@ -53,7 +53,21 @@ def plantillas_para_curso(db, curso_id, semestre):
         )
         if db.scalar(anterior.limit(1)) is not None:
             return plantillas_para_semestre(db, None)
+        if configuracion_guardada(db, curso_id, semestre.id) and not requisitos_oficiales(db, curso_id, semestre.id):
+            return plantillas_para_semestre(db, None)
     return plantillas_para_semestre(db, semestre.nombre)
+
+
+def configuracion_guardada(db, curso_id, semestre_id):
+    return db.scalar(select(CambioConfiguracion.id).filter_by(curso_id=curso_id, semestre_id=semestre_id).limit(1)) is not None
+
+
+def requisitos_oficiales(db, curso_id, semestre_id):
+    return db.scalar(
+        select(RequisitoHito.plantilla_id).join(HitoEntrega).join(
+            FormatoOficial, FormatoOficial.plantilla_id == RequisitoHito.plantilla_id
+        ).where(HitoEntrega.curso_id == curso_id, HitoEntrega.semestre_id == semestre_id).limit(1)
+    ) is not None
 
 
 def secciones_vigentes(carpeta):
@@ -83,12 +97,14 @@ def inicializar_catalogo(db):
         for p in db.scalars(select(PlantillaSeccion).where(PlantillaSeccion.nombre.in_(EQUIVALENTES)))
     }
     bloqueos = {}
+    guardadas = {}
 
     def bloqueado(curso_id, semestre_id):
         oferta = (curso_id, semestre_id)
         if oferta not in bloqueos:
             control = db.get(ConfiguracionCurso, oferta, with_for_update=True)
             bloqueos[oferta] = bool(control and control.bloqueada) or tiene_evidencia(db, *oferta)
+            guardadas[oferta] = configuracion_guardada(db, *oferta)
         return bloqueos[oferta]
 
     for carpeta in db.scalars(
@@ -96,7 +112,8 @@ def inicializar_catalogo(db):
         .options(selectinload(Carpeta.asignacion), selectinload(Carpeta.secciones))
     ):
         asignacion = carpeta.asignacion
-        if bloqueado(asignacion.curso_id, asignacion.semestre_id):
+        oferta = (asignacion.curso_id, asignacion.semestre_id)
+        if bloqueado(*oferta) or (guardadas[oferta] and not requisitos_oficiales(db, *oferta)):
             continue
         presentes = {s.plantilla_id for s in carpeta.secciones}
         for seccion in carpeta.secciones:
@@ -114,7 +131,8 @@ def inicializar_catalogo(db):
         select(HitoEntrega).join(Semestre).where(Semestre.nombre == SEMESTRE_OFICIAL)
         .options(selectinload(HitoEntrega.requisitos))
     ):
-        if bloqueado(hito.curso_id, hito.semestre_id):
+        oferta = (hito.curso_id, hito.semestre_id)
+        if bloqueado(*oferta) or guardadas[oferta]:
             continue
         presentes = {requisito.plantilla_id for requisito in hito.requisitos}
         vigentes = (presentes & ids_oficiales) | {

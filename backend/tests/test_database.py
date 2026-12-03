@@ -38,6 +38,7 @@ class DatabaseTest(unittest.TestCase):
         denied = ProgrammingError(None, None, InsufficientPrivilege("permission denied"))
         with (
             patch.object(settings, "DATABASE_URL", "postgresql+psycopg://localhost/qa"),
+            patch.object(settings, "JWT_SECRET_KEY", "x" * 32),
             patch.object(database, "create_engine", return_value=postgres),
             patch.object(database, "_create_local_database", side_effect=denied),
             patch.object(database, "_sqlite") as sqlite,

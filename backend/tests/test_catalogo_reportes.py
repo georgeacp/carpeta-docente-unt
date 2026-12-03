@@ -4,13 +4,14 @@ import unittest
 
 from openpyxl import load_workbook
 
-from app import ciclo, reportes
+from app import ciclo, configuracion, reportes
 from app.catalogo import FORMATOS, inicializar_catalogo
-from app.db.ciclo import HitoEntrega, RequisitoHito
+from app.db.ciclo import CambioConfiguracion, HitoEntrega, RequisitoHito
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Semestre
 from app.db.seed import crear_carpeta_para_asignacion
 from app.db.serializers import serialize_carpeta_detail
 from app.descargas_reportes import excel, ficha_pdf
+from app.routers.admin import ConfigurarCursoRequest
 import test_ciclo as fixtures
 
 
@@ -83,9 +84,33 @@ class CatalogoReportesTest(unittest.TestCase):
         # Simula una carpeta ya migrada que aún conserva un requisito histórico en el cierre.
         self.db.add(RequisitoHito(hito_id=cierre["id"], plantilla_id=seccion_anterior.plantilla_id))
         self.db.commit()
+        curso_id, semestre_id = self.carpeta.asignacion.curso_id, self.carpeta.asignacion.semestre_id
+        anterior = configuracion.consultar(self.db, curso_id, semestre_id)
+        with self.assertRaisesRegex(ciclo.ErrorCiclo, "histórico"):
+            self.fixture.cargar(seccion_anterior)
+        self.assertEqual(configuracion.consultar(self.db, curso_id, semestre_id), anterior)
+        self.assertEqual(seccion_anterior.documentos, [])
         self.fixture.completar(cierre)
         entrega = self.fixture.enviar(2)
         self.assertEqual({d.seccion_id for d in entrega.detalles}, {s["id"] for s in vigentes})
+
+    def test_catalogo_conserva_la_configuracion_guardada_aunque_sea_editable(self):
+        asignacion = self.carpeta.asignacion
+        oferta = asignacion.curso_id, asignacion.semestre_id
+        original = configuracion.consultar(self.db, *oferta)
+        original["hitos"][0]["item_ids"] = [self.carpeta.secciones[-1].plantilla_id]
+        guardada = configuracion.guardar(
+            self.db, *oferta, ConfigurarCursoRequest.model_validate(
+                {"version": original["version"], "hitos": original["hitos"]}
+            ), self.fixture.otro,
+        )
+        self.assertFalse(guardada["bloqueada"])
+        for _ in range(2):
+            inicializar_catalogo(self.db)
+            self.db.commit()
+            self.assertEqual(configuracion.consultar(self.db, *oferta), guardada)
+            self.assertEqual(self.db.query(CambioConfiguracion).count(), 1)
+            self.assertFalse(any(s.plantilla.formato_oficial for s in self.carpeta.secciones))
 
     def test_reporte_separa_carga_presentacion_y_hito_vencido(self):
         hito = self.db.get(HitoEntrega, self.fixture.hitos[0]["id"])
@@ -134,3 +159,7 @@ class CatalogoReportesTest(unittest.TestCase):
                 self.assertEqual(fuera.filas, [])
                 self.assertEqual({primera.total, segunda.total, fuera.total}, {len(completo.filas)})
                 self.assertEqual(fuera.resumen, completo.resumen)
+                solo_filas = reportes.generar(self.db, filtros, pagina=(1, 1), incluir_resumen=False)
+                self.assertEqual(solo_filas.filas, segunda.filas)
+                self.assertIsNone(solo_filas.resumen)
+                self.assertIsNone(solo_filas.total)

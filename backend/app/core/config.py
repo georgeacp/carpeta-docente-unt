@@ -33,7 +33,7 @@ class Settings(BaseSettings):
 
     @property
     def demo_enabled(self) -> bool:
-        return self.SEED_DEMO_DATA and self.database_is_local
+        return self.SEED_DEMO_DATA and self.DATABASE_URL == "sqlite:///:memory:"
 
     @property
     def storage_path(self) -> Path:
