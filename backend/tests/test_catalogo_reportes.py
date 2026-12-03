@@ -10,7 +10,7 @@ from sqlalchemy.pool import StaticPool
 from app import ciclo, configuracion, reportes
 from app.catalogo import FORMATOS, SECCIONES_UNT, inicializar_catalogo
 from app.db.base import Base
-from app.db.ciclo import CambioConfiguracion, HitoEntrega, RequisitoHito
+from app.db.ciclo import CambioConfiguracion, ConfiguracionCurso, HitoEntrega, RequisitoHito
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Curso, PlantillaSeccion, Semestre, Usuario
 from app.db.seed import crear_carpeta_para_asignacion, seed_initial_data
 from app.db.serializers import serialize_carpeta_detail
@@ -76,8 +76,21 @@ class CatalogoReportesTest(unittest.TestCase):
         seccion_anterior = self.carpeta.secciones[-1]
         self.db.commit()
 
+        curso_id, semestre_id = self.carpeta.asignacion.curso_id, self.carpeta.asignacion.semestre_id
+        previa = configuracion.consultar(self.db, curso_id, semestre_id)
         for _ in range(2):
             inicializar_catalogo(self.db)
+        self.db.commit()
+        actual = configuracion.consultar(self.db, curso_id, semestre_id)
+        self.assertEqual(actual["version"], previa["version"] + 1)
+        self.assertEqual(self.db.query(CambioConfiguracion).count(), 0)
+        with self.assertRaisesRegex(ciclo.ErrorCiclo, "La configuración cambió"):
+            configuracion.guardar(
+                self.db, curso_id, semestre_id,
+                ConfigurarCursoRequest.model_validate({"version": previa["version"], "hitos": actual["hitos"]}),
+                self.fixture.otro,
+            )
+
         detalle = serialize_carpeta_detail(self.carpeta)
         vigentes = [s for s in detalle["secciones"] if not s["historica"]]
         self.assertEqual([s["plantilla"]["nombre"] for s in vigentes], [formato[1] for formato in FORMATOS])
@@ -88,7 +101,6 @@ class CatalogoReportesTest(unittest.TestCase):
         # Simula una carpeta ya migrada que aún conserva un requisito histórico en el cierre.
         self.db.add(RequisitoHito(hito_id=cierre["id"], plantilla_id=seccion_anterior.plantilla_id))
         self.db.commit()
-        curso_id, semestre_id = self.carpeta.asignacion.curso_id, self.carpeta.asignacion.semestre_id
         anterior = configuracion.consultar(self.db, curso_id, semestre_id)
         with self.assertRaisesRegex(ciclo.ErrorCiclo, "histórico"):
             self.fixture.cargar(seccion_anterior)
@@ -97,6 +109,17 @@ class CatalogoReportesTest(unittest.TestCase):
         self.fixture.completar(cierre)
         entrega = self.fixture.enviar(2)
         self.assertEqual({d.seccion_id for d in entrega.detalles}, {s["id"] for s in vigentes})
+
+    def test_migracion_sin_control_previo_persiste_version_dos(self):
+        asignacion = self.carpeta.asignacion
+        oferta = asignacion.curso_id, asignacion.semestre_id
+        self.db.delete(self.db.get(ConfiguracionCurso, oferta))
+        self.db.commit()
+        self.assertIsNone(self.db.get(ConfiguracionCurso, oferta))
+        inicializar_catalogo(self.db)
+        self.db.commit()
+        with Session(self.fixture.engine) as lectura:
+            self.assertEqual(lectura.get(ConfiguracionCurso, oferta).version, 2)
 
     def test_catalogo_conserva_la_configuracion_guardada_aunque_sea_editable(self):
         asignacion = self.carpeta.asignacion

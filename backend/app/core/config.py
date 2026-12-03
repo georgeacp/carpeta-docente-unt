@@ -1,4 +1,5 @@
 import os
+from uuid import UUID
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -15,6 +16,7 @@ class Settings(BaseSettings):
     DATABASE_SCHEMA: str | None = None
     SEED_DEMO_DATA: bool = True
     JWT_SECRET_KEY: str = DEMO_JWT_SECRET
+    JWT_STORE_ID: UUID | None = None
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
     UPLOAD_DIR: str = "./storage"

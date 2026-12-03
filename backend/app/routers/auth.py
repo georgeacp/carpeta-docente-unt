@@ -48,7 +48,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
             detail="Credenciales institucionales incorrectas.",
         )
 
-    claims = {"sub_id": user.id, "email": user.email, "rol": user.rol}
+    claims = {"sub_id": user.id, "email": user.email, "rol": user.rol, "auth": "password"}
     if uses_demo_password:
         claims["demo"] = True
     token = create_access_token(claims)
@@ -76,7 +76,7 @@ def demo_login(payload: DemoRoleRequest, db: Session = Depends(get_db)):
     if not user or user.rol != payload.rol or not usa_contrasena_demo(user.password_hash):
         raise HTTPException(status_code=404, detail=f"No se encontró cuenta demo para el rol {payload.rol}.")
 
-    token = create_access_token({"sub_id": user.id, "email": user.email, "rol": user.rol, "demo": True})
+    token = create_access_token({"sub_id": user.id, "email": user.email, "rol": user.rol, "auth": "demo", "demo": True})
     return {
         "access_token": token,
         "token_type": "bearer",

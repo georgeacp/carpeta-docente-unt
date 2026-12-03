@@ -68,6 +68,14 @@ class DatabaseTest(unittest.TestCase):
             finally:
                 engine.dispose()
 
+    def test_persistent_store_requires_a_configured_identity(self):
+        with (
+            patch.object(settings, "DATABASE_URL", "sqlite:///qa.db"),
+            patch.object(settings, "JWT_STORE_ID", None),
+            self.assertRaisesRegex(RuntimeError, "JWT_STORE_ID"),
+        ):
+            database._store_id()
+
     def test_demo_disabled_requires_an_explicit_jwt_secret(self):
         with (
             patch.object(settings, "SEED_DEMO_DATA", False),

@@ -183,12 +183,14 @@ def inicializar_catalogo(db):
         for p in db.scalars(select(PlantillaSeccion).where(PlantillaSeccion.nombre.in_(EQUIVALENTES)))
     }
     bloqueos = {}
+    controles = {}
     guardadas = {}
 
     def bloqueado(curso_id, semestre_id):
         oferta = (curso_id, semestre_id)
         if oferta not in bloqueos:
             control = db.get(ConfiguracionCurso, oferta, with_for_update=True)
+            controles[oferta] = control
             bloqueos[oferta] = bool(control and control.bloqueada) or tiene_evidencia(db, *oferta)
             guardadas[oferta] = configuracion_guardada(db, *oferta)
         return bloqueos[oferta]
@@ -235,6 +237,13 @@ def inicializar_catalogo(db):
             for plantilla_id in vigentes - presentes:
                 db.add(RequisitoHito(hito_id=hito.id, plantilla_id=plantilla_id))
             hitos_actualizados.append(hito)
+    for oferta in {(hito.curso_id, hito.semestre_id) for hito in hitos_actualizados}:
+        control = controles.get(oferta)
+        if control is None:
+            control = ConfiguracionCurso(curso_id=oferta[0], semestre_id=oferta[1], bloqueada=False)
+            db.add(control)
+            db.flush()
+        control.version += 1
     db.flush()
     for hito in hitos_actualizados:
         db.expire(hito, ["requisitos"])

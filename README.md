@@ -64,11 +64,19 @@ El backend se ejecuta dentro de su carpeta para conservar las rutas de `.env`, a
    SEED_DEMO_DATA=false
    ```
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:462d67c068f5c22bf8607dea85e9de897b09c273ddffb1d4c3bbf48b9227dac8 -->
+
    Antes de iniciar la aplicación, genera un secreto con `python -c "import secrets; print(secrets.token_hex(32))"` y guarda el resultado en `JWT_SECRET_KEY` dentro de `backend/.env`. Al salir del modo demo, usa un secreto nuevo para invalidar también los tokens emitidos antes del cambio.
+
+   Fuera de la demo, configura también `JWT_STORE_ID` en `backend/.env`. Genera un UUID con `python -c "import uuid; print(uuid.uuid4())"` para cada base y esquema. Conserva ese valor entre reinicios y compártelo entre las réplicas que usan el mismo almacén. Al actualizar desde la versión anterior, los usuarios deben volver a iniciar sesión.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
    Las tablas de la aplicación se crean en el esquema privado `carpeta_docente`. Los documentos se guardan en el directorio del backend definido por `UPLOAD_DIR`.
 
-3. Inicializa las tablas y el catálogo, y crea el primer administrador. El comando pide la contraseña sin mostrarla. Si migraste una base que solo tiene cuentas administrativas con la contraseña demo, usa un correo libre para crear un administrador con acceso. Si la conexión con un PostgreSQL local falla, el comando se detiene antes de escribir en la base de respaldo.
+3. Inicializa las tablas y el catálogo, y crea el primer administrador. El comando pide la contraseña sin mostrarla. Si migraste una base que solo tiene cuentas administrativas con la contraseña demo, usa un correo libre para crear un administrador con acceso. Si la conexión con un PostgreSQL local falla, el comando se detiene antes de escribir en la base de respaldo. Antes de ejecutar este comando o iniciar esta versión sobre una base compartida, detén las instancias de versiones anteriores y respalda la base de datos: la migración registra plantillas oficiales en `plantilla_secciones` y no admite coexistencia con versiones previas ni reversión solo del binario.
 
    ```powershell
    cd backend
