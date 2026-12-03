@@ -37,9 +37,10 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         .filter(Usuario.email == payload.email.strip().lower(), Usuario.activo == True)
         .first()
     )
+    uses_demo_password = payload.password == DEMO_PASSWORD
     if (
         not user
-        or (not settings.demo_enabled and payload.password == DEMO_PASSWORD)
+        or (not settings.demo_enabled and uses_demo_password)
         or not verify_password(payload.password, user.password_hash)
     ):
         raise HTTPException(
@@ -47,7 +48,10 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
             detail="Credenciales institucionales incorrectas.",
         )
 
-    token = create_access_token({"sub_id": user.id, "email": user.email, "rol": user.rol})
+    claims = {"sub_id": user.id, "email": user.email, "rol": user.rol}
+    if uses_demo_password:
+        claims["demo"] = True
+    token = create_access_token(claims)
     return {
         "access_token": token,
         "token_type": "bearer",

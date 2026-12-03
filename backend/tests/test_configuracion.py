@@ -88,6 +88,27 @@ class ConfiguracionTest(unittest.TestCase):
             self.assertEqual(self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token_demo}"}).status_code, 401)
             self.assertEqual(self.client.post(url, json=credenciales).status_code, 200)
 
+    def test_disabling_demo_rejects_login_token_after_password_change(self):
+        self.client.app.dependency_overrides.pop(get_current_user)
+        self.admin.password_hash = get_password_hash(DEMO_PASSWORD)
+        self.db.commit()
+        login_url = "/api/auth/login"
+        me_url = "/api/auth/me"
+        with patch("app.core.config.settings.SEED_DEMO_DATA", True):
+            demo = self.client.post(login_url, json={"email": self.admin.email, "password": DEMO_PASSWORD})
+            self.assertEqual(demo.status_code, 200, demo.text)
+            demo_headers = {"Authorization": f"Bearer {demo.json()['access_token']}"}
+            password = "una clave institucional de prueba"
+            self.admin.password_hash = get_password_hash(password)
+            self.db.commit()
+            self.assertEqual(self.client.get(me_url, headers=demo_headers).status_code, 200)
+            regular = self.client.post(login_url, json={"email": self.admin.email, "password": password})
+            self.assertEqual(regular.status_code, 200, regular.text)
+            regular_headers = {"Authorization": f"Bearer {regular.json()['access_token']}"}
+        with patch("app.core.config.settings.SEED_DEMO_DATA", False):
+            self.assertEqual(self.client.get(me_url, headers=demo_headers).status_code, 401)
+            self.assertEqual(self.client.get(me_url, headers=regular_headers).status_code, 200)
+
     def test_configuration_saved_atomically_and_audited(self):
         self.config["hitos"][0]["item_ids"] = [self.fixture.carpeta.secciones[0].plantilla_id]
         response = self.save()
