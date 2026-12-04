@@ -25,7 +25,7 @@ import React, { useState } from "react";
 import { toast } from "sonner";
 
 export default function LoginPage() {
-  const { loginWithCredentials } = useAuth();
+  const { cargando, loginWithCredentials } = useAuth();
   const { t } = useI18n();
 
   const [email, setEmail] = useState("");
@@ -39,7 +39,7 @@ export default function LoginPage() {
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (loading) return;
+    if (cargando || loading) return;
     setError(null);
 
     const cleanEmail = email.trim();
@@ -103,103 +103,104 @@ export default function LoginPage() {
             )}
             <form
               onSubmit={handleFormSubmit}
-              className="space-y-5"
-              aria-busy={loading}
+              aria-busy={cargando || loading}
             >
-              <div>
-                <Label
-                  htmlFor="email"
-                  className="mb-2 block text-sm font-medium text-text-primary"
+              <fieldset disabled={cargando || loading} className="min-w-0 space-y-5">
+                <div>
+                  <Label
+                    htmlFor="email"
+                    className="mb-2 block text-sm font-medium text-text-primary"
+                  >
+                    {t("login.emailLabel")}
+                  </Label>
+                  <InputGroup className="w-full">
+                    <InputGroupAddon
+                      align="inline-start"
+                      className="text-icon-tertiary"
+                    >
+                      <Envelope1 className="size-4" />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      id="email"
+                      aria-invalid={error?.field === "email" || undefined}
+                      aria-describedby={error?.field === "email" ? "login-error" : undefined}
+                      type="email"
+                      required
+                      autoComplete="username"
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        setError(null);
+                      }}
+                      placeholder={t("login.emailPlaceholder")}
+                      className="min-h-12 text-base text-text-primary placeholder:text-text-secondary sm:text-sm"
+                    />
+                  </InputGroup>
+                </div>
+                <div>
+                  <Label
+                    htmlFor="password"
+                    className="mb-2 block text-sm font-medium text-text-primary"
+                  >
+                    {t("login.passwordLabel")}
+                  </Label>
+                  <InputGroup className="w-full">
+                    <InputGroupAddon
+                      align="inline-start"
+                      className="text-icon-tertiary"
+                    >
+                      <Locked3 className="size-4" />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      id="password"
+                      aria-invalid={error?.field === "password" || undefined}
+                      aria-describedby={error?.field === "password" ? "login-error" : undefined}
+                      type={showPassword ? "text" : "password"}
+                      required
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setError(null);
+                      }}
+                      className="min-h-12 text-base text-text-primary sm:text-sm"
+                    />
+                    <InputGroupButton
+                      type="button"
+                      size="icon-sm"
+                      className="mr-1 min-h-11 min-w-11 text-icon-tertiary hover:text-text-primary"
+                      onPress={() => setShowPassword(!showPassword)}
+                      aria-label={
+                        showPassword
+                          ? t("login.hidePassword")
+                          : t("login.showPassword")
+                      }
+                    >
+                      {showPassword ? (
+                        <EyeDisabled aria-hidden="true" className="size-4" />
+                      ) : (
+                        <Eye aria-hidden="true" className="size-4" />
+                      )}
+                    </InputGroupButton>
+                  </InputGroup>
+                </div>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  isDisabled={loading}
+                  className="min-h-12 w-full font-medium shadow-none transition-colors duration-150 motion-safe:active:scale-[0.99]"
                 >
-                  {t("login.emailLabel")}
-                </Label>
-                <InputGroup className="w-full">
-                  <InputGroupAddon
-                    align="inline-start"
-                    className="text-icon-tertiary"
-                  >
-                    <Envelope1 className="size-4" />
-                  </InputGroupAddon>
-                  <InputGroupInput
-                    id="email"
-                    aria-invalid={error?.field === "email" || undefined}
-                    aria-describedby={error?.field === "email" ? "login-error" : undefined}
-                    type="email"
-                    required
-                    autoComplete="username"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      setError(null);
-                    }}
-                    placeholder={t("login.emailPlaceholder")}
-                    className="min-h-12 text-base text-text-primary placeholder:text-text-secondary sm:text-sm"
-                  />
-                </InputGroup>
-              </div>
-              <div>
-                <Label
-                  htmlFor="password"
-                  className="mb-2 block text-sm font-medium text-text-primary"
-                >
-                  {t("login.passwordLabel")}
-                </Label>
-                <InputGroup className="w-full">
-                  <InputGroupAddon
-                    align="inline-start"
-                    className="text-icon-tertiary"
-                  >
-                    <Locked3 className="size-4" />
-                  </InputGroupAddon>
-                  <InputGroupInput
-                    id="password"
-                    aria-invalid={error?.field === "password" || undefined}
-                    aria-describedby={error?.field === "password" ? "login-error" : undefined}
-                    type={showPassword ? "text" : "password"}
-                    required
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      setError(null);
-                    }}
-                    className="min-h-12 text-base text-text-primary sm:text-sm"
-                  />
-                  <InputGroupButton
-                    type="button"
-                    size="icon-sm"
-                    className="mr-1 min-h-11 min-w-11 text-icon-tertiary hover:text-text-primary"
-                    onPress={() => setShowPassword(!showPassword)}
-                    aria-label={
-                      showPassword
-                        ? t("login.hidePassword")
-                        : t("login.showPassword")
-                    }
-                  >
-                    {showPassword ? (
-                      <EyeDisabled aria-hidden="true" className="size-4" />
-                    ) : (
-                      <Eye aria-hidden="true" className="size-4" />
-                    )}
-                  </InputGroupButton>
-                </InputGroup>
-              </div>
-              <Button
-                type="submit"
-                variant="primary"
-                size="md"
-                isDisabled={loading}
-                className="min-h-12 w-full font-medium shadow-none transition-colors duration-150 motion-safe:active:scale-[0.99]"
-              >
-                {loading ? (
-                  <span className="flex items-center gap-2">
-                    <Spinner size="sm" />
-                    <span>{t("login.verifying")}</span>
-                  </span>
-                ) : (
-                  t("login.submit")
-                )}
-              </Button>
+                  {loading ? (
+                    <span className="flex items-center gap-2">
+                      <Spinner size="sm" />
+                      <span>{t("login.verifying")}</span>
+                    </span>
+                  ) : (
+                    t("login.submit")
+                  )}
+                </Button>
+              </fieldset>
             </form>
             <details className="group mt-4 text-sm text-text-secondary">
               <summary className="flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-sm hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">

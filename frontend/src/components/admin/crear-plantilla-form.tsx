@@ -23,19 +23,25 @@ export function CrearPlantillaForm({
   const [orden, setOrden] = useState(() => (catalogo.plantillas.length || 0) + 1);
   const [obligatoria, setObligatoria] = useState(true);
   const [tipos, setTipos] = useState<string[]>(["pdf", "docx"]);
+  const [formatosInvalidos, setFormatosInvalidos] = useState(false);
+  const formatosErrorId = formatosInvalidos ? "plantilla-formatos-error" : undefined;
+
   const toggleTipo = (tipo: string) => {
     setTipos((current) => current.includes(tipo)
       ? current.filter((item) => item !== tipo)
       : [...current, tipo]);
+    setFormatosInvalidos(false);
   };
-
 
   const handleCrear = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!tipos.length) {
+      state.clearError();
+      setFormatosInvalidos(true);
+      return;
+    }
+
     await state.run(async () => {
-      if (!tipos.length) {
-        throw new Error("Seleccione al menos un formato de archivo permitido.");
-      }
       await apiCrearPlantilla({
         nombre,
         descripcion: descripcion.trim() || null,
@@ -108,15 +114,17 @@ export function CrearPlantillaForm({
           </label>
         </div>
       </div>
-      <div>
-        <span className="mb-2 block text-sm font-medium text-text-secondary">
+      <fieldset className="min-w-0" aria-describedby={formatosErrorId}>
+        <legend className="mb-2 text-sm font-medium text-text-secondary">
           Formatos permitidos
-        </span>
+        </legend>
         <div className="flex flex-wrap gap-3">
           {TIPOS_DISPONIBLES.map((tipo) => (
             <label key={tipo} className="flex min-h-11 items-center gap-1.5 text-sm text-text-primary">
               <input
                 type="checkbox"
+                aria-invalid={formatosInvalidos || undefined}
+                aria-describedby={formatosErrorId}
                 checked={tipos.includes(tipo)}
                 onChange={() => toggleTipo(tipo)}
                 className="size-4 rounded border-input-border"
@@ -125,7 +133,12 @@ export function CrearPlantillaForm({
             </label>
           ))}
         </div>
-      </div>
+        {formatosInvalidos && (
+          <p id={formatosErrorId} role="alert" className="mt-2 text-sm text-badge-warning-text">
+            Seleccione al menos un formato de archivo permitido.
+          </p>
+        )}
+      </fieldset>
       <AdminCreateActions onCancel={onCancel}>Agregar ítem documental</AdminCreateActions>
     </AdminForm>
   );

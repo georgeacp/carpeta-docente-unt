@@ -95,7 +95,7 @@ async function main() {
     await login("revisor");
     assert.equal(await page.locator('main a[href="/revisor/seguimiento"]').count(), 0);
     await screenshot("revisor-desktop");
-    await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Seguimiento", exact: true }).click();
+    await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Seguimiento de carpetas", exact: true }).click();
     await page.waitForURL("**/revisor/seguimiento");
     await page.getByRole("heading", { name: "Seguimiento de carpetas", exact: true }).waitFor();
     await screenshot("seguimiento-desktop");

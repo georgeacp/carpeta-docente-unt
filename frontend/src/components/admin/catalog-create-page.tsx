@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { RequestError } from "@/components/common/request-error";
 import { Card } from "@/components/tailgrids/core/card";
 import { useI18n } from "@/context/i18n-context";
@@ -24,11 +25,17 @@ export function CatalogCreatePage({ section }: { section: CatalogCreationSection
   const { t } = useI18n();
   const router = useRouter();
   const { data, error, loading, reload } = useRemoteData(apiFetchCatalogoAdmin);
+  const active = useRef(false);
   const listHref = "/admin/" + section;
   const Form = forms[section];
 
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
   const returnToList = () => {
-    if (window.location.pathname === listHref + "/nuevo") {
+    if (active.current && window.location.pathname === listHref + "/nuevo") {
       router.replace(listHref);
     }
   };
