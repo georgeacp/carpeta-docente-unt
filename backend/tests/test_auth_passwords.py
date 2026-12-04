@@ -112,3 +112,51 @@ class AuthPasswordsTest(unittest.TestCase):
             with Session(engine) as db:
                 self.assertEqual(obtener_version_sesion(db, usuario_id), 5)
             engine.dispose()
+
+    def test_token_store_namespace_and_stale_token_cannot_overwrite_admin_reset(self):
+        import jwt as pyjwt
+        from app.core.config import settings
+        from app.db import database
+
+        login = self.client.post(
+            "/api/auth/login",
+            json={"email": self.fixture.docente.email, "password": self.password},
+        )
+        self.assertEqual(login.status_code, 200)
+        token_docente = login.json()["access_token"]
+        claims = pyjwt.decode(token_docente, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        self.assertTrue(claims["store"].endswith(":tv1"))
+        self.assertNotEqual(claims["store"], f"{database.ACTIVE_DB_ENGINE}:{database.ACTIVE_STORE_ID}")
+
+        # Si el administrador restablece la clave después de verificarse el token anterior,
+        # un cambio de contraseña con el token previo falla con 401 y no sobrescribe el reset.
+        self.fixture.docente.password_hash = get_password_hash("clave-restablecida-admin-2026")
+        rotar_sesion_usuario(self.db, self.fixture.docente.id)
+        self.db.commit()
+
+        stale = self.client.post(
+            "/api/auth/cambiar-contrasena",
+            headers={"Authorization": f"Bearer {token_docente}"},
+            json={"contrasena_actual": self.password, "contrasena_nueva": "clave-docente-concurrente-2026"},
+        )
+        self.assertEqual(stale.status_code, 401)
+        # El reset del administrador sigue vigente
+        ok_admin_reset = self.client.post(
+            "/api/auth/login",
+            json={"email": self.fixture.docente.email, "password": "clave-restablecida-admin-2026"},
+        )
+        self.assertEqual(ok_admin_reset.status_code, 200)
+
+        # Simular caso en que get_current_user fue sobrepasado pero otra sesión rotó el tv antes del bloqueo
+        token_vigente = ok_admin_reset.json()["access_token"]
+        claims_vigente = pyjwt.decode(token_vigente, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+        self.fixture.docente._auth_token_version = claims_vigente["tv"]
+        self.client.app.dependency_overrides[auth.get_current_user] = lambda: self.fixture.docente
+        rotar_sesion_usuario(self.db, self.fixture.docente.id)
+        self.db.commit()
+        race_res = self.client.post(
+            "/api/auth/cambiar-contrasena",
+            json={"contrasena_actual": "clave-restablecida-admin-2026", "contrasena_nueva": "clave-sobrescritura-2026"},
+        )
+        self.assertEqual(race_res.status_code, 401)
+        self.client.app.dependency_overrides.pop(auth.get_current_user)

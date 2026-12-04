@@ -233,3 +233,52 @@ class AdminCrudTest(unittest.TestCase):
         url = f"/api/admin/plantillas/{otra['id']}"
         self.assertEqual(self.client.put(url, json={**datos, "nombre": "informe a"}).status_code, 400)
         self.assertEqual(self.client.put(url, json={**datos, "nombre": "Informe %"}).status_code, 200)
+
+    def test_director_school_change_rotates_session_and_reassignment_blocks_stale_owner(self):
+        # Un director sin asignaciones que cambia de escuela debe rotar su sesión
+        self.fixture.director.password_hash = get_password_hash("clave-director-segura-2026")
+        self.db.commit()
+        login_dir = self.client.post(
+            "/api/auth/login",
+            json={"email": self.fixture.director.email, "password": "clave-director-segura-2026"},
+        )
+        self.assertEqual(login_dir.status_code, 200)
+        token_dir = login_dir.json()["access_token"]
+
+        moved = self.client.put(
+            f"/api/admin/usuarios/{self.fixture.director.id}",
+            json={
+                "nombre": self.fixture.director.nombre,
+                "email": self.fixture.director.email,
+                "rol": "revisor",
+                "escuela": "Industrial",
+                "categoria": "Principal",
+                "activo": True,
+            },
+        )
+        self.assertEqual(moved.status_code, 200, moved.text)
+        self.client.app.dependency_overrides.pop(get_current_user)
+        self.assertEqual(
+            self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token_dir}"}).status_code,
+            401,
+        )
+        self.client.app.dependency_overrides[get_current_user] = lambda: self.admin
+
+        # Reasignar carpeta rechaza carga posterior del dueño anterior incluso con referencia previa
+        carpeta = self.fixture.carpeta
+        seccion = carpeta.secciones[0]
+        reasig = self.client.put(
+            f"/api/admin/asignaciones/{carpeta.asignacion_id}",
+            json={"docente_id": self.fixture.otro.id, "seccion": "A"},
+        )
+        self.assertEqual(reasig.status_code, 200, reasig.text)
+        with self.assertRaises(ciclo.ErrorCiclo) as err:
+            ciclo.cargar(
+                self.db,
+                seccion.id,
+                self.fixture.docente,
+                "tarde.pdf",
+                b"%PDF-1.4\nok",
+                self.fixture.root,
+            )
+        self.assertEqual(err.exception.status_code, 403)

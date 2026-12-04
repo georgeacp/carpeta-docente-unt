@@ -69,7 +69,7 @@ La concurrencia se verifica mediante conflictos de versión en SQLite. La ejecuc
 ## Vistas de los módulos
 
 - Administración: resumen, usuarios, cursos, semestres, asignaciones, ítems documentales (`plantillas`), configuración, prórrogas y reportes docentes, en `/admin` y sus rutas correspondientes. Incluye creación, edición, activación/desactivación de usuarios, restablecimiento de contraseña, reasignación de docente y anulación segura de asignaciones sin evidencia.
-- Seguridad de cuenta: `/profile/security` permite cambiar la contraseña propia y revoca las demás sesiones activas mediante `sesiones_usuario` (el cierre de sesión también revoca el token vigente).
+- Seguridad de cuenta: `/profile/security` permite cambiar la contraseña propia y revocar las demás sesiones activas mediante `sesiones_usuario`, además de cerrar la sesión en todos los dispositivos desde el servidor (`POST /api/auth/logout`). El cierre de sesión habitual en el navegador limpia únicamente la sesión local.
 - Docente: `/docente` permite buscar y filtrar por semestre y estado. El detalle acepta `?vista=documentacion`, `entregas`, `observaciones` o `historial`. El Director puede acceder a sus carpetas como docente.
 - Director: `/revisor` contiene las entregas pendientes de revisión; `/revisor/seguimiento` reúne todas las carpetas de su escuela y distingue carga documental, aprobación, hitos vencidos sin presentación y entregas tardías. Los filtros de búsqueda, semestre, curso, docente y estado se conservan en la URL.
 

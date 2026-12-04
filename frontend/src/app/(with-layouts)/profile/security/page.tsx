@@ -12,8 +12,9 @@ const inputClass =
   "min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:text-sm";
 
 export default function SecurityPage() {
-  const { usuario, updateSessionToken } = useAuth();
+  const { usuario, updateSessionToken, logoutAllSessions } = useAuth();
   const state = useSubmission();
+  const sessionsState = useSubmission();
   const [actual, setActual] = useState("");
   const [nueva, setNueva] = useState("");
   const [confirmacion, setConfirmacion] = useState("");
@@ -36,10 +37,17 @@ export default function SecurityPage() {
     });
   };
 
+  const handleRevokeAll = async () => {
+    await sessionsState.run(async () => {
+      await logoutAllSessions();
+      toast.success("Se cerraron todas las sesiones activas de tu cuenta.");
+    });
+  };
+
   if (!usuario) return null;
 
   return (
-    <section aria-label="Seguridad y contraseña" className="max-w-2xl">
+    <section aria-label="Seguridad y contraseña" className="max-w-2xl space-y-6">
       <Card>
         <CardHeader className="mb-4">
           <CardTitle>Cambiar contraseña</CardTitle>
@@ -68,10 +76,7 @@ export default function SecurityPage() {
                 autoComplete="current-password"
                 required
                 value={actual}
-                onChange={(e) => {
-                  setActual(e.target.value);
-                  state.clearError();
-                }}
+                onChange={(e) => setActual(e.target.value)}
                 className={inputClass}
               />
             </div>
@@ -89,10 +94,7 @@ export default function SecurityPage() {
                 required
                 minLength={12}
                 value={nueva}
-                onChange={(e) => {
-                  setNueva(e.target.value);
-                  state.clearError();
-                }}
+                onChange={(e) => setNueva(e.target.value)}
                 className={inputClass}
               />
             </div>
@@ -110,10 +112,7 @@ export default function SecurityPage() {
                 required
                 minLength={12}
                 value={confirmacion}
-                onChange={(e) => {
-                  setConfirmacion(e.target.value);
-                  state.clearError();
-                }}
+                onChange={(e) => setConfirmacion(e.target.value)}
                 className={inputClass}
               />
             </div>
@@ -136,6 +135,34 @@ export default function SecurityPage() {
             ) : null}
           </div>
         </form>
+      </Card>
+
+      <Card>
+        <CardHeader className="mb-4">
+          <CardTitle>Sesiones activas</CardTitle>
+          <CardDescription>
+            Cierra tu sesión en todos los dispositivos y revoca en el servidor cualquier token emitido anteriormente.
+          </CardDescription>
+        </CardHeader>
+        <div className="space-y-3" aria-live="polite">
+          <Button
+            type="button"
+            variant="danger"
+            appearance="outline"
+            className="min-h-11"
+            isDisabled={sessionsState.pending}
+            onPress={() => void handleRevokeAll()}
+          >
+            {sessionsState.pending
+              ? "Cerrando sesiones…"
+              : "Cerrar sesión en todos los dispositivos"}
+          </Button>
+          {sessionsState.error && (
+            <p role="alert" className="text-sm text-badge-warning-text">
+              {sessionsState.error}
+            </p>
+          )}
+        </div>
       </Card>
     </section>
   );

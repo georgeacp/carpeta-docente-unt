@@ -137,6 +137,8 @@ def cargar(db, seccion_id, usuario, nombre, contenido, storage):
     creado = False
     try:
         with _cambio(db, carpeta.id) as control:
+            db.refresh(carpeta.asignacion)
+            autorizar(carpeta, usuario, propietario=True)
             if control.estado in ("enviada", "reenviada", "aprobada"):
                 raise ErrorCiclo("La carpeta está bloqueada durante la revisión o después de su aprobación final.")
             from app.configuracion import bloquear_por_carga
@@ -179,6 +181,8 @@ def enviar(db, carpeta_id, hito_id, usuario, storage):
     carpeta = _carpeta(db, carpeta_id)
     autorizar(carpeta, usuario, propietario=True)
     with _cambio(db, carpeta_id) as control:
+        db.refresh(carpeta.asignacion)
+        autorizar(carpeta, usuario, propietario=True)
         db.expire(carpeta, ["secciones"])
         if control.estado in ("enviada", "reenviada", "aprobada"):
             raise ErrorCiclo("La carpeta tiene una revisión pendiente o ya está aprobada.")

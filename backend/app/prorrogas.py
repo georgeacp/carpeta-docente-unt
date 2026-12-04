@@ -194,6 +194,13 @@ def otorgar_prorroga(
     if nueva_utc <= vigente:
         raise ErrorCiclo("La nueva fecha límite debe ser posterior al plazo vigente actual.", 400)
 
+    if carpeta_id is None:
+        carpetas_afectadas = [
+            carpeta
+            for carpeta in carpetas_afectadas
+            if fecha_limite_vigente(db, hito, carpeta.id)[0] < nueva_utc
+        ]
+
     ahora = datetime.now(timezone.utc)
     prorroga = ProrrogaHito(
         hito_id=hito.id,

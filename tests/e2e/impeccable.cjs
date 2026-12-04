@@ -32,6 +32,10 @@ async function profile(browser) {
     await page.goto(`${base}/profile/security`);
     await page.getByRole('heading', {name:'Cambiar contraseña',exact:true}).waitFor();
     await page.getByLabel('Contraseña actual',{exact:true}).waitFor();
+    await context.route('**/api/auth/logout', r => r.fulfill({status: 500, json: {detail:'QA logout error'}}));
+    await page.getByRole('button', {name:'Cerrar sesión en todos los dispositivos',exact:true}).click();
+    await page.getByRole('alert').filter({hasText:'QA logout error'}).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), 'qa-token');
     await page.goto(`${base}/profile/account`);
     await page.getByRole('button', {name:'Cerrar sesión en este navegador',exact:true}).click();
     await page.waitForURL('**/login');

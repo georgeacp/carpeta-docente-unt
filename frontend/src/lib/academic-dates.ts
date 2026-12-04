@@ -59,6 +59,35 @@ export function suggestSemesterName(isoStart: string): string {
   return `${match[1]}-${month <= 7 ? "I" : "II"}`;
 }
 
+export function plazoVigentePorHito<
+  T extends { codigo: string; fecha_limite: string },
+>(
+  hitos: readonly T[],
+  prorrogas:
+    | readonly {
+        alcance: string;
+        hito_codigo: string;
+        fecha_limite_nueva: string;
+      }[]
+    | null
+    | undefined,
+): T[] {
+  if (!prorrogas?.length) return [...hitos];
+  return hitos.map((hito) => {
+    let vigente = hito.fecha_limite;
+    for (const prorroga of prorrogas) {
+      if (
+        prorroga.alcance === "curso_semestre" &&
+        prorroga.hito_codigo === hito.codigo &&
+        Date.parse(prorroga.fecha_limite_nueva) > Date.parse(vigente)
+      ) {
+        vigente = prorroga.fecha_limite_nueva;
+      }
+    }
+    return { ...hito, fecha_limite: vigente };
+  });
+}
+
 export function formatAcademicDeadline(value: string) {
   return new Intl.DateTimeFormat("es-PE", {
     dateStyle: "medium", timeStyle: "short", timeZone: "America/Lima",

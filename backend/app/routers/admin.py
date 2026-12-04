@@ -13,6 +13,7 @@ from app.catalogo import bloquear_escrituras_catalogo
 from app.ciclo import inicializar_carpeta
 from app.core.config import DEMO_PASSWORD, settings
 from app.core.security import (
+    bloquear_usuario,
     get_password_hash,
     require_roles,
     rotar_sesion_usuario,
@@ -362,7 +363,8 @@ def actualizar_curso(
     current_user: Usuario = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
-    curso = db.get(Curso, curso_id)
+    bloquear_escrituras_catalogo(db)
+    curso = db.get(Curso, curso_id, populate_existing=True)
     if curso is None:
         raise HTTPException(status_code=404, detail="Curso no encontrado.")
     codigo_clean = payload.codigo.strip().upper()
@@ -447,7 +449,7 @@ def actualizar_estado_usuario(
     db: Session = Depends(get_db),
 ):
     bloquear_escrituras_catalogo(db)
-    usuario = db.get(Usuario, usuario_id, populate_existing=True)
+    usuario = bloquear_usuario(db, usuario_id)
     if usuario is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado.")
     _validar_estado_usuario(db, usuario, current_user, payload.activo, usuario.rol)
@@ -467,7 +469,7 @@ def actualizar_usuario(
     db: Session = Depends(get_db),
 ):
     bloquear_escrituras_catalogo(db)
-    usuario = db.get(Usuario, usuario_id, populate_existing=True)
+    usuario = bloquear_usuario(db, usuario_id)
     if usuario is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado.")
 
@@ -487,6 +489,7 @@ def actualizar_usuario(
     requiere_rotacion = (
         email_clean != usuario.email
         or payload.rol != usuario.rol
+        or escuela_clean != (usuario.escuela or "")
         or (usuario.activo and not payload.activo)
     )
     usuario.nombre = payload.nombre.strip()
@@ -517,10 +520,10 @@ def restablecer_contrasena_usuario(
     current_user: Usuario = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
-    usuario = db.get(Usuario, usuario_id)
+    validar_politica_contrasena(payload.password, allow_demo=settings.demo_enabled)
+    usuario = bloquear_usuario(db, usuario_id)
     if usuario is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado.")
-    validar_politica_contrasena(payload.password, allow_demo=settings.demo_enabled)
     usuario.password_hash = get_password_hash(payload.password)
     rotar_sesion_usuario(db, usuario.id)
     db.commit()
@@ -533,19 +536,19 @@ def crear_asignacion_con_carpeta(
     current_user: Usuario = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
-    docente = db.get(Usuario, payload.docente_id)
-    curso = db.get(Curso, payload.curso_id)
-    semestre = db.get(Semestre, payload.semestre_id)
-    if docente is None or curso is None or semestre is None:
-        raise HTTPException(status_code=404, detail="Docente, curso o semestre no encontrado.")
-    if not docente.activo or docente.rol not in ("docente", "revisor"):
-        raise HTTPException(status_code=400, detail="Seleccione un docente o Director activo.")
-    if docente.escuela != curso.escuela:
-        raise HTTPException(status_code=400, detail="El docente debe pertenecer a la escuela del curso.")
     if not payload.seccion.strip():
         raise HTTPException(status_code=400, detail="Indique la sección.")
     try:
         bloquear_escrituras_catalogo(db)
+        docente = db.get(Usuario, payload.docente_id, populate_existing=True)
+        curso = db.get(Curso, payload.curso_id, populate_existing=True)
+        semestre = db.get(Semestre, payload.semestre_id, populate_existing=True)
+        if docente is None or curso is None or semestre is None:
+            raise HTTPException(status_code=404, detail="Docente, curso o semestre no encontrado.")
+        if not docente.activo or docente.rol not in ("docente", "revisor"):
+            raise HTTPException(status_code=400, detail="Seleccione un docente o Director activo.")
+        if docente.escuela != curso.escuela:
+            raise HTTPException(status_code=400, detail="El docente debe pertenecer a la escuela del curso.")
         # Verificar duplicado
         dup = (
             db.query(Asignacion)
@@ -591,18 +594,24 @@ def actualizar_asignacion(
     db: Session = Depends(get_db),
 ):
     bloquear_escrituras_catalogo(db)
-    asignacion = db.get(Asignacion, asignacion_id)
+    asignacion = db.get(Asignacion, asignacion_id, populate_existing=True)
     if asignacion is None or asignacion.carpeta is None:
         raise HTTPException(status_code=404, detail="Asignación no encontrada.")
 
-    control = db.get(CicloCarpeta, asignacion.carpeta.id)
+    control = (
+        db.query(CicloCarpeta)
+        .filter_by(carpeta_id=asignacion.carpeta.id)
+        .with_for_update()
+        .populate_existing()
+        .one_or_none()
+    )
     if control and control.estado in ("enviada", "reenviada", "aprobada"):
         raise HTTPException(
             status_code=409,
             detail="No se puede modificar la asignación mientras la carpeta está en revisión o aprobada.",
         )
 
-    docente = db.get(Usuario, payload.docente_id)
+    docente = db.get(Usuario, payload.docente_id, populate_existing=True)
     if docente is None:
         raise HTTPException(status_code=404, detail="Docente no encontrado.")
     if not docente.activo or docente.rol not in ("docente", "revisor"):
@@ -636,6 +645,8 @@ def actualizar_asignacion(
     asignacion.docente_id = payload.docente_id
     asignacion.seccion = seccion_clean
     asignacion.carpeta.ultima_actualizacion = datetime.now(timezone.utc)
+    if control is not None:
+        control.version += 1
     db.add(
         HistorialAccion(
             carpeta_id=asignacion.carpeta.id,
@@ -655,12 +666,20 @@ def eliminar_asignacion(
     current_user: Usuario = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
-    asignacion = db.get(Asignacion, asignacion_id)
+    bloquear_escrituras_catalogo(db)
+    asignacion = db.get(Asignacion, asignacion_id, populate_existing=True)
     if asignacion is None:
         raise HTTPException(status_code=404, detail="Asignación no encontrada.")
 
     carpeta = asignacion.carpeta
     if carpeta is not None:
+        control = (
+            db.query(CicloCarpeta)
+            .filter_by(carpeta_id=carpeta.id)
+            .with_for_update()
+            .populate_existing()
+            .one_or_none()
+        )
         tiene_docs = (
             db.query(Documento.id)
             .join(CarpetaSeccion)
@@ -669,7 +688,7 @@ def eliminar_asignacion(
             is not None
         )
         tiene_entregas = db.query(Entrega.id).filter(Entrega.carpeta_id == carpeta.id).first() is not None
-        if tiene_docs or tiene_entregas:
+        if tiene_docs or tiene_entregas or (control and control.estado in ("enviada", "reenviada", "aprobada")):
             raise HTTPException(
                 status_code=409,
                 detail="No se puede anular una asignación que ya tiene documentos o entregas registradas.",

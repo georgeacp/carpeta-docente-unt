@@ -38,7 +38,7 @@ def usa_contrasena_demo(password_hash: str) -> bool:
 
 
 def _token_store() -> str:
-    return f"{database.ACTIVE_DB_ENGINE}:{database.ACTIVE_STORE_ID}"
+    return f"{database.ACTIVE_DB_ENGINE}:{database.ACTIVE_STORE_ID}:tv1"
 
 
 def validar_politica_contrasena(password: str, *, allow_demo: bool = False) -> None:
@@ -54,8 +54,22 @@ def validar_politica_contrasena(password: str, *, allow_demo: bool = False) -> N
 
 
 def obtener_version_sesion(db: Session, usuario_id: int) -> int:
-    registro = db.get(SesionUsuario, usuario_id)
+    registro = db.get(SesionUsuario, usuario_id, populate_existing=True)
     return registro.version_token if registro else 1
+
+
+def bloquear_usuario(db: Session, usuario_id: int) -> Optional[Usuario]:
+    if db.get_bind().dialect.name == "sqlite":
+        conexion = db.connection()
+        if not conexion.connection.driver_connection.in_transaction:
+            conexion.exec_driver_sql("BEGIN IMMEDIATE")
+    return (
+        db.query(Usuario)
+        .filter(Usuario.id == usuario_id)
+        .with_for_update()
+        .populate_existing()
+        .one_or_none()
+    )
 
 
 def rotar_sesion_usuario(db: Session, usuario_id: int) -> int:
@@ -137,6 +151,7 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Sesión expirada o revocada. Inicie sesión nuevamente.",
         )
+    setattr(user, "_auth_token_version", token_version)
     return user
 
 

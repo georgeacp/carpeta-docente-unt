@@ -70,7 +70,7 @@ El backend se ejecuta dentro de su carpeta para conservar las rutas de `.env`, a
 
    Antes de iniciar la aplicación, genera un secreto con `python -c "import secrets; print(secrets.token_hex(32))"` y guarda el resultado en `JWT_SECRET_KEY` dentro de `backend/.env`. Al salir del modo demo, usa un secreto nuevo para invalidar también los tokens emitidos antes del cambio.
 
-   Fuera de la demo, configura también `JWT_STORE_ID` en `backend/.env`. Genera un UUID con `python -c "import uuid; print(uuid.uuid4())"` para cada base y esquema. Conserva ese valor entre reinicios y compártelo entre las réplicas que usan el mismo almacén. Al actualizar desde la versión anterior, los usuarios deben volver a iniciar sesión.
+   Fuera de la demo, configura también `JWT_STORE_ID` en `backend/.env`. Genera un UUID con `python -c "import uuid; print(uuid.uuid4())"` para cada base y esquema. Conserva ese valor entre reinicios y compártelo entre las réplicas que usan el mismo almacén. Al actualizar desde la versión anterior (con control `tv` por usuario en `sesiones_usuario`), los usuarios deben volver a iniciar sesión; evita despliegues mixtos con verificadores de versiones anteriores que no validan la versión de sesión.
 
 <!-- /coderabbit-ai-generated:v1 -->
 

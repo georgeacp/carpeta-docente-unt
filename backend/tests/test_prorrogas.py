@@ -219,3 +219,42 @@ class ProrrogasTest(unittest.TestCase):
         detalle = ciclo.consultar(self.db, carpeta)
         self.assertFalse(detalle["hitos"][0]["prorrogada"])
         self.assertEqual([p["id"] for p in detalle["prorrogas"]], ids[:1])
+
+    def test_course_grant_skips_history_for_folder_with_later_individual_extension(self):
+        carpeta = self.fixture.carpeta
+        asignacion = carpeta.asignacion
+        segunda = Carpeta(asignacion=Asignacion(
+            docente_id=self.fixture.otro.id,
+            curso_id=asignacion.curso_id,
+            semestre_id=asignacion.semestre_id,
+            seccion="B",
+        ))
+        self.db.add(segunda)
+        self.db.flush()
+        ciclo.inicializar_carpeta(self.db, segunda)
+        self.db.commit()
+
+        hito = self.db.get(prorrogas.HitoEntrega, self.fixture.hitos[0]["id"])
+        base = prorrogas.utc(hito.fecha_limite)
+        prorrogas.otorgar_prorroga(
+            self.db,
+            hito_id=hito.id,
+            carpeta_id=carpeta.id,
+            fecha_limite_nueva=base + timedelta(days=10),
+            motivo="Prórroga individual extensa",
+            usuario=self.admin,
+        )
+        prorrogas.otorgar_prorroga(
+            self.db,
+            hito_id=hito.id,
+            carpeta_id=None,
+            fecha_limite_nueva=base + timedelta(days=4),
+            motivo="Prórroga general menor",
+            usuario=self.admin,
+        )
+        acciones_carpeta = [h.detalle for h in carpeta.historial if h.accion == "PRORROGA_OTORGADA"]
+        acciones_segunda = [h.detalle for h in segunda.historial if h.accion == "PRORROGA_OTORGADA"]
+        self.assertEqual(len(acciones_carpeta), 1)
+        self.assertIn("Prórroga individual extensa", acciones_carpeta[0])
+        self.assertEqual(len(acciones_segunda), 1)
+        self.assertIn("Prórroga general menor", acciones_segunda[0])
