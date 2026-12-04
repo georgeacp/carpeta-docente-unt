@@ -12,7 +12,13 @@ import LanguageSwitcher from "./language-switcher";
 import { NotificationsButton } from "./notifications";
 import SearchBar from "./searchbar";
 
-export default function Header({ onMenuClick }: { onMenuClick?: () => void }) {
+export default function Header({
+  onMenuClick,
+  menuOpen,
+}: {
+  onMenuClick: () => void;
+  menuOpen: boolean;
+}) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const { t } = useI18n();
 
@@ -28,8 +34,11 @@ export default function Header({ onMenuClick }: { onMenuClick?: () => void }) {
         <div className="flex items-center justify-between gap-3 xl:hidden">
           <button
             id="mobile-menu-toggle"
+            type="button"
             onClick={onMenuClick}
             aria-label={t("common.openMenu")}
+            aria-expanded={menuOpen}
+            aria-haspopup="dialog"
             className="flex size-11 shrink-0 items-center justify-center rounded-lg text-icon-secondary transition-colors hover:bg-background-gray-primary"
           >
             <MenuIcon />
@@ -37,6 +46,7 @@ export default function Header({ onMenuClick }: { onMenuClick?: () => void }) {
           <Brand />
           <button
             id="mobile-info-toggle"
+            type="button"
             onClick={() => setIsDrawerOpen(!isDrawerOpen)}
             aria-label={t("common.quickAccess")}
             aria-expanded={isDrawerOpen}

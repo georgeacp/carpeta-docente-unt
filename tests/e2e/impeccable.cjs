@@ -29,7 +29,9 @@ async function profile(browser) {
       await page.waitForURL('**/profile/account');
       await page.getByText(user.email, {exact:true}).waitFor();
     }
-    await page.goto(`${base}/profile/security`);
+    await page.getByRole('navigation', {name:'Secciones del perfil'})
+      .getByRole('link', {name:'Seguridad y contraseña',exact:true}).click();
+    await page.waitForURL('**/profile/security');
     await page.getByRole('heading', {name:'Cambiar contraseña',exact:true}).waitFor();
     await page.getByLabel('Contraseña actual',{exact:true}).waitFor();
     await context.route('**/api/auth/logout', r => r.fulfill({status: 500, json: {detail:'QA logout error'}}));
@@ -64,23 +66,58 @@ const catalogo = {
 };
 async function adminForms(browser) {
   const context = await browser.newContext(); await seed(context,{...user,rol:'admin'});
-  await context.route('**/api/admin/catalogo', r => r.fulfill({json:catalogo}));
+  const catalog = structuredClone(catalogo);
+  catalog.demo_enabled = false;
+  await context.route('**/api/admin/catalogo', r => r.fulfill({json:catalog}));
   let requests = 0, fail = true;
   await context.route('**/api/admin/cursos', async r => {
-    requests++; await new Promise(resolve => setTimeout(resolve, 400));
-    await r.fulfill({status:fail?400:200,json:fail?{detail:'QA código ya registrado'}:{id:99104}});
+    requests++;
+    await new Promise(resolve => setTimeout(resolve, 400));
+    if (fail) {
+      await r.fulfill({status:400,json:{detail:'QA código ya registrado'}});
+      return;
+    }
+    const course = {id:99104,...r.request().postDataJSON()};
+    catalog.cursos.push(course);
+    await r.fulfill({json:course});
   });
   const page = await context.newPage(); page.setDefaultTimeout(60000); page.setDefaultNavigationTimeout(120000);
-  await page.goto(`${base}/admin`);
-  for (const name of ['asignaciones','cursos','usuarios','semestres','plantillas']) {
-    await page.goto(`${base}/admin/${name}`);
-    await page.locator('form input, form select').first().waitFor();
-    const unlabeled = await page.locator('form input, form select').evaluateAll(fields => fields.filter(f => !f.labels?.length).length);
+  const sections = {
+    asignaciones:'Nueva asignación',
+    usuarios:'Nuevo usuario',
+    semestres:'Nuevo semestre',
+    plantillas:'Nuevo ítem documental',
+  };
+  for (const [name, label] of Object.entries(sections)) {
+    const listUrl = base + '/admin/' + name;
+    await page.goto(listUrl);
+    const create = page.getByRole('link',{name:label,exact:true});
+    await create.waitFor();
+    assert.equal(await page.locator('main form').count(),0);
+    await create.click();
+    await page.waitForURL(listUrl + '/nuevo');
+    await page.getByRole('heading',{name:label,exact:true}).waitFor();
+    await page.locator('main form input, main form select').first().waitFor();
+    const unlabeled = await page.locator('main form input, main form select, main form textarea').evaluateAll(fields => fields.filter(f => !f.labels?.length).length);
     assert.equal(unlabeled,0,`Etiquetas: ${name}`);
+    await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+    await page.waitForURL(listUrl);
+    await create.waitFor();
   }
   await page.goto(`${base}/admin/cursos`);
+  const createCourse = page.getByRole('button',{name:'Nuevo curso',exact:true});
+  const dialog = page.getByRole('dialog',{name:'Nuevo curso',exact:true});
+  await createCourse.waitFor();
+  assert.equal(await page.locator('main form').count(),0);
+  await createCourse.focus();
+  await page.keyboard.press('Enter');
+  await dialog.waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert(await createCourse.evaluate(el => el === document.activeElement));
+  await createCourse.click();
   await page.getByLabel(/^Código/).fill('QA-TEST');
-  await page.getByLabel('Nombre de la Asignatura', {exact:true}).fill('Curso ficticio de prueba');
+  await page.getByLabel('Nombre de la asignatura', {exact:true}).fill('Curso ficticio de prueba');
   await page.locator('#curso').evaluate(form => {form.requestSubmit();form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));});
   await page.locator('#curso').getByRole('alert').filter({hasText:'QA código ya registrado'}).waitFor();
   assert.equal(requests,1); assert.equal(await page.getByLabel(/^Código/).inputValue(),'QA-TEST');
@@ -88,9 +125,54 @@ async function adminForms(browser) {
   await page.locator('label[for="admin-curCodigo"]').click();
   assert.equal(await page.locator('#admin-curCodigo').evaluate(el => el === document.activeElement),true);
   fail=false;
-  await page.getByRole('button',{name:'Guardar Curso',exact:true}).click();
-  await page.locator('#curso').getByText('Operación completada.',{exact:true}).waitFor();
-  assert.equal(requests,2); assert.equal(await page.getByLabel(/^Código/).inputValue(),'');
+  await page.getByRole('button',{name:'Guardar curso',exact:true}).click();
+  await dialog.waitFor({state:'hidden'});
+  await page.getByRole('cell',{name:'QA-TEST',exact:true}).waitFor();
+  assert.equal(requests,2);
+  await createCourse.click();
+  assert.equal(await page.getByLabel(/^Código/).inputValue(),'');
+
+  const listUrl = base + '/admin/plantillas';
+  const createUrl = listUrl + '/nuevo';
+  await page.goto(createUrl);
+  const name = page.getByLabel('Nombre del ítem documental',{exact:true});
+  await name.fill('Ítem QA de la visita anterior');
+  const formats = page.getByRole('group',{name:'Formatos permitidos',exact:true});
+  const pdf = formats.getByRole('checkbox',{name:'PDF',exact:true});
+  await pdf.uncheck();
+  await formats.getByRole('checkbox',{name:'DOCX',exact:true}).uncheck();
+  const submitItem = page.getByRole('button',{name:'Agregar ítem documental',exact:true});
+  await submitItem.click();
+  const formatError = formats.getByRole('alert');
+  await formatError.waitFor();
+  assert.equal(await pdf.getAttribute('aria-invalid'),'true');
+  assert.equal(await pdf.getAttribute('aria-describedby'),await formatError.getAttribute('id'));
+  await pdf.check();
+  assert.equal(await formatError.count(),0);
+  assert.equal(await pdf.getAttribute('aria-invalid'),null);
+
+  let finishSave;
+  const pendingSave = new Promise(resolve => { finishSave = resolve; });
+  await context.route('**/api/admin/plantillas', async route => {
+    await pendingSave;
+    await route.fulfill({json:{id:99106}});
+  });
+  try {
+    const request = page.waitForRequest('**/api/admin/plantillas');
+    await submitItem.click();
+    await request;
+    await page.getByRole('link',{name:'Volver a Ítems documentales',exact:true}).click();
+    await page.waitForURL(listUrl);
+    await page.getByRole('link',{name:'Nuevo ítem documental',exact:true}).click();
+    await page.waitForURL(createUrl);
+    await name.fill('Ítem QA de la visita actual');
+    finishSave();
+    await page.getByText('Ítem documental registrado.',{exact:true}).waitFor();
+    await assert.rejects(page.waitForURL(listUrl,{timeout:1000}), {name:'TimeoutError'});
+    assert.equal(await name.inputValue(),'Ítem QA de la visita actual');
+  } finally {
+    finishSave();
+  }
   await context.close();
 }
 
@@ -103,13 +185,14 @@ async function semesterDeadline(browser) {
   const page = await context.newPage();page.setDefaultNavigationTimeout(120000);
   await page.goto(`${base}/admin`);
   await page.goto(`${base}/admin/semestres`);
+  await page.getByRole('link',{name:'Nuevo semestre',exact:true}).click();
   await page.getByLabel('Fecha de Inicio',{exact:true}).fill('2028-04-01');
   assert.equal(await page.getByLabel('Fecha de Término',{exact:true}).inputValue(),'2028-08-01');
   await page.getByLabel('Fecha de Término',{exact:true}).fill('2028-07-30');
   assert.equal(await page.getByLabel('Fecha límite de cierre (hora de Perú)',{exact:true}).inputValue(),'2028-07-30');
   await page.getByLabel('Hora límite (hora de Perú)',{exact:true}).fill('22:30');
   await page.getByRole('button',{name:'Crear y Activar Semestre',exact:true}).click();
-  await page.locator('#semestre').getByText('Operación completada.',{exact:true}).waitFor();
+  await page.waitForURL(`${base}/admin/semestres`);
   assert.equal(saved.fecha_limite,'2028-07-31T03:30:00.000Z');
   await context.close();
 }
@@ -143,7 +226,7 @@ async function recovery(browser) {
   await page.getByRole('alert').getByText('No se pudo cargar la información',{exact:true}).waitFor();
   assert.equal(await page.locator('form').count(),0);
   code=200;await page.getByRole('button',{name:'Volver a intentar',exact:true}).click();
-  await page.locator('#asignacion').waitFor();
+  await page.getByRole('link',{name:'Nueva asignación',exact:true}).waitFor();
   await context.close();
 }
 

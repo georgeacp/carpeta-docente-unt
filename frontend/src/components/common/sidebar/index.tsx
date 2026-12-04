@@ -78,6 +78,7 @@ export default function Sidebar({
 
       {/* Navigation */}
       <nav
+        aria-label={t("common.mainNavigation")}
         className={cn(
           "scrollbar-thin flex-1 overflow-y-auto",
           isSidebarOpen ? "mt-3 space-y-6 px-3" : "mt-5 px-2",

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useI18n } from "@/context/i18n-context";
-import { AdminForm } from "./admin-form";
+import { adminInputClass as inputClass } from "./admin-form";
+import { CatalogCreateLink } from "./catalog-create-link";
+import { TIPOS_DISPONIBLES } from "./crear-plantilla-form";
 import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -19,13 +21,8 @@ import {
 import {
   CatalogoAdmin,
   apiActualizarPlantilla,
-  apiCrearPlantilla,
 } from "@/lib/api";
 import { toast } from "sonner";
-
-const TIPOS_DISPONIBLES = ["pdf", "docx", "xlsx", "png", "jpg"] as const;
-const inputClass =
-  "min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:text-sm";
 
 type PlantillaItem = CatalogoAdmin["plantillas"][number];
 
@@ -44,195 +41,74 @@ export function Plantillas({
   onUpdated: () => void;
 }) {
   const { t } = useI18n();
-  const state = useSubmission();
-  const [nombre, setNombre] = useState("");
-  const [descripcion, setDescripcion] = useState("");
-  const [orden, setOrden] = useState(() => (catalogo.plantillas.length || 0) + 1);
-  const [obligatoria, setObligatoria] = useState(true);
-  const [tipos, setTipos] = useState<string[]>(["pdf", "docx"]);
   const [editando, setEditando] = useState<PlantillaItem | null>(null);
 
-  const toggleTipo = (tipo: string, current: string[], setFn: (next: string[]) => void) => {
-    setFn(current.includes(tipo) ? current.filter((x) => x !== tipo) : [...current, tipo]);
-  };
-
-  const handleCrear = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await state.run(async () => {
-      if (!tipos.length) {
-        throw new Error("Seleccione al menos un formato de archivo permitido.");
-      }
-      await apiCrearPlantilla({
-        nombre,
-        descripcion: descripcion.trim() || null,
-        obligatoria,
-        orden: Number(orden),
-        tipos_permitidos: tipos.join(","),
-      });
-      setNombre("");
-      setDescripcion("");
-      setOrden((prev) => prev + 1);
-      toast.success("Ítem documental registrado.");
-      onUpdated();
-    });
-  };
-
   return (
-    <div className="grid grid-cols-1 gap-5 2xl:grid-cols-12">
-      <div className="2xl:col-span-5">
-        <Card>
-          <CardHeader className="mb-4">
-            <CardTitle>Nuevo ítem documental</CardTitle>
-          </CardHeader>
-          <AdminForm
-            id="plantilla"
-            state={state}
-            onSubmit={handleCrear}
-            className="space-y-4"
-          >
-            <div>
-              <label htmlFor="admin-plt-nombre" className="mb-1 block text-sm font-medium text-text-secondary">
-                Nombre del ítem documental
-              </label>
-              <input
-                id="admin-plt-nombre"
-                type="text"
-                required
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label htmlFor="admin-plt-desc" className="mb-1 block text-sm font-medium text-text-secondary">
-                Descripción / indicaciones
-              </label>
-              <textarea
-                id="admin-plt-desc"
-                rows={2}
-                value={descripcion}
-                onChange={(e) => setDescripcion(e.target.value)}
-                className="w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:text-sm"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="admin-plt-orden" className="mb-1 block text-sm font-medium text-text-secondary">
-                  Orden
-                </label>
-                <input
-                  id="admin-plt-orden"
-                  type="number"
-                  min={1}
-                  max={500}
-                  required
-                  value={orden}
-                  onChange={(e) => setOrden(Number(e.target.value))}
-                  className={inputClass}
-                />
-              </div>
-              <div className="flex items-end">
-                <label className="flex min-h-11 items-center gap-2 text-sm text-text-primary">
-                  <input
-                    type="checkbox"
-                    checked={obligatoria}
-                    onChange={(e) => setObligatoria(e.target.checked)}
-                    className="size-4 rounded border-input-border"
-                  />
-                  Ítem obligatorio
-                </label>
-              </div>
-            </div>
-            <div>
-              <span className="mb-2 block text-sm font-medium text-text-secondary">
-                Formatos permitidos
-              </span>
-              <div className="flex flex-wrap gap-3">
-                {TIPOS_DISPONIBLES.map((tipo) => (
-                  <label key={tipo} className="flex min-h-11 items-center gap-1.5 text-sm text-text-primary">
-                    <input
-                      type="checkbox"
-                      checked={tipos.includes(tipo)}
-                      onChange={() => toggleTipo(tipo, tipos, setTipos)}
-                      className="size-4 rounded border-input-border"
-                    />
-                    {tipo.toUpperCase()}
-                  </label>
-                ))}
-              </div>
-            </div>
-            <Button type="submit" variant="primary" size="md" className="min-h-11 w-full">
-              Agregar ítem documental
-            </Button>
-          </AdminForm>
-        </Card>
-      </div>
-
-      <div className="2xl:col-span-7">
-        <Card>
-          <CardHeader className="mb-4">
-            <CardTitle>
-              Catálogo de ítems documentales ({catalogo.plantillas.length})
-            </CardTitle>
-          </CardHeader>
-          <TableRoot>
-            <TableHeader>
+    <>
+      <Card>
+        <CardHeader className="mb-4">
+          <CardTitle>
+            Catálogo de ítems documentales ({catalogo.plantillas.length})
+          </CardTitle>
+          <CatalogCreateLink section="plantillas" />
+        </CardHeader>
+        <TableRoot>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Orden</TableHead>
+              <TableHead>Ítem documental</TableHead>
+              <TableHead>Exigencia</TableHead>
+              <TableHead>Formatos</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {!catalogo.plantillas.length && (
               <TableRow>
-                <TableHead>Orden</TableHead>
-                <TableHead>Ítem documental</TableHead>
-                <TableHead>Exigencia</TableHead>
-                <TableHead>Formatos</TableHead>
-                <TableHead className="text-right">Acciones</TableHead>
+                <TableCell colSpan={5}>{t("modules.emptyCatalog")}</TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {!catalogo.plantillas.length && (
-                <TableRow>
-                  <TableCell colSpan={5}>{t("modules.emptyCatalog")}</TableCell>
-                </TableRow>
-              )}
-              {catalogo.plantillas.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell className="tabular-nums text-text-secondary">
-                    {p.orden}
-                  </TableCell>
-                  <TableCell>
-                    <div className="font-medium text-text-primary">{p.nombre}</div>
-                    {p.descripcion && (
-                      <div className="text-xs text-text-tertiary">{p.descripcion}</div>
-                    )}
-                    {p.es_oficial && (
-                      <div className="mt-1">
-                        <Badge color="primary" size="sm">
-                          Formato oficial 2026-II
-                        </Badge>
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge color={p.obligatoria ? "warning" : "gray"} size="sm">
-                      {p.obligatoria ? "Obligatorio" : "Opcional"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-xs uppercase text-text-secondary">
-                    {p.tipos_permitidos}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      size="xs"
-                      appearance="outline"
-                      className="min-h-11"
-                      onPress={() => setEditando({ ...p })}
-                    >
-                      Editar
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </TableRoot>
-        </Card>
-      </div>
+            )}
+            {catalogo.plantillas.map((p) => (
+              <TableRow key={p.id}>
+                <TableCell className="tabular-nums text-text-secondary">
+                  {p.orden}
+                </TableCell>
+                <TableCell>
+                  <div className="font-medium text-text-primary">{p.nombre}</div>
+                  {p.descripcion && (
+                    <div className="text-xs text-text-tertiary">{p.descripcion}</div>
+                  )}
+                  {p.es_oficial && (
+                    <div className="mt-1">
+                      <Badge color="primary" size="sm">
+                        Formato oficial 2026-II
+                      </Badge>
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <Badge color={p.obligatoria ? "warning" : "gray"} size="sm">
+                    {p.obligatoria ? "Obligatorio" : "Opcional"}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-xs uppercase text-text-secondary">
+                  {p.tipos_permitidos}
+                </TableCell>
+                <TableCell className="text-right">
+                  <Button
+                    size="xs"
+                    appearance="outline"
+                    className="min-h-11"
+                    onPress={() => setEditando({ ...p })}
+                  >
+                    Editar
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </TableRoot>
+      </Card>
 
       <Dialog
         isOpen={editando !== null}
@@ -253,7 +129,7 @@ export function Plantillas({
           />
         )}
       </Dialog>
-    </div>
+    </>
   );
 }
 

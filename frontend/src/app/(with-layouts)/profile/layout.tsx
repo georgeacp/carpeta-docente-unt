@@ -18,7 +18,7 @@ export default function ProfileLayout({ children }: { children: ReactNode }) {
       <h1 className="text-2xl font-semibold text-text-primary">
         {t("profile.institutionalTitle")}
       </h1>
-      <nav aria-label="Secciones de perfil" className="flex flex-wrap gap-2">
+      <nav aria-label={t("profile.navigation")} className="flex flex-wrap gap-2">
         {tabs.map((tab) => {
           const active = pathname === tab.href;
           return (
@@ -26,7 +26,7 @@ export default function ProfileLayout({ children }: { children: ReactNode }) {
               key={tab.href}
               href={tab.href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium ${
+              className={`inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
                 active
                   ? "bg-brand-100 text-brand-600"
                   : "text-text-secondary hover:bg-background-gray-primary"

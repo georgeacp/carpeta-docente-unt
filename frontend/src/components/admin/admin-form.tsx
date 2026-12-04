@@ -1,12 +1,17 @@
 "use client";
 
 import { FormEventHandler, ReactNode } from "react";
+import { Button } from "@/components/tailgrids/core/button";
+import { useI18n } from "@/context/i18n-context";
+
+export const adminInputClass =
+  "min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:text-sm";
 
 interface AdminFormProps {
   id: string;
   className?: string;
   onSubmit: FormEventHandler<HTMLFormElement>;
-  state: { pending: boolean; error: string; completed: boolean };
+  state: { pending: boolean; error: string };
   children: ReactNode;
 }
 
@@ -27,9 +32,29 @@ export function AdminForm({ id, className, onSubmit, state, children }: AdminFor
         </legend>
         {children}
       </fieldset>
-      <div id={`${id}-feedback`} className="mt-3 text-sm text-text-secondary" aria-live="polite">
-        {state.error ? <p role="alert" className="text-badge-warning-text">{state.error}</p> : state.pending ? "Guardando…" : state.completed ? "Operación completada." : null}
+      <div id={`${id}-feedback`} className="empty:hidden mt-3 text-sm text-text-secondary">
+        {state.error && <p role="alert" className="text-badge-warning-text">{state.error}</p>}
+        {state.pending && <p role="status">Guardando…</p>}
       </div>
     </form>
+  );
+}
+
+export function AdminCreateActions({
+  onCancel,
+  children,
+}: {
+  onCancel: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useI18n();
+
+  return (
+    <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+      <Button type="button" size="xl" appearance="outline" onPress={onCancel}>
+        {t("common.cancel")}
+      </Button>
+      <Button type="submit" size="xl">{children}</Button>
+    </div>
   );
 }

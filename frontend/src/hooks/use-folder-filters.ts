@@ -3,6 +3,8 @@
 import { useSearchParams } from "next/navigation";
 import { CarpetaSummary } from "@/lib/api";
 
+const filterKeys = ["semestre", "curso", "docente", "estado", "q"];
+
 export function useFolderFilters(carpetas: CarpetaSummary[]) {
   const params = useSearchParams();
   const get = (key: string) => params.get(key) ?? "";
@@ -35,7 +37,7 @@ export function useFolderFilters(carpetas: CarpetaSummary[]) {
   const clear = () => {
     const next = new URLSearchParams(params.toString());
 
-    for (const key of ["semestre", "curso", "docente", "estado", "q"])
+    for (const key of filterKeys)
       next.delete(key);
     window.history.replaceState(
       null,
@@ -44,5 +46,7 @@ export function useFolderFilters(carpetas: CarpetaSummary[]) {
     );
   };
 
-  return { get, set, filtered, clear };
+  const hasFilters = filterKeys.some((key) => get(key) !== "");
+
+  return { get, set, filtered, clear, hasFilters };
 }

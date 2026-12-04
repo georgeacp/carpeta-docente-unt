@@ -17,30 +17,43 @@ async function main() {
       await context.route('**/api/admin/catalogo',r=>r.fulfill({json:catalogo}));
       await context.route('**/api/carpetas/*',r=>r.fulfill({json:data}));
       const page=await context.newPage();page.setDefaultNavigationTimeout(120000);page.on('pageerror',e=>errors.push(e.message));
-      const routes=role==='admin'?['/admin/semestres','/profile/account']:[`/${role}/carpeta/1`,'/profile/account'];
+      const routes = role === 'admin'
+        ? ['/admin/cursos', '/admin/asignaciones/nuevo', '/admin/semestres/nuevo', '/profile/account']
+        : [`/${role}/carpeta/1`, '/profile/account'];
       for(const route of routes) {
         await page.goto(base+route);
+        const captureName = route.split('/').filter(Boolean).join('-');
         if(route.includes('profile')) await page.getByText(user.email,{exact:true}).waitFor();
-        else if(role==='admin') await page.locator('#semestre').waitFor();
+        else if(route==='/admin/cursos') await page.getByRole('button',{name:'Nuevo curso',exact:true}).waitFor();
+        else if(route.endsWith('/nuevo')) await page.locator('main form').waitFor();
         else await page.getByRole('button',{name:'Actualizar carpeta',exact:true}).waitFor();
         for(const width of [360,768,1440]) {
           await page.setViewportSize({width,height:1000});
           assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`Overflow ${route} ${width}`);
-          await page.screenshot({path:path.join(output,`${role}-${route.includes('profile')?'perfil':'carpeta'}-${width}.png`),fullPage:true});
+          await page.screenshot({path:path.join(output,`${role}-${captureName}-${width}.png`),fullPage:true});
           await page.locator('main').evaluate(el=>el.scrollTop=el.scrollHeight);
-          await page.screenshot({path:path.join(output,`${role}-${route.includes('profile')?'perfil':'carpeta'}-${width}-lower.png`),fullPage:true});
+          await page.screenshot({path:path.join(output,`${role}-${captureName}-${width}-lower.png`),fullPage:true});
           await page.locator('main').evaluate(el=>el.scrollTop=0);
+          if (route === '/admin/cursos') {
+            await page.getByRole('button',{name:'Nuevo curso',exact:true}).click();
+            const dialog = page.getByRole('dialog',{name:'Nuevo curso',exact:true});
+            const box = await dialog.boundingBox();
+            assert(box && box.x >= 0 && box.x + box.width <= width, `Diálogo visible a ${width}px`);
+            await page.screenshot({path:path.join(output,`${role}-${captureName}-dialog-${width}.png`),fullPage:true});
+            await page.keyboard.press('Escape');
+            await dialog.waitFor({state:'hidden'});
+          }
         }
         await page.getByRole('button',{name:'Tema',exact:true}).click();
         await page.locator('html[data-theme="dark"]').waitFor();
-        await page.screenshot({path:path.join(output,`${role}-${route.includes('profile')?'perfil':'carpeta'}-dark.png`),fullPage:true});
+        await page.screenshot({path:path.join(output,`${role}-${captureName}-dark.png`),fullPage:true});
         await page.getByRole('button',{name:'Tema',exact:true}).click();
         await page.emulateMedia({reducedMotion:'reduce'});
         await page.keyboard.press('Tab');
         assert.notEqual(await page.evaluate(()=>document.activeElement?.tagName),'BODY');
         await page.evaluate(()=>document.documentElement.style.zoom='2');
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`Reflow ${route}`);
-        await page.screenshot({path:path.join(output,`${role}-${route.includes('profile')?'perfil':'carpeta'}-zoom200.png`),fullPage:true});
+        await page.screenshot({path:path.join(output,`${role}-${captureName}-zoom200.png`),fullPage:true});
         await page.evaluate(()=>document.documentElement.style.zoom='');
       }
       await context.close();

@@ -129,9 +129,8 @@ function DocenteDashboard() {
         </div>
       )}
 
-      <section aria-labelledby="course-list-title">
-        <FolderFilters carpetas={carpetas} filters={filters} />
-        <div className="mb-4 flex items-baseline justify-between gap-3">
+      <section aria-labelledby="course-list-title" className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h2
             id="course-list-title"
             className="text-base font-semibold text-text-primary"
@@ -144,6 +143,9 @@ function DocenteDashboard() {
             </span>
           )}
         </div>
+        {(carpetas.length > 0 || filters.hasFilters) && (
+          <FolderFilters carpetas={carpetas} filters={filters} />
+        )}
         <div
           aria-busy={loading}
           className="overflow-hidden rounded-xl border border-card-border bg-card-background"
@@ -176,10 +178,8 @@ function DocenteDashboard() {
             />
           ) : visibles.length === 0 ? (
             <FolderListState
-              title={t("docente.emptyTitle")}
-              description={t("docente.emptyHint")}
-              retryLabel={t("modules.clear")}
-              onRetry={filters.clear}
+              title={t(filters.hasFilters ? "modules.noResults" : "docente.emptyTitle")}
+              description={t(filters.hasFilters ? "modules.noResultsHint" : "docente.emptyHint")}
             />
           ) : (
             visibles.map((carpeta) => (

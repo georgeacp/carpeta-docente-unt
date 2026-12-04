@@ -3,12 +3,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { chromium } = require("../../frontend/node_modules/playwright");
+const { assertVisualBackend, loginAs } = require("./fixtures/visual-login.cjs");
 
 async function main() {
   const base = process.env.UI_QA_FRONTEND;
   const artifacts = process.env.UI_QA_ARTIFACTS;
   assert(base && artifacts, "Defina UI_QA_FRONTEND y UI_QA_ARTIFACTS.");
   assert(["localhost", "127.0.0.1"].includes(new URL(base).hostname));
+  assert.equal(new URL(base).port, "3000");
   await fs.mkdir(artifacts, { recursive: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 950 } });
@@ -20,14 +22,7 @@ async function main() {
   const screenshot = (name) => page.screenshot({ path: path.join(artifacts, `${name}.png`), fullPage: true, caret: "initial" });
   const noOverflow = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Desbordamiento: ${page.url()}`);
   const login = async (role) => {
-    await page.goto(`${base}/login`);
-    await page.waitForLoadState("networkidle");
-    await page.getByRole("heading", { name: "Acceder a su carpeta" }).waitFor();
-    await page.getByText("Entorno de demostración", { exact: true }).click();
-    await page.locator("#demo-role-select").selectOption(role);
-    await page.waitForFunction((selectedRole) => document.querySelector("#email").value === `${selectedRole}@unitru.edu.pe`, role);
-    await page.getByRole("button", { name: "Acceso de demostración", exact: true }).click();
-    await page.waitForURL(`**/${role}`);
+    await loginAs(page, base, role);
     if (role === "admin") {
       await page.getByRole("heading", { name: "Administración académica", exact: true }).waitFor();
     } else {
@@ -36,10 +31,21 @@ async function main() {
   };
 
   try {
+    await assertVisualBackend(page.request, base);
     await page.goto(`${base}/login`);
     await page.waitForLoadState("networkidle");
     await page.getByRole("heading", { name: "Acceder a su carpeta" }).waitFor();
+    assert.equal(await page.locator("#email").inputValue(), "");
+    assert.equal(await page.locator("#password").inputValue(), "");
+    assert.equal(await page.getByText(/entorno de demostración|acceso de demostración/i).count(), 0);
     await screenshot("login-desktop");
+    await page.locator("#email").fill("qa-inexistente@unitru.edu.pe");
+    await page.locator("#password").fill("clave-ficticia-invalida");
+    await page.locator('button[type="submit"]').click();
+    await page.locator("#login-error").waitFor();
+    assert.match(new URL(page.url()).pathname, /\/login$/);
+    await page.locator("#email").clear();
+    await page.locator("#password").clear();
     await page.getByLabel("Ver contraseña", { exact: true }).click();
     assert.equal(await page.locator("#password").getAttribute("type"), "text");
     await page.getByLabel("Ocultar contraseña", { exact: true }).click();
@@ -74,6 +80,7 @@ async function main() {
     await page.getByRole("button", { name: "Cerrar menú", exact: true }).waitFor();
     await screenshot("menu-mobile");
     await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.activeElement?.id === "mobile-menu-toggle");
     const folderLink = page.locator('article a[href^="/docente/carpeta/"]').first();
     if (await folderLink.count()) {
       await folderLink.click();
@@ -86,7 +93,14 @@ async function main() {
 
     await page.setViewportSize({ width: 1440, height: 950 });
     await login("revisor");
+    assert.equal(await page.locator('main a[href="/revisor/seguimiento"]').count(), 0);
     await screenshot("revisor-desktop");
+    await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Seguimiento de carpetas", exact: true }).click();
+    await page.waitForURL("**/revisor/seguimiento");
+    await page.getByRole("heading", { name: "Seguimiento de carpetas", exact: true }).waitFor();
+    await screenshot("seguimiento-desktop");
+    await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Entregas pendientes", exact: true }).click();
+    await page.waitForURL("**/revisor");
     await page.getByRole("searchbox", { name: "Buscar", exact: true }).fill("zz-no-hay-resultados-zz");
     await page.getByText("No hay carpetas para mostrar", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Limpiar filtros", exact: true }).first().click();
@@ -102,17 +116,27 @@ async function main() {
     await login("admin");
     await page.getByRole("heading", { name: "Administración académica", exact: true }).waitFor();
     await screenshot("admin-desktop");
-    for (const name of ["Cursos", "Usuarios", "Semestres", "Plantillas y plazos", "Asignaciones"]) {
-      const link = page.getByRole("navigation", { name: "Gestión académica", exact: true }).getByRole("link", { name, exact: true });
+    for (const name of ["Cursos", "Usuarios", "Semestres", "Ítems documentales", "Plantillas y plazos", "Asignaciones", "Reportes docentes"]) {
+      const link = page.getByRole("navigation", { name: "Navegación principal", exact: true }).getByRole("link", { name, exact: true });
       const destination = await link.getAttribute("href");
       await link.click();
-      await page.waitForURL(`**${destination}`);
-      await page.getByRole("navigation", { name: "Gestión académica", exact: true }).locator('a[aria-current="page"]').filter({ hasText: name }).waitFor();
-      assert.equal(await page.getByRole("navigation", { name: "Gestión académica", exact: true }).getByRole("link", { name, exact: true }).getAttribute("aria-current"), "page");
+      await page.waitForURL("**" + destination);
+      assert.equal(await page.locator('main a[href="' + destination + '"]').count(), 0);
+      await page.getByRole("navigation", { name: "Navegación principal", exact: true }).locator('a[aria-current="page"]').filter({ hasText: name }).waitFor();
+      assert.equal(await page.getByRole("navigation", { name: "Navegación principal", exact: true }).getByRole("link", { name, exact: true }).getAttribute("aria-current"), "page");
+      await page.getByRole("heading", { name, exact: true }).waitFor();
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await noOverflow();
     await screenshot("admin-mobile");
+    await page.goto(base + "/profile/account");
+    await page.getByRole("navigation", { name: "Secciones del perfil" }).getByRole("link", { name: "Seguridad" }).click();
+    await page.getByRole("heading", { name: "Cambiar contraseña", exact: true }).waitFor();
+    await noOverflow();
+    await screenshot("perfil-seguridad-mobile");
+    await page.goto(base + "/qa-pagina-inexistente");
+    await page.getByRole("heading", { name: "Página no encontrada" }).waitFor();
+    await noOverflow();
 
     await login("docente");
     // Network failures must not masquerade as an empty course list.

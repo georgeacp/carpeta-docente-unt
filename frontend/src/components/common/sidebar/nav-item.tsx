@@ -112,6 +112,7 @@ export default function NavItem({
               <div key={item.title} className="px-0">
                 <Link
                   href={item.url ?? "#"}
+                  aria-current={isChildActive ? "page" : undefined}
                   onClick={onItemClick}
                   className={cn(
                     "block rounded-lg px-3 py-3 text-sm font-medium transition-colors",

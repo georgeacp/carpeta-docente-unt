@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useI18n } from "@/context/i18n-context";
-import { useAuth } from "@/context/auth-context";
-import { AdminForm } from "./admin-form";
+import { adminInputClass as inputClass } from "./admin-form";
+import { CrearCursoAction } from "./crear-curso-action";
 import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -17,11 +17,8 @@ import {
   TableRoot,
   TableRow,
 } from "@/components/tailgrids/core/table";
-import { CatalogoAdmin, apiActualizarCurso, apiCrearCurso } from "@/lib/api";
+import { CatalogoAdmin, apiActualizarCurso } from "@/lib/api";
 import { toast } from "sonner";
-
-const inputClass =
-  "min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:text-sm";
 
 type CursoItem = CatalogoAdmin["cursos"][number];
 
@@ -33,154 +30,59 @@ export function Cursos({
   onUpdated: () => void;
 }) {
   const { t } = useI18n();
-  const curso = useSubmission();
-  const { usuario: cuenta } = useAuth();
-  const [curCodigo, setCurCodigo] = useState("");
-  const [curNombre, setCurNombre] = useState("");
-  const [curCiclo, setCurCiclo] = useState(7);
   const [editando, setEditando] = useState<CursoItem | null>(null);
 
-  const handleCrearCurso = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    await curso.run(async () => {
-      await apiCrearCurso({
-        codigo: curCodigo,
-        nombre: curNombre,
-        escuela: cuenta?.escuela ?? "Ingeniería de Sistemas",
-        ciclo: Number(curCiclo),
-      });
-      setCurCodigo("");
-      setCurNombre("");
-      toast.success("Curso registrado en el catálogo de la escuela.");
-      onUpdated();
-    });
-  };
-
   return (
-    <div className="space-y-5">
-      <Card>
-        <CardHeader className="mb-4">
-          <CardTitle>Registrar Nuevo Curso UNT</CardTitle>
-        </CardHeader>
-        <AdminForm
-          id="curso"
-          state={curso}
-          onSubmit={handleCrearCurso}
-          className="space-y-3"
-        >
-          <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2">
-              <label
-                htmlFor="admin-curCodigo"
-                className="mb-1 block text-sm font-medium text-text-secondary"
-              >
-                Código (Ej. ING-601)
-              </label>
-              <input
-                id="admin-curCodigo"
-                aria-describedby="curso-feedback"
-                type="text"
-                value={curCodigo}
-                onChange={(e) => setCurCodigo(e.target.value)}
-                required
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="admin-curCiclo"
-                className="mb-1 block text-sm font-medium text-text-secondary"
-              >
-                Ciclo
-              </label>
-              <input
-                id="admin-curCiclo"
-                aria-describedby="curso-feedback"
-                type="number"
-                min={1}
-                max={12}
-                value={curCiclo}
-                onChange={(e) => setCurCiclo(Number(e.target.value))}
-                required
-                className={inputClass}
-              />
-            </div>
-          </div>
-          <div>
-            <label
-              htmlFor="admin-curNombre"
-              className="mb-1 block text-sm font-medium text-text-secondary"
-            >
-              Nombre de la Asignatura
-            </label>
-            <input
-              id="admin-curNombre"
-              aria-describedby="curso-feedback"
-              type="text"
-              value={curNombre}
-              onChange={(e) => setCurNombre(e.target.value)}
-              required
-              className={inputClass}
-            />
-          </div>
-          <Button
-            type="submit"
-            variant="primary"
-            size="md"
-            className="min-h-11 w-full"
-          >
-            Guardar Curso
-          </Button>
-        </AdminForm>
-      </Card>
-
+    <>
       <Card>
         <CardHeader className="mb-3">
           <CardTitle>
             Catálogo de Cursos ({catalogo?.cursos.length || 0})
           </CardTitle>
+          <CrearCursoAction onCreated={onUpdated} />
         </CardHeader>
-        <TableRoot>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Código</TableHead>
-              <TableHead>Asignatura</TableHead>
-              <TableHead>Ciclo</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {!catalogo.cursos.length && (
+        {catalogo.cursos.length > 0 ? (
+          <TableRoot className="w-full table-fixed sm:table-auto">
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={4}>{t("modules.emptyCatalog")}</TableCell>
+                <TableHead className="hidden sm:table-cell">Código</TableHead>
+                <TableHead className="px-3 sm:px-5">Asignatura</TableHead>
+                <TableHead className="hidden sm:table-cell">Ciclo</TableHead>
+                <TableHead className="w-22 px-3 text-right sm:w-auto sm:px-5">Acciones</TableHead>
               </TableRow>
-            )}
-            {catalogo?.cursos.map((c) => (
-              <TableRow key={c.id}>
-                <TableCell>
-                  <Badge color="primary" size="sm">
-                    {c.codigo}
-                  </Badge>
-                </TableCell>
-                <TableCell className="font-medium text-text-primary">
-                  {c.nombre}
-                </TableCell>
-                <TableCell>{c.ciclo}°</TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    size="xs"
-                    appearance="outline"
-                    className="min-h-11"
-                    onPress={() => setEditando(c)}
-                  >
-                    Editar
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </TableRoot>
+            </TableHeader>
+            <TableBody>
+              {catalogo.cursos.map((c) => (
+                <TableRow key={c.id}>
+                  <TableCell className="hidden sm:table-cell">
+                    <Badge color="primary" size="sm">
+                      {c.codigo}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="break-words px-3 font-medium text-text-primary sm:px-5">
+                    {c.nombre}
+                    <p className="mt-1 text-xs font-normal text-text-secondary sm:hidden">
+                      {c.codigo} · {t("catalogCreate.cycle", { cycle: String(c.ciclo) })}
+                    </p>
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell">{c.ciclo}°</TableCell>
+                  <TableCell className="px-3 text-right sm:px-5">
+                    <Button
+                      size="xs"
+                      appearance="outline"
+                      className="ml-auto min-h-11"
+                      onPress={() => setEditando(c)}
+                    >
+                      Editar
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </TableRoot>
+        ) : (
+          <p className="py-4 text-sm text-text-secondary">{t("modules.emptyCatalog")}</p>
+        )}
       </Card>
 
       <Dialog
@@ -201,7 +103,7 @@ export function Cursos({
           />
         )}
       </Dialog>
-    </div>
+    </>
   );
 }
 

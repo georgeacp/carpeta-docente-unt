@@ -70,7 +70,7 @@ export default function WithLayout({ children }: { children: ReactNode }) {
         <SheetContent
           side="left"
           showCloseButton={false}
-          className="w-67.5! max-w-67.5! border-r border-card-border bg-card-surface-area p-0"
+          className="w-67.5! max-w-full! border-r border-card-border bg-card-surface-area p-0"
         >
           <SheetTitle className="sr-only">{t("common.openMenu")}</SheetTitle>
           <Sidebar
@@ -89,7 +89,10 @@ export default function WithLayout({ children }: { children: ReactNode }) {
       {/*  Main content column  */}
       <div className="min-w-0 flex-1">
         <div className="flex h-full flex-col overflow-hidden bg-card-surface-area">
-          <Header onMenuClick={() => setIsMobileSheetOpen(true)} />
+          <Header
+            menuOpen={isMobileSheetOpen}
+            onMenuClick={() => setIsMobileSheetOpen(true)}
+          />
 
           <main
             id="main-content"

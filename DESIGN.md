@@ -19,7 +19,7 @@ Aplicación de trabajo académico para docentes, Directores de Escuela y adminis
 - Transiciones breves para controles, progreso documental y accesos rápidos. Sin entradas escalonadas ni animación del ancho del menú.
 - Respetar `prefers-reduced-motion`; mantener el contenido legible sin movimiento.
 - Lenguaje de dominio de `GLOSSARY.md`. Los códigos de requisitos no aparecen en controles de uso diario.
-- El acceso de demostración se identifica como tal y se presenta mediante divulgación progresiva.
+- El acceso usa credenciales institucionales sin valores precargados. Las cuentas ficticias se utilizan en pruebas automatizadas.
 
 ## Verificación
 
