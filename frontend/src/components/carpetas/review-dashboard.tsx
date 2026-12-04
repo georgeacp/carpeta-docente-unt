@@ -2,7 +2,8 @@
 
 import { useCallback } from "react";
 import { useI18n } from "@/context/i18n-context";
-import { useRemoteData } from "@/hooks/use-remote-data";
+import { useInstitutionalQuery } from "@/hooks/use-institutional-query";
+import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { useFolderFilters } from "@/hooks/use-folder-filters";
 import { apiFetchCarpetasRevisor } from "@/lib/api";
 import { RequestError } from "@/components/common/request-error";
@@ -24,7 +25,7 @@ export function ReviewDashboard({
     [],
   );
 
-  const { data, error, loading, reload } = useRemoteData(load);
+  const { data, error, loading, reload } = useInstitutionalQuery(["review-folders"], load);
   const filters = useFolderFilters(data?.carpetas ?? []);
   const todas = filters.filtered;
 
@@ -60,7 +61,7 @@ export function ReviewDashboard({
         />
       )}
       <SummaryStrip
-        loading={loading}
+        loading={loading && !data}
         items={[
           {
             label: t("modules.folders"),
@@ -93,7 +94,7 @@ export function ReviewDashboard({
           <p>
             {t("modules.overdue")}:{" "}
             <strong className="text-text-primary">
-              {error
+              {!data
                 ? "—"
                 : todas.reduce(
                     (n, c) =>
@@ -105,7 +106,7 @@ export function ReviewDashboard({
           <p>
             {t("modules.late")}:{" "}
             <strong className="text-text-primary">
-              {error
+              {!data
                 ? "—"
                 : todas.reduce(
                     (n, c) => n + (c.seguimiento?.entregas_tardias ?? 0),
@@ -124,9 +125,7 @@ export function ReviewDashboard({
         className="min-w-0 overflow-hidden rounded-xl border border-card-border"
       >
         {loading && !data ? (
-          <p role="status" className="p-6 text-text-secondary">
-            {t("common.loading")}
-          </p>
+          <ContentSkeleton layout="folders" />
         ) : visibles.length ? (
           <ReviewFolderTable carpetas={visibles} />
         ) : data ? (

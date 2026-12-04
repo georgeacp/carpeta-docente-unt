@@ -147,8 +147,8 @@ async function main() {
     await page.getByText("No pudimos cargar las carpetas", { exact: true }).waitFor();
     await page.unroute("**/api/carpetas/mis-carpetas");
     await page.getByRole("button", { name: "Volver a intentar", exact: true }).click();
+    await page.getByText("No pudimos cargar las carpetas", { exact: true }).waitFor({state:"hidden"});
     await page.locator('[aria-busy="false"]').last().waitFor();
-    assert.equal(await page.getByText("No pudimos cargar las carpetas", { exact: true }).count(), 0);
     await page.route("**/api/carpetas/mis-carpetas", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
     await page.reload();
     await page.getByText("Aún no tiene carpetas asignadas", { exact: true }).waitFor();

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { RequestError } from "@/components/common/request-error";
 import { Button } from "@/components/tailgrids/core/button";
 import { useI18n } from "@/context/i18n-context";
-import { useRemoteData } from "@/hooks/use-remote-data";
+import { useInstitutionalQuery } from "@/hooks/use-institutional-query";
+import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { useSubmission } from "@/hooks/use-submission";
 import { apiDescargarReporte, apiVistaReporte, type FiltrosReporte, type VistaReporte } from "@/lib/api";
 
@@ -54,12 +55,12 @@ export function ResultadoReporte({
     (signal: AbortSignal) => apiVistaReporte(filtros, pagina, signal),
     [filtros, pagina],
   );
-  const { data, loading, error, reload } = useRemoteData(cargar);
+  const { data, loading, error, reload } = useInstitutionalQuery(["report-preview", filtros, pagina], cargar);
   const descarga = useSubmission();
   const datos = data;
 
   useEffect(() => {
-    if (loading) onStatus(t("reportes.loadingPreview"));
+    if (loading && !datos) onStatus(t("reportes.loadingPreview"));
     else if (error) onStatus("");
     else if (datos?.total) onStatus(t("reportes.results", { title: titulo, total: datos.total, page: datos.pagina }));
     else if (datos) onStatus(t("reportes.noResults"));
@@ -67,7 +68,7 @@ export function ResultadoReporte({
 
   if (!datos) {
     return error && !loading ? <RequestError error={error} onRetry={reload} />
-      : <p className="py-3 text-sm text-text-secondary">{t("reportes.loadingPreview")}</p>;
+      : <ContentSkeleton />;
   }
 
   const inicio = (datos.pagina - 1) * datos.por_pagina;

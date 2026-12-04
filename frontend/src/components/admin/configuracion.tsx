@@ -7,7 +7,8 @@ import { RequestError } from "@/components/common/request-error";
 import { SelectField } from "@/components/common/select-field";
 import { Button } from "@/components/tailgrids/core/button";
 import { Checkbox } from "@/components/tailgrids/core/checkbox";
-import { useRemoteData } from "@/hooks/use-remote-data";
+import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
+import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { useSubmission } from "@/hooks/use-submission";
 import {
   apiFetchConfiguracion,
@@ -97,13 +98,14 @@ function ConfigurationLoader({
     [curso, semestre],
   );
 
-  const { data, error, loading, reload, refresh, setData } = useRemoteData(load);
+  const { data, error, loading, reload, setData } = useInstitutionalQuery(["admin-config", curso, semestre], load);
+  const invalidate = useInstitutionalInvalidation();
   const {
     data: prorrogas,
     loading: loadingProrrogas,
     error: errorProrrogas,
     reload: reloadProrrogas,
-  } = useRemoteData(loadProrrogas);
+  } = useInstitutionalQuery(["admin-extensions", curso, semestre], loadProrrogas);
 
   return (
     <div className="space-y-6">
@@ -118,10 +120,8 @@ function ConfigurationLoader({
           stale={!!data}
         />
       )}
-      {loading ? (
-        <p role="status" className="text-text-secondary">
-          {t("common.loading")}
-        </p>
+      {loading && !data ? (
+        <ContentSkeleton layout="form" />
       ) : (
         data && (
           <>
@@ -131,6 +131,7 @@ function ConfigurationLoader({
               catalogo={catalogo}
               onSaved={(value) => {
                 setData(value);
+                invalidate("admin-catalog", "report-preview");
                 setEditorRevision((revision) => revision + 1);
                 toast.success(t("modules.saved"));
               }}
@@ -139,13 +140,12 @@ function ConfigurationLoader({
               curso={curso}
               semestre={semestre}
               hitos={data.hitos}
-              prorrogas={prorrogas}
+              prorrogas={prorrogas ?? null}
               loading={loadingProrrogas}
               error={errorProrrogas}
               onReloadProrrogas={reloadProrrogas}
               onProrrogaCreated={() => {
-                void refresh();
-                void reloadProrrogas();
+                invalidate("admin-config", "admin-extensions", "admin-catalog", "report-preview");
               }}
             />
           </>
@@ -171,11 +171,13 @@ function ConfigurationEditor({
   onSaved: (value: ConfiguracionCurso) => void;
 }) {
   const { t } = useI18n();
-  const [baseline] = useState(initial);
-  const [hitos, setHitos] = useState(baseline.hitos);
+  const [draft, setDraft] = useState<{ baseline: ConfiguracionCurso; hitos: ConfiguracionCurso["hitos"] } | null>(null);
+  const baseline = draft?.baseline ?? initial;
+  const hitos = draft?.hitos ?? initial.hitos;
+  const setHitos = (next: ConfiguracionCurso["hitos"]) => setDraft({ baseline, hitos: next });
   const state = useSubmission();
   const vigentes = new Set(initial.plantilla_ids ?? catalogo.plantillas.map((item) => item.id));
-  const anteriores = new Set(initial.hitos.flatMap((hito) => hito.item_ids));
+  const anteriores = new Set(hitos.flatMap((hito) => hito.item_ids));
   const plantillas = catalogo.plantillas.filter((item) => vigentes.has(item.id) || anteriores.has(item.id));
 
   return (

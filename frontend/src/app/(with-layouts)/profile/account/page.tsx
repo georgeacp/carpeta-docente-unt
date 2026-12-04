@@ -1,32 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useInstitutionalQuery } from "@/hooks/use-institutional-query";
+import { ContentSkeleton } from "@/components/common/content-skeleton";
+import { RequestError } from "@/components/common/request-error";
 import { useAuth } from "@/context/auth-context";
 import { useI18n } from "@/context/i18n-context";
 import { Button } from "@/components/tailgrids/core/button";
 
 export default function AccountPage() {
-  const { usuario, refreshUsuario, logout } = useAuth();
+  const { refreshUsuario, logout } = useAuth();
   const { t } = useI18n();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const { data: usuario, loading, error, reload } =
+    useInstitutionalQuery(["profile"], refreshUsuario, 60_000);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    refreshUsuario(controller.signal)
-      .then(() => { if (!controller.signal.aborted) setError(false); })
-      .catch(() => { if (!controller.signal.aborted) setError(true); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+  if (loading && !usuario) return <ContentSkeleton layout="form" />;
 
-    return () => controller.abort();
-  }, [refreshUsuario, attempt]);
-
-  if (loading) return <p role="status" className="text-text-secondary">{t("profile.loading")}</p>;
-
-  if (error) return <div role="alert" className="space-y-4 text-text-primary">
+  if (error && !usuario) return <div role="alert" className="space-y-4 text-text-primary">
     <p>{t("profile.loadError")}</p>
-    <Button className="min-h-11" onPress={() => { setLoading(true); setAttempt(attempt + 1); }}>{t("common.retry")}</Button>
+    <Button className="min-h-11" onPress={reload}>{t("common.retry")}</Button>
   </div>;
 
   if (!usuario) return null;
@@ -40,6 +31,7 @@ export default function AccountPage() {
   ];
 
   return <section aria-label={t("profile.institutionalTitle")} className="max-w-3xl space-y-6">
+    {error && <RequestError error={error} onRetry={reload} pending={loading} stale />}
     <p className="text-sm leading-6 text-text-secondary">{t("profile.readOnly")}</p>
     <dl className="divide-y divide-card-border rounded-xl border border-card-border bg-card-background px-5">
       {fields.map(([label, value]) => <div key={label} className="grid gap-1 py-4 sm:grid-cols-3 sm:gap-5">

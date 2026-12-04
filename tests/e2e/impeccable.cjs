@@ -322,9 +322,79 @@ async function reviewWorkspace(browser) {
   await context.close();
 }
 
+async function catalogCache(browser) {
+  const context = await browser.newContext({viewport:{width:1440,height:900}});
+  await seed(context, {...user,rol:'admin'});
+  const page = await context.newPage();
+  const initialTime = new Date();
+  await page.clock.setFixedTime(initialTime);
+  const nav = page.getByRole('navigation',{name:'Navegación principal'});
+  const skeleton = page.locator('[data-loading-layout]');
+  let reads = 0;
+  let response;
+  let finishRead;
+  function holdRead() {
+    response = new Promise(resolve => { finishRead = resolve; });
+  }
+  holdRead();
+  await context.route('**/api/admin/catalogo', async route => {
+    reads++;
+    await route.fulfill(await response);
+  });
+  try {
+    await page.goto(base + '/admin/cursos');
+    await skeleton.waitFor();
+    await nav.getByRole('link',{name:'Semestres',exact:true}).click();
+    await page.waitForURL('**/admin/semestres');
+    await skeleton.waitFor();
+    assert.equal(reads,1);
+    finishRead({json:catalogo});
+    await page.getByRole('cell',{name:'QA-I',exact:true}).waitFor();
+    await nav.getByRole('link',{name:'Cursos',exact:true}).click();
+    await page.getByRole('cell',{name:'QA-01',exact:true}).waitFor();
+    assert.equal(reads,1);
+    assert.equal(await skeleton.count(),0);
+
+    await page.clock.setFixedTime(new Date(initialTime.getTime()+61000));
+    holdRead();
+    await nav.getByRole('link',{name:'Semestres',exact:true}).click();
+    await page.getByRole('cell',{name:'QA-I',exact:true}).waitFor();
+    await page.waitForFunction(() => document.querySelector('[aria-current="page"]')?.textContent?.trim() === 'Semestres');
+    assert.equal(await skeleton.count(),0);
+    finishRead({json:{...catalogo,semestres:[{...catalogo.semestres[0],nombre:'QA-II'}]}});
+    await page.getByRole('cell',{name:'QA-II',exact:true}).waitFor();
+    assert.equal(reads,2);
+
+    holdRead();
+    await page.evaluate((account) => {
+      localStorage.setItem('unt_user', JSON.stringify(account));
+      localStorage.setItem('unt_jwt_token', 'qa-second-session');
+      window.dispatchEvent(new StorageEvent('storage', {key:'unt_jwt_token', newValue:'qa-second-session'}));
+    }, {...user,id:99109,rol:'admin'});
+    await skeleton.waitFor();
+    assert.equal(await page.getByRole('cell',{name:'QA-II',exact:true}).count(),0);
+    finishRead({json:catalogo});
+    await page.getByRole('cell',{name:'QA-I',exact:true}).waitFor();
+    assert.equal(reads,3);
+
+    await page.clock.setFixedTime(new Date(initialTime.getTime()+122000));
+    holdRead();
+    await nav.getByRole('link',{name:'Cursos',exact:true}).click();
+    await page.getByRole('cell',{name:'QA-01',exact:true}).waitFor();
+    finishRead({status:403,json:{detail:'Acceso no autorizado'}});
+    await page.locator('main').getByRole('alert').waitFor();
+    await page.getByRole('cell',{name:'QA-01',exact:true}).waitFor({state:'hidden'});
+    assert.equal(reads,4);
+  } finally {
+    finishRead({json:catalogo});
+    await context.close();
+  }
+}
+
 async function main() {
   const browser = await chromium.launch({channel:'chrome',headless:true});
   try {
+    if (!process.argv[2] || process.argv[2] === 'cache') { await catalogCache(browser); console.log('PASS caché: skeleton, petición en curso compartida, vigencia, actualización de fondo y pérdida de permisos'); }
     if (!process.argv[2] || process.argv[2] === 'recovery') { await recovery(browser); console.log('PASS recuperación: red, 401/403/404/500, datos previos y catálogo'); }
     if (!process.argv[2] || process.argv[2] === 'review') { await reviewProgress(browser); console.log('PASS revisión: avance persistido, siguiente pendiente y bloqueo de dictamen'); }
     if (!process.argv[2] || process.argv[2] === 'workspace') { await reviewWorkspace(browser); console.log('PASS espacio de revisión: borradores, panel único, cambios de área, enlaces, Atrás y recarga'); }

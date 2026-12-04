@@ -12,7 +12,7 @@ import { useAuth } from "@/context/auth-context";
 import { useI18n } from "@/context/i18n-context";
 import { cn } from "@/utils/cn";
 import { useRouter } from "next/navigation";
-import { ReactNode, useEffect, useState } from "react";
+import { Fragment, ReactNode, useEffect, useState } from "react";
 
 export default function WithLayout({ children }: { children: ReactNode }) {
   const { usuario, cargando } = useAuth();
@@ -99,7 +99,11 @@ export default function WithLayout({ children }: { children: ReactNode }) {
             tabIndex={-1}
             className="min-h-0 flex-1 overflow-y-auto"
           >
-            <div className="mx-auto w-full max-w-384 pb-5">{children}</div>
+            <div className="mx-auto w-full max-w-384 pb-5">
+              <Fragment key={JSON.stringify([usuario.id, usuario.rol, usuario.escuela])}>
+                {children}
+              </Fragment>
+            </div>
           </main>
         </div>
       </div>

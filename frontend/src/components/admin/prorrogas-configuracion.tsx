@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { useI18n } from "@/context/i18n-context";
+import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { RequestError } from "@/components/common/request-error";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -46,7 +46,6 @@ export function ProrrogasConfiguracion({
   onReloadProrrogas,
   onProrrogaCreated,
 }: ProrrogasConfiguracionProps) {
-  const { t } = useI18n();
   const [prorrogaOpen, setProrrogaOpen] = useState(false);
 
   return (
@@ -68,11 +67,10 @@ export function ProrrogasConfiguracion({
           Otorgar prórroga
         </Button>
       </div>
-      {loading ? (
-        <p className="text-sm text-text-secondary">{t("common.loading")}</p>
-      ) : error ? (
-        <RequestError error={error} onRetry={onReloadProrrogas} />
-      ) : !prorrogas?.length ? (
+      {error && <RequestError error={error} onRetry={onReloadProrrogas} stale={!!prorrogas} pending={loading} />}
+      {loading && !prorrogas ? (
+        <ContentSkeleton layout="folders" />
+      ) : error && !prorrogas ? null : !prorrogas?.length ? (
         <p className="text-sm text-text-tertiary">
           No se han registrado prórrogas para este curso y semestre.
         </p>

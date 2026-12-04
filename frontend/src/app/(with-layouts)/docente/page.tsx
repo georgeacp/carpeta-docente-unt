@@ -3,52 +3,28 @@
 import { CourseFolder } from "@/components/carpetas/course-folder";
 import { FolderListState } from "@/components/carpetas/folder-list-state";
 import { SummaryStrip } from "@/components/carpetas/summary-strip";
-import { useAuth } from "@/context/auth-context";
 import { useI18n } from "@/context/i18n-context";
-import { apiFetchMisCarpetas, CarpetaSummary } from "@/lib/api";
-import { useEffect, useState, Suspense } from "react";
+import { apiFetchMisCarpetas } from "@/lib/api";
+import { Suspense } from "react";
 import { FolderFilters } from "@/components/carpetas/folder-filters";
 import { useFolderFilters } from "@/hooks/use-folder-filters";
-import { toast } from "sonner";
+import { useInstitutionalQuery } from "@/hooks/use-institutional-query";
+import { ContentSkeleton } from "@/components/common/content-skeleton";
+import { ApiError } from "@/lib/api-error";
+import { RequestError } from "@/components/common/request-error";
 
 export default function DocenteDashboardPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<ContentSkeleton layout="folders" />}>
       <DocenteDashboard />
     </Suspense>
   );
 }
 
 function DocenteDashboard() {
-  const { usuario } = useAuth();
   const { t } = useI18n();
-  const [carpetas, setCarpetas] = useState<CarpetaSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [retry, setRetry] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    apiFetchMisCarpetas()
-      .then((data) => {
-        if (active) setCarpetas(data);
-      })
-      .catch((err) => {
-        if (active) {
-          setError(true);
-          toast.error(
-            err instanceof Error ? err.message : "Error al cargar carpetas",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [usuario, retry]);
+  const { data, loading, error, reload } = useInstitutionalQuery(["my-folders"], apiFetchMisCarpetas);
+  const carpetas = data ?? [];
 
   const filters = useFolderFilters(carpetas);
   const visibles = filters.filtered;
@@ -88,26 +64,26 @@ function DocenteDashboard() {
       </div>
 
       <SummaryStrip
-        loading={loading}
+        loading={loading && !data}
         items={[
           {
             label: t("docente.kpiFolders"),
-            value: error ? "—" : carpetas.length,
+            value: !data ? "—" : carpetas.length,
             hint: t("docente.kpiTeachingLoad"),
           },
           {
             label: t("docente.kpiProgress"),
-            value: error ? "—" : `${promedioAvance}%`,
+            value: !data ? "—" : `${promedioAvance}%`,
             hint: t("docente.kpiRequired"),
           },
           {
             label: t("docente.kpiApproved"),
-            value: error ? "—" : totalAprobadas,
+            value: !data ? "—" : totalAprobadas,
             hint: t("docente.kpiInReview", { count: totalEntregadas }),
           },
           {
             label: t("docente.kpiObs"),
-            value: error ? "—" : totalObservadas,
+            value: !data ? "—" : totalObservadas,
             hint:
               totalObservadas > 0
                 ? t("docente.kpiNewVersion")
@@ -117,7 +93,7 @@ function DocenteDashboard() {
         ]}
       />
 
-      {!loading && !error && totalObservadas > 0 && (
+      {!!data && totalObservadas > 0 && (
         <div
           role="status"
           className="flex flex-col gap-1 rounded-xl bg-badge-warning-background px-5 py-4 text-badge-warning-text"
@@ -129,6 +105,7 @@ function DocenteDashboard() {
         </div>
       )}
 
+      {error && data && <RequestError error={error} onRetry={reload} stale pending={loading} />}
       <section aria-labelledby="course-list-title" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h2
@@ -137,7 +114,7 @@ function DocenteDashboard() {
           >
             {t("docente.coursesTitle")}
           </h2>
-          {!loading && !error && (
+          {!!data && (
             <span className="text-sm tabular-nums text-text-tertiary">
               {t("docente.foldersCount", { count: visibles.length })}
             </span>
@@ -150,32 +127,14 @@ function DocenteDashboard() {
           aria-busy={loading}
           className="overflow-hidden rounded-xl border border-card-border bg-card-background"
         >
-          {loading ? (
-            <div role="status" className="divide-y divide-card-border">
-              <span className="sr-only">{t("docente.syncing")}</span>
-              {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  aria-hidden="true"
-                  className="flex h-36 flex-col justify-center gap-3 px-6 motion-safe:animate-pulse"
-                >
-                  <div className="h-3 w-24 rounded bg-background-gray-secondary" />
-                  <div className="h-5 w-3/5 rounded bg-background-gray-secondary" />
-                  <div className="h-3 w-2/5 rounded bg-background-gray-secondary" />
-                </div>
-              ))}
-            </div>
-          ) : error ? (
-            <FolderListState
-              title={t("folders.errorTitle")}
-              description={t("folders.errorHint")}
-              retryLabel={t("common.retry")}
-              onRetry={() => {
-                setLoading(true);
-                setError(false);
-                setRetry((value) => value + 1);
-              }}
-            />
+          {loading && !data ? (
+            <ContentSkeleton layout="folders" />
+          ) : error && !data ? (
+            error instanceof ApiError && (error.status === 401 || error.status === 403) ? (
+              <div className="p-6"><RequestError error={error} onRetry={reload} /></div>
+            ) : (
+              <FolderListState title={t("folders.errorTitle")} description={t("folders.errorHint")} retryLabel={t("common.retry")} onRetry={reload} />
+            )
           ) : visibles.length === 0 ? (
             <FolderListState
               title={t(filters.hasFilters ? "modules.noResults" : "docente.emptyTitle")}

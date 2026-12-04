@@ -343,8 +343,9 @@ export async function apiLogin(email: string, password: string) {
   return handleResponse<{ access_token: string; usuario: Usuario }>(res);
 }
 
-export async function apiFetchMisCarpetas(): Promise<CarpetaSummary[]> {
+export async function apiFetchMisCarpetas(signal?: AbortSignal): Promise<CarpetaSummary[]> {
   const res = await request("/api/carpetas/mis-carpetas", {
+    signal,
     headers: { ...getAuthHeaders() },
   });
 

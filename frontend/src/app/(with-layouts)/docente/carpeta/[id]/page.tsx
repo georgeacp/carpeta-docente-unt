@@ -1,7 +1,8 @@
 "use client";
 
 import { RequestError } from "@/components/common/request-error";
-import { useRemoteData } from "@/hooks/use-remote-data";
+import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
+import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { ApiError } from "@/lib/api-error";
 import { CicloCarpeta } from "@/components/carpetas/ciclo-carpeta";
 import { DescargaDocumento } from "@/components/carpetas/descarga-documento";
@@ -87,11 +88,17 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
 
   const {
     data: carpeta,
-    setData: setCarpeta,
+    setData: setCachedCarpeta,
     error,
     loading,
     reload,
-  } = useRemoteData<CarpetaDetail>(load);
+  } = useInstitutionalQuery<CarpetaDetail>(["docente-folder", carpetaId], load);
+
+  const invalidate = useInstitutionalInvalidation();
+  const setCarpeta = (updated: CarpetaDetail) => {
+    setCachedCarpeta(updated);
+    invalidate("my-folders", "review-folders", "revisor-folder");
+  };
 
   const [selectedSeccionId, setSelectedSeccionId] = useState<number | null>(
     null,
@@ -132,11 +139,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   if (loading && !carpeta) {
     return (
       <div className="px-4 py-7 sm:px-7 lg:px-10">
-        <Card className="py-12 text-center">
-          <p className="text-sm text-text-tertiary">
-            Cargando documentos del curso…
-          </p>
-        </Card>
+        <ContentSkeleton layout="detail" />
       </div>
     );
   }

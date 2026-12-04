@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigationGuard } from "@/context/navigation-guard";
 import { useRouter } from "next/navigation";
 import { apiFetchUsuario, apiLogin, apiLogout, Usuario } from "@/lib/api";
@@ -9,10 +10,11 @@ import { ApiError } from "@/lib/api-error";
 interface AuthContextType {
   usuario: Usuario | null;
   cargando: boolean;
+  querySession: { id: number; signal: AbortSignal };
   loginWithCredentials: (email: string, password: string) => Promise<void>;
   logout: () => void;
   logoutAllSessions: () => Promise<boolean>;
-  refreshUsuario: (signal?: AbortSignal) => Promise<void>;
+  refreshUsuario: (signal?: AbortSignal) => Promise<Usuario>;
   updateSessionToken: (
     token: string,
     updatedUser?: Usuario,
@@ -28,21 +30,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { navigate } = useNavigationGuard();
 
-  useEffect(() => {
-    const savedUser = localStorage.getItem("unt_user");
-    const savedToken = localStorage.getItem("unt_jwt_token");
+  const client = useQueryClient();
+  const [querySession, setQuerySession] = useState(() => ({ id: 0, controller: new AbortController() }));
+  const currentSession = useRef(querySession);
+  const rotateQuerySession = useCallback(() => {
+    currentSession.current.controller.abort();
+    client.removeQueries({ queryKey: ["institutional"] });
+    const next = { id: currentSession.current.id + 1, controller: new AbortController() };
+    currentSession.current = next;
+    setQuerySession(next);
+  }, [client]);
 
-    if (savedUser && savedToken) {
+  useEffect(() => {
+    const restore = () => {
+      const savedUser = localStorage.getItem("unt_user");
+      const savedToken = localStorage.getItem("unt_jwt_token");
       try {
-        setUsuario(JSON.parse(savedUser));
+        setUsuario(savedUser && savedToken ? JSON.parse(savedUser) : null);
       } catch {
         localStorage.removeItem("unt_user");
         localStorage.removeItem("unt_jwt_token");
+        setUsuario(null);
       }
-    }
+    };
 
-    setCargando(false);
-  }, []);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      restore();
+      setCargando(false);
+    });
+    const syncSession = (event: StorageEvent) => {
+      if (event.key !== "unt_jwt_token" && event.key !== null) return;
+      rotateQuerySession();
+      restore();
+    };
+    window.addEventListener("storage", syncSession);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", syncSession);
+    };
+  }, [rotateQuerySession]);
 
   const redirectByRole = (rol: string) => {
     if (rol === "revisor") {
@@ -56,6 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loginWithCredentials = async (email: string, password: string) => {
     const res = await apiLogin(email, password);
+    rotateQuerySession();
     localStorage.setItem("unt_jwt_token", res.access_token);
     localStorage.setItem("unt_user", JSON.stringify(res.usuario));
     setUsuario(res.usuario);
@@ -63,11 +92,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const clearLocalSession = useCallback(() => {
+    rotateQuerySession();
     localStorage.removeItem("unt_jwt_token");
     localStorage.removeItem("unt_user");
     setUsuario(null);
     router.push("/login");
-  }, [router]);
+  }, [rotateQuerySession, router]);
 
   const logout = () => navigate(() => {
     clearLocalSession();
@@ -105,6 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ) {
         return false;
       }
+      rotateQuerySession();
       localStorage.setItem("unt_jwt_token", token);
       if (updatedUser) {
         localStorage.setItem("unt_user", JSON.stringify(updatedUser));
@@ -112,7 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return true;
     },
-    [],
+    [rotateQuerySession],
   );
 
   const refreshUsuario = useCallback(async (signal?: AbortSignal) => {
@@ -120,16 +151,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const actual = await apiFetchUsuario(signal);
 
     if (!signal?.aborted && token && token === localStorage.getItem("unt_jwt_token")) {
+      if (usuario && (usuario.id !== actual.id || usuario.rol !== actual.rol || usuario.escuela !== actual.escuela)) {
+        rotateQuerySession();
+      }
       localStorage.setItem("unt_user", JSON.stringify(actual));
       setUsuario(actual);
     }
-  }, []);
+    return actual;
+  }, [rotateQuerySession, usuario]);
 
   return (
     <AuthContext.Provider
       value={{
         usuario,
         cargando,
+        querySession: { id: querySession.id, signal: querySession.controller.signal },
         loginWithCredentials,
         logout,
         logoutAllSessions,
