@@ -1,6 +1,6 @@
 import os
 import unittest
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
@@ -283,7 +283,7 @@ class AdminCrudTest(unittest.TestCase):
             )
         self.assertEqual(err.exception.status_code, 403)
 
-    def test_rename_2026_ii_in_use_template_policy_and_annulment_with_prorroga_are_blocked(self):
+    def test_rename_2026_ii_and_changes_to_in_use_template_policy_are_blocked(self):
         # No permitir renombrar el semestre 2026-II ni renombrar otro semestre en uso a 2026-II
         sem_oficial = self.db.query(Semestre).filter_by(nombre="2026-II").one()
         bad_rename = self.client.put(
@@ -334,17 +334,28 @@ class AdminCrudTest(unittest.TestCase):
         )
         self.assertEqual(bad_types.status_code, 409)
 
-        # No permitir anular carpeta vacía si ya tiene prórroga individual registrada
-        hito_id = self.fixture.hitos[0]["id"]
+    def test_annulment_with_individual_prorroga_is_blocked(self):
+        self._assert_annulment_with_prorroga_is_blocked(self.fixture.carpeta.id)
+
+    def test_annulment_with_course_prorroga_is_blocked(self):
+        self._assert_annulment_with_prorroga_is_blocked(None)
+
+    def _assert_annulment_with_prorroga_is_blocked(self, carpeta_id):
+        carpeta = self.fixture.carpeta
+        asignacion_id = carpeta.asignacion_id
+        hito = ciclo.consultar(self.db, carpeta)["hitos"][0]
+        fecha_vigente = datetime.fromisoformat(hito["fecha_limite"])
         prorroga = self.client.post(
             "/api/admin/prorrogas",
             json={
-                "hito_id": hito_id,
-                "carpeta_id": self.fixture.carpeta.id,
-                "fecha_limite_nueva": (datetime.now(timezone.utc) + timedelta(days=5)).isoformat(),
+                "hito_id": hito["id"],
+                "carpeta_id": carpeta_id,
+                "fecha_limite_nueva": (fecha_vigente + timedelta(days=5)).isoformat(),
                 "motivo": "Prórroga previa que debe preservarse",
             },
         )
         self.assertEqual(prorroga.status_code, 200, prorroga.text)
-        del_blocked = self.client.delete(f"/api/admin/asignaciones/{self.fixture.carpeta.asignacion_id}")
-        self.assertEqual(del_blocked.status_code, 409)
+        self.assertEqual(prorroga.json()["carpeta_id"], carpeta_id)
+        del_blocked = self.client.delete(f"/api/admin/asignaciones/{asignacion_id}")
+        self.assertEqual(del_blocked.status_code, 409, del_blocked.text)
+        self.assertIsNotNone(self.db.get(Asignacion, asignacion_id))

@@ -700,7 +700,11 @@ def eliminar_asignacion(
             is not None
         )
         tiene_entregas = db.query(Entrega.id).filter(Entrega.carpeta_id == carpeta.id).first() is not None
-        tiene_prorrogas = db.query(ProrrogaHito.id).filter(ProrrogaHito.carpeta_id == carpeta.id).first() is not None
+        tiene_prorrogas = (
+            db.query(ProrrogaHito.id).filter_by(carpeta_id=carpeta.id).first() is not None
+            or db.query(HistorialAccion.id).filter_by(carpeta_id=carpeta.id, accion="PRORROGA_OTORGADA").first()
+            is not None
+        )
         if tiene_docs or tiene_entregas or tiene_prorrogas or (control and control.estado in ("enviada", "reenviada", "aprobada")):
             raise HTTPException(
                 status_code=409,
