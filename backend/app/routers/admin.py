@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import configuracion, descargas_reportes, prorrogas, reportes
-from app.catalogo import bloquear_escrituras_catalogo
+from app.catalogo import SEMESTRE_OFICIAL, bloquear_escrituras_catalogo
 from app.ciclo import inicializar_carpeta
 from app.core.config import DEMO_PASSWORD, settings
 from app.core.security import (
@@ -299,10 +299,22 @@ def actualizar_semestre(
     db: Session = Depends(get_db),
 ):
     bloquear_escrituras_catalogo(db)
-    semestre = db.get(Semestre, semestre_id)
+    semestre = db.get(Semestre, semestre_id, populate_existing=True)
     if semestre is None:
         raise HTTPException(status_code=404, detail="Semestre no encontrado.")
     nombre_clean = payload.nombre.strip()
+    if nombre_clean != semestre.nombre and (
+        semestre.nombre == SEMESTRE_OFICIAL or nombre_clean == SEMESTRE_OFICIAL
+    ):
+        tiene_uso = (
+            db.query(Asignacion.id).filter_by(semestre_id=semestre_id).first() is not None
+            or db.query(HitoEntrega.id).filter_by(semestre_id=semestre_id).first() is not None
+        )
+        if semestre.nombre == SEMESTRE_OFICIAL or tiene_uso:
+            raise HTTPException(
+                status_code=400,
+                detail=f"No puede cambiar la denominación del catálogo oficial {SEMESTRE_OFICIAL} ni aplicarla a un semestre con asignaciones o hitos.",
+            )
     duplicado = db.query(Semestre).filter(Semestre.nombre == nombre_clean, Semestre.id != semestre_id).first()
     if duplicado:
         raise HTTPException(status_code=400, detail="Ya existe otro semestre con ese nombre.")
@@ -688,12 +700,12 @@ def eliminar_asignacion(
             is not None
         )
         tiene_entregas = db.query(Entrega.id).filter(Entrega.carpeta_id == carpeta.id).first() is not None
-        if tiene_docs or tiene_entregas or (control and control.estado in ("enviada", "reenviada", "aprobada")):
+        tiene_prorrogas = db.query(ProrrogaHito.id).filter(ProrrogaHito.carpeta_id == carpeta.id).first() is not None
+        if tiene_docs or tiene_entregas or tiene_prorrogas or (control and control.estado in ("enviada", "reenviada", "aprobada")):
             raise HTTPException(
                 status_code=409,
-                detail="No se puede anular una asignación que ya tiene documentos o entregas registradas.",
+                detail="No se puede anular una asignación que ya tiene documentos, entregas o prórrogas registradas.",
             )
-        db.query(ProrrogaHito).filter(ProrrogaHito.carpeta_id == carpeta.id).delete(synchronize_session=False)
         db.query(CicloCarpeta).filter(CicloCarpeta.carpeta_id == carpeta.id).delete(synchronize_session=False)
 
     db.delete(asignacion)
@@ -753,7 +765,8 @@ def actualizar_plantilla(
     current_user: Usuario = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
-    plantilla = db.get(PlantillaSeccion, plantilla_id)
+    bloquear_escrituras_catalogo(db)
+    plantilla = db.get(PlantillaSeccion, plantilla_id, populate_existing=True)
     if plantilla is None:
         raise HTTPException(status_code=404, detail="Ítem documental no encontrado.")
     nombre_clean = payload.nombre.strip()
@@ -770,6 +783,16 @@ def actualizar_plantilla(
             detail="Los formatos oficiales vigentes deben mantenerse obligatorios.",
         )
     tipos = _normalizar_tipos_permitidos(payload.tipos_permitidos)
+    tipos_actuales = _normalizar_tipos_permitidos(plantilla.tipos_permitidos or "pdf")
+    en_uso = (
+        db.query(CarpetaSeccion.id).filter_by(plantilla_id=plantilla.id).first() is not None
+        or db.query(RequisitoHito.plantilla_id).filter_by(plantilla_id=plantilla.id).first() is not None
+    )
+    if en_uso and (payload.obligatoria != plantilla.obligatoria or tipos != tipos_actuales):
+        raise HTTPException(
+            status_code=409,
+            detail="No puede cambiar la obligatoriedad ni los formatos permitidos de un ítem documental que ya está en uso.",
+        )
     plantilla.nombre = nombre_clean
     plantilla.descripcion = (payload.descripcion or "").strip() or None
     plantilla.obligatoria = payload.obligatoria

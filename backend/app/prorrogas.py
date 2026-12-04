@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.configuracion import utc
+from app.core.security import bloquear_usuario, obtener_version_sesion
 from app.db.ciclo import CicloCarpeta, Entrega, HitoEntrega, ProrrogaHito
 from app.db.models import Asignacion, Carpeta, Curso, HistorialAccion, Usuario
 
@@ -137,15 +138,22 @@ def otorgar_prorroga(
         conexion = db.connection()
         if not conexion.connection.driver_connection.in_transaction:
             conexion.exec_driver_sql("BEGIN IMMEDIATE")
+    actor = bloquear_usuario(db, usuario.id)
+    token_tv = getattr(usuario, "_auth_token_version", None)
+    if actor is None or not actor.activo:
+        raise ErrorCiclo("Usuario inactivo.", 403)
+    if token_tv is not None and obtener_version_sesion(db, actor.id) != token_tv:
+        raise ErrorCiclo("Sesión expirada o revocada. Inicie sesión nuevamente.", 401)
+
     hito = db.get(HitoEntrega, hito_id)
     if hito is None:
         raise ErrorCiclo("Hito de entrega no encontrado.", 404)
 
     curso = db.get(Curso, hito.curso_id)
-    if usuario.rol == "admin":
+    if actor.rol == "admin":
         pass
-    elif usuario.rol == "revisor":
-        if curso is None or curso.escuela != usuario.escuela:
+    elif actor.rol == "revisor":
+        if curso is None or curso.escuela != actor.escuela:
             raise ErrorCiclo("No tiene permisos para otorgar prórrogas en otra escuela.", 403)
     else:
         raise ErrorCiclo("No tiene permisos para otorgar prórrogas.", 403)
@@ -208,7 +216,7 @@ def otorgar_prorroga(
         fecha_limite_anterior=vigente,
         fecha_limite_nueva=nueva_utc,
         motivo=motivo_limpio,
-        otorgada_por=usuario.id,
+        otorgada_por=actor.id,
         creada_en=ahora,
     )
     db.add(prorroga)
@@ -219,13 +227,13 @@ def otorgar_prorroga(
         carpeta.ultima_actualizacion = ahora
         nota_auto = (
             " Prórroga propia del Director."
-            if usuario.rol == "revisor" and carpeta.asignacion.docente_id == usuario.id
+            if actor.rol == "revisor" and carpeta.asignacion.docente_id == actor.id
             else ""
         )
         db.add(
             HistorialAccion(
                 carpeta_id=carpeta.id,
-                usuario_id=usuario.id,
+                usuario_id=actor.id,
                 accion="PRORROGA_OTORGADA",
                 detalle=(
                     f"Prórroga ({alcance_texto}) en {hito.nombre} hasta {fecha_lima_texto} (Perú). "

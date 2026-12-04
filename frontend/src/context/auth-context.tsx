@@ -14,7 +14,11 @@ interface AuthContextType {
   logout: () => void;
   logoutAllSessions: () => Promise<boolean>;
   refreshUsuario: (signal?: AbortSignal) => Promise<void>;
-  updateSessionToken: (token: string, updatedUser?: Usuario) => void;
+  updateSessionToken: (
+    token: string,
+    updatedUser?: Usuario,
+    expectedCurrentToken?: string | null,
+  ) => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -97,13 +101,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return revoked;
   };
 
-  const updateSessionToken = useCallback((token: string, updatedUser?: Usuario) => {
-    localStorage.setItem("unt_jwt_token", token);
-    if (updatedUser) {
-      localStorage.setItem("unt_user", JSON.stringify(updatedUser));
-      setUsuario(updatedUser);
-    }
-  }, []);
+  const updateSessionToken = useCallback(
+    (
+      token: string,
+      updatedUser?: Usuario,
+      expectedCurrentToken?: string | null,
+    ) => {
+      if (
+        expectedCurrentToken !== undefined &&
+        (!expectedCurrentToken ||
+          localStorage.getItem("unt_jwt_token") !== expectedCurrentToken)
+      ) {
+        return false;
+      }
+      localStorage.setItem("unt_jwt_token", token);
+      if (updatedUser) {
+        localStorage.setItem("unt_user", JSON.stringify(updatedUser));
+        setUsuario(updatedUser);
+      }
+      return true;
+    },
+    [],
+  );
 
   const refreshUsuario = useCallback(async (signal?: AbortSignal) => {
     const token = localStorage.getItem("unt_jwt_token");

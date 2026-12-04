@@ -1,6 +1,6 @@
 import os
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
@@ -282,3 +282,69 @@ class AdminCrudTest(unittest.TestCase):
                 self.fixture.root,
             )
         self.assertEqual(err.exception.status_code, 403)
+
+    def test_rename_2026_ii_in_use_template_policy_and_annulment_with_prorroga_are_blocked(self):
+        # No permitir renombrar el semestre 2026-II ni renombrar otro semestre en uso a 2026-II
+        sem_oficial = self.db.query(Semestre).filter_by(nombre="2026-II").one()
+        bad_rename = self.client.put(
+            f"/api/admin/semestres/{sem_oficial.id}",
+            json={
+                "nombre": "2026-RENOMBRADO",
+                "inicio": sem_oficial.inicio.isoformat(),
+                "fin": sem_oficial.fin.isoformat(),
+                "fecha_limite": "2026-12-01T23:59:00-05:00",
+                "activo": True,
+            },
+        )
+        self.assertEqual(bad_rename.status_code, 400)
+
+        # Plantilla en uso: permite cambiar nombre/orden/descripción, pero rechaza cambiar obligatoria o tipos_permitidos
+        en_uso = self.fixture.carpeta.secciones[0].plantilla
+        ok_meta = self.client.put(
+            f"/api/admin/plantillas/{en_uso.id}",
+            json={
+                "nombre": "Sílabo actualizado",
+                "descripcion": "Descripción actualizada",
+                "obligatoria": en_uso.obligatoria,
+                "orden": en_uso.orden,
+                "tipos_permitidos": en_uso.tipos_permitidos,
+            },
+        )
+        self.assertEqual(ok_meta.status_code, 200, ok_meta.text)
+        bad_opt = self.client.put(
+            f"/api/admin/plantillas/{en_uso.id}",
+            json={
+                "nombre": "Sílabo actualizado",
+                "descripcion": "Descripción actualizada",
+                "obligatoria": False,
+                "orden": en_uso.orden,
+                "tipos_permitidos": en_uso.tipos_permitidos,
+            },
+        )
+        self.assertEqual(bad_opt.status_code, 409)
+        bad_types = self.client.put(
+            f"/api/admin/plantillas/{en_uso.id}",
+            json={
+                "nombre": "Sílabo actualizado",
+                "descripcion": "Descripción actualizada",
+                "obligatoria": en_uso.obligatoria,
+                "orden": en_uso.orden,
+                "tipos_permitidos": "pdf",
+            },
+        )
+        self.assertEqual(bad_types.status_code, 409)
+
+        # No permitir anular carpeta vacía si ya tiene prórroga individual registrada
+        hito_id = self.fixture.hitos[0]["id"]
+        prorroga = self.client.post(
+            "/api/admin/prorrogas",
+            json={
+                "hito_id": hito_id,
+                "carpeta_id": self.fixture.carpeta.id,
+                "fecha_limite_nueva": (datetime.now(timezone.utc) + timedelta(days=5)).isoformat(),
+                "motivo": "Prórroga previa que debe preservarse",
+            },
+        )
+        self.assertEqual(prorroga.status_code, 200, prorroga.text)
+        del_blocked = self.client.delete(f"/api/admin/asignaciones/{self.fixture.carpeta.asignacion_id}")
+        self.assertEqual(del_blocked.status_code, 409)

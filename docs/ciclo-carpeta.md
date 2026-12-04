@@ -29,7 +29,7 @@ Se conserva el versionado actual por ítem: cada carga sustituye la evidencia vi
 
 El arranque crea siete tablas adicionales: `ciclos_carpeta`, `hitos_entrega`, `requisitos_hito`, `entregas`, `detalles_entrega`, `configuraciones_curso` y `cambios_configuracion`. Una inicialización idempotente incorpora los ciclos y hitos que falten, sin eliminar ni sobrescribir documentos, observaciones o acciones anteriores.
 
-Los estados antiguos por ítem no se convierten en envíos históricos inexistentes. Cada carpeta inicia su ciclo formal en borrador y conserva su biblioteca e historial previo. Antes de actualizar una base compartida, se debe respaldar conjuntamente la base y el almacenamiento. El retroceso a la versión anterior puede dejar las tablas nuevas sin uso; no exige borrarlas.
+Los estados antiguos por ítem no se convierten en envíos históricos inexistentes. Cada carpeta inicia su ciclo formal en borrador y conserva su biblioteca e historial previo. Antes de actualizar una base compartida, se debe respaldar conjuntamente la base y el almacenamiento. Al restaurar un respaldo o revertir la aplicación, rota `JWT_SECRET_KEY` y `JWT_STORE_ID` antes de reabrir el servicio y mantén detenidos los envíos de entregas si existieran registros en `prorrogas_hito` hasta contar con un backend compatible o conciliar los registros afectados.
 
 ## Organización
 

@@ -347,7 +347,7 @@ function EditPlantillaDialog({
               <input
                 type="checkbox"
                 checked={obligatoria}
-                disabled={Boolean(item.es_oficial)}
+                disabled={Boolean(item.es_oficial || item.en_uso)}
                 onChange={(e) => setObligatoria(e.target.checked)}
                 className="size-4 rounded border-input-border"
               />
@@ -365,6 +365,7 @@ function EditPlantillaDialog({
                 <input
                   type="checkbox"
                   checked={tipos.includes(tipo)}
+                  disabled={Boolean(item.en_uso)}
                   onChange={() => toggleTipo(tipo)}
                   className="size-4 rounded border-input-border"
                 />
@@ -372,6 +373,11 @@ function EditPlantillaDialog({
               </label>
             ))}
           </div>
+          {item.en_uso && (
+            <p className="mt-1 text-xs text-text-tertiary">
+              La exigencia y los formatos permitidos no se modifican cuando el ítem ya está en uso.
+            </p>
+          )}
         </div>
         {state.error && (
           <p role="alert" className="text-sm text-badge-warning-text">

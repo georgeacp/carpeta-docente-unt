@@ -28,12 +28,19 @@ export default function SecurityPage() {
       if (nueva !== confirmacion) {
         throw new Error("La confirmación no coincide con la nueva contraseña.");
       }
+      const tokenInicial = localStorage.getItem("unt_jwt_token");
       const res = await apiCambiarContrasena(actual, nueva);
-      updateSessionToken(res.access_token, res.usuario);
+      const sesionConservada = updateSessionToken(
+        res.access_token,
+        res.usuario,
+        tokenInicial,
+      );
       setActual("");
       setNueva("");
       setConfirmacion("");
-      toast.success(res.mensaje);
+      if (sesionConservada) {
+        toast.success(res.mensaje);
+      }
     });
   };
 

@@ -258,3 +258,59 @@ class ProrrogasTest(unittest.TestCase):
         self.assertIn("Prórroga individual extensa", acciones_carpeta[0])
         self.assertEqual(len(acciones_segunda), 1)
         self.assertIn("Prórroga general menor", acciones_segunda[0])
+
+    def test_otorgar_prorroga_revalidates_locked_director_account(self):
+        from app.core.security import rotar_sesion_usuario
+
+        hito = self.db.get(prorrogas.HitoEntrega, self.fixture.hitos[0]["id"])
+        futuro = datetime.now(timezone.utc) + timedelta(days=6)
+
+        # Si el administrador cambió la escuela del director antes de confirmarse la prórroga,
+        # la revalidación bajo bloqueo rechaza la operación incluso con objeto previo en memoria.
+        director_id = self.fixture.director.id
+        director_en_memoria = Usuario(
+            id=director_id,
+            nombre=self.fixture.director.nombre,
+            email=self.fixture.director.email,
+            password_hash="test",
+            rol="revisor",
+            escuela="Sistemas",
+            activo=True,
+        )
+        from sqlalchemy import update
+        from app.db.models import Usuario as UsuarioModel
+
+        self.db.execute(
+            update(UsuarioModel).where(UsuarioModel.id == director_id).values(escuela="Industrial")
+        )
+        self.db.commit()
+
+        with self.assertRaises(ciclo.ErrorCiclo) as err_school:
+            prorrogas.otorgar_prorroga(
+                self.db,
+                hito_id=hito.id,
+                carpeta_id=self.fixture.carpeta.id,
+                fecha_limite_nueva=futuro,
+                motivo="Prórroga tras cambio de escuela",
+                usuario=director_en_memoria,
+            )
+        self.assertEqual(err_school.exception.status_code, 403)
+
+        # Restaurar escuela, simular _auth_token_version antiguo frente a sesión rotada
+        self.db.execute(
+            update(UsuarioModel).where(UsuarioModel.id == director_id).values(escuela="Sistemas")
+        )
+        director_en_memoria._auth_token_version = 1
+        rotar_sesion_usuario(self.db, director_id)
+        self.db.commit()
+
+        with self.assertRaises(ciclo.ErrorCiclo) as err_tv:
+            prorrogas.otorgar_prorroga(
+                self.db,
+                hito_id=hito.id,
+                carpeta_id=self.fixture.carpeta.id,
+                fecha_limite_nueva=futuro,
+                motivo="Prórroga con sesión rotada",
+                usuario=director_en_memoria,
+            )
+        self.assertEqual(err_tv.exception.status_code, 401)

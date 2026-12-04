@@ -36,6 +36,23 @@ async function profile(browser) {
     await page.getByRole('button', {name:'Cerrar sesión en todos los dispositivos',exact:true}).click();
     await page.getByRole('alert').filter({hasText:'QA logout error'}).waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), 'qa-token');
+    let resolvePwd, markSeen;
+    const pwdSeen = new Promise(r => { markSeen = r; });
+    await context.route('**/api/auth/cambiar-contrasena', async r => {
+      markSeen();
+      await new Promise(res => { resolvePwd = res; });
+      await r.fulfill({status: 200, json: {access_token: 'replaced-token', usuario: {...user, rol}, mensaje: 'OK'}});
+    });
+    await page.getByLabel('Contraseña actual', {exact:true}).fill('clave-anterior-1234');
+    await page.getByLabel('Nueva contraseña (mínimo 12 caracteres)', {exact:true}).fill('clave-nueva-12345');
+    await page.getByLabel('Confirmar nueva contraseña', {exact:true}).fill('clave-nueva-12345');
+    await page.getByRole('button', {name:'Actualizar contraseña',exact:true}).click();
+    await pwdSeen;
+    await page.evaluate(() => localStorage.removeItem('unt_jwt_token'));
+    resolvePwd();
+    await page.waitForTimeout(200);
+    assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), null);
+    await page.evaluate(() => localStorage.setItem('unt_jwt_token', 'qa-token'));
     await page.goto(`${base}/profile/account`);
     await page.getByRole('button', {name:'Cerrar sesión en este navegador',exact:true}).click();
     await page.waitForURL('**/login');
