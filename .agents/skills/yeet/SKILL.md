@@ -43,7 +43,7 @@ If multiple template files are found, stop before PR creation and ask which temp
 - Commit tersely with the description: `git commit -m "{description}"`
 - Run checks if not already. If checks fail due to missing deps/tools, install dependencies and rerun once.
 - Push with tracking: `git push -u origin $(git branch --show-current)`
-- If git push fails due to workflow auth errors, pull from master and retry the push.
+- If GitHub rejects the push because the credential lacks the `workflow` scope, stop and tell the user to update the credential (for example, `gh auth login -s workflow`) before retrying.
 - Discover and read the repository PR template, if any.
 - Check whether the current branch already has a PR: `gh pr view "$(git branch --show-current)" --json number,isDraft,url`
 - If a PR already exists, update that PR in place. Do not create another PR, and do not change whether the existing PR is draft or ready for review.

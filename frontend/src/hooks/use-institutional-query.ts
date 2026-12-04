@@ -44,7 +44,7 @@ export function useInstitutionalQuery<T>(
     retry: (count, error) =>
       count < 1 && (!(error instanceof ApiError) || error.status === null || error.status >= 500),
   });
-  const reload = () => { void query.refetch({ cancelRefetch: false }); };
+  const reload = () => query.refetch({ cancelRefetch: false });
 
   return {
     data: accessDenied(query.error) ? undefined : query.data,

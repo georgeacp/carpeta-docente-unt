@@ -88,6 +88,7 @@ export const translations: Record<Locale, Record<string, string>> = {
     "modules.needCatalog":
       "Registra un curso y un semestre para configurar sus hitos.",
     "modules.refresh": "Actualizar",
+    "modules.refreshDiscardsDraft": "Pulsa Actualizar para cargar la configuración vigente y descartar el borrador.",
     "modules.locked":
       "Configuración bloqueada: ya existen documentos o entregas en este curso y semestre.",
     "modules.editable":
@@ -439,6 +440,7 @@ export const translations: Record<Locale, Record<string, string>> = {
     "modules.needCatalog":
       "Register a course and semester to configure milestones.",
     "modules.refresh": "Refresh",
+    "modules.refreshDiscardsDraft": "Select Refresh to load the current configuration and discard the draft.",
     "modules.locked":
       "Configuration locked: this course and semester already have documents or submissions.",
     "modules.editable": "Configuration can be edited until the first upload.",

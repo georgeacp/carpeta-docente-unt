@@ -3,6 +3,7 @@
 import { useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { RequestError } from "@/components/common/request-error";
+import { ApiError } from "@/lib/api-error";
 import { useAuth } from "@/context/auth-context";
 import { useI18n } from "@/context/i18n-context";
 import { Button } from "@/components/tailgrids/core/button";
@@ -15,10 +16,16 @@ export default function AccountPage() {
 
   if (loading && !usuario) return <ContentSkeleton layout="form" />;
 
-  if (error && !usuario) return <div role="alert" className="space-y-4 text-text-primary">
-    <p>{t("profile.loadError")}</p>
-    <Button className="min-h-11" onPress={reload}>{t("common.retry")}</Button>
-  </div>;
+  if (error && !usuario) {
+    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+      return <RequestError error={error} onRetry={reload} pending={loading} allowReauthenticationOnForbidden />;
+    }
+
+    return <div role="alert" className="space-y-4 text-text-primary">
+      <p>{t("profile.loadError")}</p>
+      <Button className="min-h-11" onPress={reload}>{t("common.retry")}</Button>
+    </div>;
+  }
 
   if (!usuario) return null;
 

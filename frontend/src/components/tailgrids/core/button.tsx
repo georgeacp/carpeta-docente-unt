@@ -9,7 +9,7 @@ import {
 } from "react-aria-components";
 
 export const buttonStyles = cva(
-  "flex items-center justify-center rounded-lg text-sm font-medium transition outline-none data-focus-visible:ring-4 disabled:pointer-events-none data-disabled:pointer-events-none data-[force-focused=true]:ring-4 [&>svg]:text-current!",
+  "flex items-center justify-center rounded-lg text-sm font-medium transition outline-none focus-visible:not-data-focus-visible:outline-solid focus-visible:not-data-focus-visible:outline-2 focus-visible:not-data-focus-visible:outline-offset-2 focus-visible:not-data-focus-visible:outline-brand-500 data-focus-visible:ring-4 disabled:pointer-events-none data-disabled:pointer-events-none data-[force-focused=true]:ring-4 [&>svg]:text-current!",
   {
     variants: {
       variant: {
