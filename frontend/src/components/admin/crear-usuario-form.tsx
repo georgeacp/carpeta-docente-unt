@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useSubmission } from "@/hooks/use-submission";
 import { toast } from "sonner";
 import { AdminCreateActions, AdminForm, adminInputClass as inputClass } from "./admin-form";
+import { SelectField } from "@/components/common/select-field";
 import { useAuth } from "@/context/auth-context";
 import { FieldError, FieldLabel } from "@/components/tailgrids/core/field";
 import { Input } from "@/components/tailgrids/core/input";
@@ -89,23 +90,18 @@ export function CrearUsuarioForm({
           />
         </div>
         <div>
-          <label
-            htmlFor="admin-usrRol"
-            className="mb-1 block text-sm font-medium text-text-secondary"
-          >
-            Rol
-          </label>
-          <select
+          <SelectField
             id="admin-usrRol"
             aria-describedby="usuario-feedback"
+            label="Rol"
             value={usrRol}
-            onChange={(e) => setUsrRol(e.target.value)}
-            className={inputClass + " pr-9"}
-          >
-            <option value="docente">Docente</option>
-            <option value="revisor">Revisor</option>
-            <option value="admin">Admin</option>
-          </select>
+            onChange={setUsrRol}
+            options={[
+              { id: "docente", nombre: "Docente" },
+              { id: "revisor", nombre: "Revisor" },
+              { id: "admin", nombre: "Admin" },
+            ]}
+          />
         </div>
       </div>
       <div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "@/components/common/guarded-link";
 import { toast } from "sonner";
+import { SelectField } from "@/components/common/select-field";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
 import { Card } from "@/components/tailgrids/core/card";
@@ -163,29 +164,19 @@ export function CicloCarpeta({
         )}
         {!director && !ciclo.bloqueada && hito && (
           <div className="space-y-3">
-            <label
-              htmlFor="hito-entrega"
-              className="block text-sm font-medium text-text-primary"
-            >
-              Hito de entrega
-            </label>
-            <select
+            <SelectField
               id="hito-entrega"
+              label="Hito de entrega"
               value={hito.id}
-              onChange={(event) => setHitoId(Number(event.target.value))}
-              className="w-full rounded-lg border border-card-border bg-card-surface-area p-2.5 text-sm text-text-primary"
-            >
-              {ciclo.hitos.map((actual) => (
-                <option
-                  key={actual.id}
-                  value={actual.id}
-                  disabled={aprobados.has(actual.id)}
-                >
-                  {actual.nombre}
-                  {aprobados.has(actual.id) ? " · aprobado" : ""}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setHitoId(Number(v))}
+              className="gap-2"
+              labelClassName="text-text-primary"
+              options={ciclo.hitos.map((actual) => ({
+                id: actual.id,
+                nombre: `${actual.nombre}${aprobados.has(actual.id) ? " · aprobado" : ""}`,
+                disabled: aprobados.has(actual.id),
+              }))}
+            />
             <div className="flex flex-wrap items-center gap-2 text-xs text-text-tertiary">
               <span>
                 Fecha límite: {fecha(hito.fecha_limite)}.

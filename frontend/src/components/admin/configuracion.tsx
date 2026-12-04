@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useCallback, useState } from "react";
 import { useI18n } from "@/context/i18n-context";
 import { RequestError } from "@/components/common/request-error";
+import { SelectField } from "@/components/common/select-field";
 import { Button } from "@/components/tailgrids/core/button";
 import { Checkbox } from "@/components/tailgrids/core/checkbox";
 import { useRemoteData } from "@/hooks/use-remote-data";
@@ -37,36 +38,28 @@ export function Configuracion({ catalogo }: { catalogo: CatalogoAdmin }) {
         {t("modules.configHint")}
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="space-y-2 text-sm text-text-secondary">
-          {t("modules.course")}
-          <select
-            aria-label={t("modules.course")}
-            className={input}
-            value={curso}
-            onChange={(e) => setCurso(Number(e.target.value))}
-          >
-            {catalogo.cursos.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.codigo} · {c.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-2 text-sm text-text-secondary">
-          {t("modules.semester")}
-          <select
-            aria-label={t("modules.semester")}
-            className={input}
-            value={semestre}
-            onChange={(e) => setSemestre(Number(e.target.value))}
-          >
-            {catalogo.semestres.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label={t("modules.course")}
+          value={curso}
+          onChange={(v) => setCurso(Number(v))}
+          options={catalogo.cursos.map((c) => ({
+            id: c.id,
+            nombre: `${c.codigo} · ${c.nombre}`,
+          }))}
+          className="gap-2"
+          labelClassName="font-normal text-text-secondary"
+        />
+        <SelectField
+          label={t("modules.semester")}
+          value={semestre}
+          onChange={(v) => setSemestre(Number(v))}
+          options={catalogo.semestres.map((s) => ({
+            id: s.id,
+            nombre: s.nombre,
+          }))}
+          className="gap-2"
+          labelClassName="font-normal text-text-secondary"
+        />
       </div>
       {curso && semestre ? (
         <ConfigurationLoader

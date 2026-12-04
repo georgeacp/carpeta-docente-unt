@@ -91,18 +91,19 @@ async function adminForms(browser) {
   for (const [name, label] of Object.entries(sections)) {
     const listUrl = base + '/admin/' + name;
     await page.goto(listUrl);
-    const create = page.getByRole('link',{name:label,exact:true});
+    const create = page.getByRole('button',{name:label,exact:true});
     await create.waitFor();
     assert.equal(await page.locator('main form').count(),0);
     await create.click();
-    await page.waitForURL(listUrl + '/nuevo');
-    await page.getByRole('heading',{name:label,exact:true}).waitFor();
-    await page.locator('main form input, main form select').first().waitFor();
-    const unlabeled = await page.locator('main form input, main form select, main form textarea').evaluateAll(fields => fields.filter(f => !f.labels?.length).length);
+    const createDialog = page.getByRole('dialog',{name:label,exact:true});
+    await createDialog.waitFor();
+    assert.equal(page.url(),listUrl);
+    const unlabeled = await createDialog.locator('input, select, textarea').evaluateAll(fields => fields.filter(f => !f.labels?.length).length);
     assert.equal(unlabeled,0,`Etiquetas: ${name}`);
-    await page.getByRole('button',{name:'Cancelar',exact:true}).click();
-    await page.waitForURL(listUrl);
-    await create.waitFor();
+    await createDialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+    await createDialog.waitFor({state:'hidden'});
+    assert.equal(page.url(),listUrl);
+    assert(await create.evaluate(el => el === document.activeElement));
   }
   await page.goto(`${base}/admin/cursos`);
   const createCourse = page.getByRole('button',{name:'Nuevo curso',exact:true});
@@ -163,7 +164,7 @@ async function adminForms(browser) {
     await request;
     await page.getByRole('link',{name:'Volver a Ítems documentales',exact:true}).click();
     await page.waitForURL(listUrl);
-    await page.getByRole('link',{name:'Nuevo ítem documental',exact:true}).click();
+    await page.goBack();
     await page.waitForURL(createUrl);
     await name.fill('Ítem QA de la visita actual');
     finishSave();
@@ -185,14 +186,15 @@ async function semesterDeadline(browser) {
   const page = await context.newPage();page.setDefaultNavigationTimeout(120000);
   await page.goto(`${base}/admin`);
   await page.goto(`${base}/admin/semestres`);
-  await page.getByRole('link',{name:'Nuevo semestre',exact:true}).click();
+  await page.getByRole('button',{name:'Nuevo semestre',exact:true}).click();
   await page.getByLabel('Fecha de Inicio',{exact:true}).fill('2028-04-01');
   assert.equal(await page.getByLabel('Fecha de Término',{exact:true}).inputValue(),'2028-08-01');
   await page.getByLabel('Fecha de Término',{exact:true}).fill('2028-07-30');
   assert.equal(await page.getByLabel('Fecha límite de cierre (hora de Perú)',{exact:true}).inputValue(),'2028-07-30');
   await page.getByLabel('Hora límite (hora de Perú)',{exact:true}).fill('22:30');
   await page.getByRole('button',{name:'Crear y Activar Semestre',exact:true}).click();
-  await page.waitForURL(`${base}/admin/semestres`);
+  await page.getByRole('dialog',{name:'Nuevo semestre',exact:true}).waitFor({state:'hidden'});
+  assert.ok(page.url().endsWith('/admin/semestres'));
   assert.equal(saved.fecha_limite,'2028-07-31T03:30:00.000Z');
   await context.close();
 }
@@ -226,7 +228,7 @@ async function recovery(browser) {
   await page.getByRole('alert').getByText('No se pudo cargar la información',{exact:true}).waitFor();
   assert.equal(await page.locator('form').count(),0);
   code=200;await page.getByRole('button',{name:'Volver a intentar',exact:true}).click();
-  await page.getByRole('link',{name:'Nueva asignación',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Nueva asignación',exact:true}).waitFor();
   await context.close();
 }
 

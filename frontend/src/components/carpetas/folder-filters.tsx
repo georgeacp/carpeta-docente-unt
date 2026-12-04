@@ -3,6 +3,7 @@
 import { CarpetaSummary } from "@/lib/api";
 import { useFolderFilters } from "@/hooks/use-folder-filters";
 import { useI18n } from "@/context/i18n-context";
+import { SelectField } from "@/components/common/select-field";
 import { Button } from "@/components/tailgrids/core/button";
 
 const field =
@@ -43,73 +44,45 @@ export function FolderFilters({
             onChange={(e) => filters.set("q", e.target.value)}
           />
         </label>
-        <label className="space-y-1 text-sm text-text-secondary">
-          {t("modules.semester")}
-          <select
-            className={field + " pr-9"}
-            value={filters.get("semestre")}
-            onChange={(e) => filters.set("semestre", e.target.value)}
-          >
-            <option value="">{t("modules.all")}</option>
-            {semestres.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1 text-sm text-text-secondary">
-          {t("modules.state")}
-          <select
-            className={field + " pr-9"}
-            value={filters.get("estado")}
-            onChange={(e) => filters.set("estado", e.target.value)}
-          >
-            <option value="">{t("modules.all")}</option>
-            {[
-              "en_progreso",
-              "completa_en_revision",
-              "observada",
-              "aprobada",
-            ].map((s) => (
-              <option key={s} value={s}>
-                {t(`modules.${s}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label={t("modules.semester")}
+          value={filters.get("semestre")}
+          onChange={(v) => filters.set("semestre", v)}
+          emptyLabel={t("modules.all")}
+          options={semestres.map((s) => ({ id: s.id, nombre: s.nombre }))}
+          labelClassName="font-normal text-text-secondary"
+        />
+        <SelectField
+          label={t("modules.state")}
+          value={filters.get("estado")}
+          onChange={(v) => filters.set("estado", v)}
+          emptyLabel={t("modules.all")}
+          options={[
+            "en_progreso",
+            "completa_en_revision",
+            "observada",
+            "aprobada",
+          ].map((s) => ({ id: s, nombre: t(`modules.${s}`) }))}
+          labelClassName="font-normal text-text-secondary"
+        />
         {director && (
           <>
-            <label className="space-y-1 text-sm text-text-secondary">
-              {t("modules.course")}
-              <select
-                className={field + " pr-9"}
-                value={filters.get("curso")}
-                onChange={(e) => filters.set("curso", e.target.value)}
-              >
-                <option value="">{t("modules.all")}</option>
-                {cursos.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="space-y-1 text-sm text-text-secondary">
-              {t("modules.teacher")}
-              <select
-                className={field + " pr-9"}
-                value={filters.get("docente")}
-                onChange={(e) => filters.set("docente", e.target.value)}
-              >
-                <option value="">{t("modules.all")}</option>
-                {docentes.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.nombre}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectField
+              label={t("modules.course")}
+              value={filters.get("curso")}
+              onChange={(v) => filters.set("curso", v)}
+              emptyLabel={t("modules.all")}
+              options={cursos.map((c) => ({ id: c.id, nombre: c.nombre }))}
+              labelClassName="font-normal text-text-secondary"
+            />
+            <SelectField
+              label={t("modules.teacher")}
+              value={filters.get("docente")}
+              onChange={(v) => filters.set("docente", v)}
+              emptyLabel={t("modules.all")}
+              options={docentes.map((d) => ({ id: d.id, nombre: d.nombre }))}
+              labelClassName="font-normal text-text-secondary"
+            />
           </>
         )}
       </div>

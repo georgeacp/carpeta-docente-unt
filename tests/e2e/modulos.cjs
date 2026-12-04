@@ -73,8 +73,10 @@ async function main() {
     const semester = catalog.semestres.find(s => s.activo);
     const configUrl = `/api/admin/cursos/${course.id}/semestres/${semester.id}/configuracion`;
     await page.goto(`${frontend}/admin/configuracion`);
-    await page.getByRole("combobox", { name: "Curso", exact: true }).selectOption(String(course.id));
-    await page.getByRole("combobox", { name: "Semestre", exact: true }).selectOption(String(semester.id));
+    await page.getByRole("button", { name: /\bCurso$/ }).click();
+    await page.getByRole("option", { name: `${course.codigo} · ${course.nombre}`, exact: true }).click();
+    await page.getByRole("button", { name: /\bSemestre$/ }).click();
+    await page.getByRole("option", { name: semester.nombre, exact: true }).click();
     await page.getByText("Configuración editable hasta la primera carga de documentos.", { exact: true }).waitFor();
     await Promise.all([
       page.waitForResponse(r => r.url().includes(configUrl) && r.request().method() === "PUT" && r.ok()),
@@ -118,7 +120,8 @@ async function main() {
     await page.locator('a[href^="/revisor/carpeta/"]').first().waitFor();
     await capture("revisor-bandeja");
     await page.goto(`${frontend}/revisor/seguimiento`);
-    await page.getByRole("combobox", { name: "Curso", exact: true }).selectOption(String(course.id));
+    await page.getByRole("button", { name: /\bCurso$/ }).click();
+    await page.getByRole("option", { name: course.nombre, exact: true }).click();
     await page.getByText("Curso ficticio de módulos", { exact: true }).last().waitFor();
     await capture("revisor-seguimiento");
     for (const width of [360, 768, 1024, 1440]) {
@@ -127,7 +130,7 @@ async function main() {
     }
     await page.getByRole("searchbox", { name: "Buscar", exact: true }).focus();
     await page.keyboard.press("Tab");
-    assert(await page.getByRole("combobox", { name: "Semestre", exact: true }).evaluate(el => el === document.activeElement));
+    assert(await page.getByRole("button", { name: /\bSemestre$/ }).evaluate(el => el === document.activeElement));
     await page.getByRole("button", { name: "Tema", exact: true }).click();
     await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "dark");
     await page.setViewportSize({ width: 390, height: 844 });

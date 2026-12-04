@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useSubmission } from "@/hooks/use-submission";
 import { toast } from "sonner";
 import { AdminCreateActions, AdminForm, adminInputClass as inputClass } from "./admin-form";
+import { SelectField } from "@/components/common/select-field";
 import { apiCrearAsignacion, type CatalogoAdmin } from "@/lib/api";
 
 export function CrearAsignacionForm({
@@ -64,74 +65,48 @@ export function CrearAsignacionForm({
       <p className="text-sm leading-6 text-text-secondary">
         Al guardar se crean la carpeta docente y sus ítems documentales.
       </p>
-      <div>
-        <label
-          htmlFor="admin-asigDocenteId"
-          className="mb-1 block text-sm font-medium text-text-secondary"
-        >
-          Docente
-        </label>
-        <select
-          id="admin-asigDocenteId"
-          aria-describedby="asignacion-feedback"
-          value={asigDocenteId}
-          onChange={(e) => setAsigDocenteId(Number(e.target.value))}
-          required
-          className={inputClass + " pr-9"}
-        >
-          {docentes.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.nombre} ({d.email})
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectField
+        id="admin-asigDocenteId"
+        aria-describedby="asignacion-feedback"
+        label="Docente"
+        value={asigDocenteId}
+        onChange={(v) => setAsigDocenteId(Number(v))}
+        required
+        options={docentes.map((d) => ({
+          id: d.id,
+          nombre: `${d.nombre} (${d.email})`,
+        }))}
+      />
 
-      <div>
-        <label
-          htmlFor="admin-asigCursoId"
-          className="mb-1 block text-sm font-medium text-text-secondary"
-        >
-          Curso / Asignatura
-        </label>
-        <select
-          id="admin-asigCursoId"
-          aria-describedby="asignacion-feedback"
-          value={asigCursoId}
-          onChange={(e) => setAsigCursoId(Number(e.target.value))}
-          required
-          className={inputClass + " pr-9"}
-        >
-          {catalogo?.cursos.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.codigo} — {c.nombre} (Ciclo {c.ciclo}°)
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectField
+        id="admin-asigCursoId"
+        aria-describedby="asignacion-feedback"
+        label="Curso / Asignatura"
+        value={asigCursoId}
+        onChange={(v) => setAsigCursoId(Number(v))}
+        required
+        options={
+          catalogo?.cursos.map((c) => ({
+            id: c.id,
+            nombre: `${c.codigo} — ${c.nombre} (Ciclo ${c.ciclo}°)`,
+          })) ?? []
+        }
+      />
 
-      <div>
-        <label
-          htmlFor="admin-asigSemestreId"
-          className="mb-1 block text-sm font-medium text-text-secondary"
-        >
-          Semestre Académico
-        </label>
-        <select
-          id="admin-asigSemestreId"
-          aria-describedby="asignacion-feedback"
-          value={asigSemestreId}
-          onChange={(e) => setAsigSemestreId(Number(e.target.value))}
-          required
-          className={inputClass + " pr-9"}
-        >
-          {catalogo?.semestres.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.nombre} {s.activo ? "(Activo)" : ""}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectField
+        id="admin-asigSemestreId"
+        aria-describedby="asignacion-feedback"
+        label="Semestre Académico"
+        value={asigSemestreId}
+        onChange={(v) => setAsigSemestreId(Number(v))}
+        required
+        options={
+          catalogo?.semestres.map((s) => ({
+            id: s.id,
+            nombre: `${s.nombre}${s.activo ? " (Activo)" : ""}`,
+          })) ?? []
+        }
+      />
 
       <div>
         <label

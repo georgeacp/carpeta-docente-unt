@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEventHandler, ReactNode } from "react";
+import { createContext, type FormEventHandler, type ReactNode, useContext, useLayoutEffect } from "react";
 import { Button } from "@/components/tailgrids/core/button";
 import { useI18n } from "@/context/i18n-context";
 
@@ -15,7 +15,14 @@ interface AdminFormProps {
   children: ReactNode;
 }
 
+export const AdminFormPending = createContext<((pending: boolean) => void) | null>(null);
+
 export function AdminForm({ id, className, onSubmit, state, children }: AdminFormProps) {
+  const reportPending = useContext(AdminFormPending);
+  useLayoutEffect(() => {
+    reportPending?.(state.pending);
+  }, [reportPending, state.pending]);
+
   return (
     <form id={id} className={className} onSubmit={onSubmit} aria-busy={state.pending} aria-describedby={`${id}-feedback`}>
       <fieldset disabled={state.pending} className="min-w-0 space-y-4">

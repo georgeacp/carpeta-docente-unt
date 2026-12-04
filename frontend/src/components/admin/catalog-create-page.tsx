@@ -8,18 +8,7 @@ import { Card } from "@/components/tailgrids/core/card";
 import { useI18n } from "@/context/i18n-context";
 import { useRemoteData } from "@/hooks/use-remote-data";
 import { apiFetchCatalogoAdmin } from "@/lib/api";
-import type { CatalogCreationSection } from "./catalog-create-link";
-import { CrearAsignacionForm } from "./crear-asignacion-form";
-import { CrearPlantillaForm } from "./crear-plantilla-form";
-import { CrearSemestreForm } from "./crear-semestre-form";
-import { CrearUsuarioForm } from "./crear-usuario-form";
-
-const forms = {
-  asignaciones: CrearAsignacionForm,
-  plantillas: CrearPlantillaForm,
-  semestres: CrearSemestreForm,
-  usuarios: CrearUsuarioForm,
-};
+import { catalogCreateForms, type CatalogCreationSection } from "./catalog-create-action";
 
 export function CatalogCreatePage({ section }: { section: CatalogCreationSection }) {
   const { t } = useI18n();
@@ -27,7 +16,7 @@ export function CatalogCreatePage({ section }: { section: CatalogCreationSection
   const { data, error, loading, reload } = useRemoteData(apiFetchCatalogoAdmin);
   const active = useRef(false);
   const listHref = "/admin/" + section;
-  const Form = forms[section];
+  const Form = catalogCreateForms[section];
 
   useEffect(() => {
     active.current = true;

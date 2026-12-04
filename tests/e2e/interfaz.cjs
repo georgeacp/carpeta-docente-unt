@@ -105,9 +105,11 @@ async function main() {
     await page.getByText("No hay carpetas para mostrar", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Limpiar filtros", exact: true }).first().click();
     assert.equal(await page.getByRole("searchbox", { name: "Buscar", exact: true }).inputValue(), "");
-    await page.getByRole("combobox", { name: "Estado", exact: true }).selectOption("observada");
+    await page.getByRole("button", { name: /\bEstado$/ }).click();
+    await page.getByRole("option", { name: "Observadas", exact: true }).click();
     assert.equal(new URL(page.url()).searchParams.get("estado"), "observada");
-    await page.getByRole("combobox", { name: "Estado", exact: true }).selectOption("");
+    await page.getByRole("button", { name: /\bEstado$/ }).click();
+    await page.getByRole("option", { name: "Todos", exact: true }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     await noOverflow();
     await screenshot("revisor-mobile");

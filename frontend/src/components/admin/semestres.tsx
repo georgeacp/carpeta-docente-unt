@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useI18n } from "@/context/i18n-context";
 import { adminInputClass as inputClass } from "./admin-form";
-import { CatalogCreateLink } from "./catalog-create-link";
+import { CatalogCreateAction } from "./catalog-create-action";
 import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -59,7 +59,7 @@ export function Semestres({
       <Card>
         <CardHeader className="mb-4">
           <CardTitle>Semestres registrados</CardTitle>
-          <CatalogCreateLink section="semestres" />
+          <CatalogCreateAction section="semestres" catalogo={catalogo} onCreated={onUpdated} />
         </CardHeader>
         <TableRoot className="whitespace-nowrap">
           <TableHeader>

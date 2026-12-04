@@ -17,28 +17,34 @@ async function main() {
       await context.route('**/api/admin/catalogo',r=>r.fulfill({json:catalogo}));
       await context.route('**/api/carpetas/*',r=>r.fulfill({json:data}));
       const page=await context.newPage();page.setDefaultNavigationTimeout(120000);page.on('pageerror',e=>errors.push(e.message));
+      const createLabels = {
+        '/admin/cursos':'Nuevo curso',
+        '/admin/asignaciones':'Nueva asignación',
+        '/admin/semestres':'Nuevo semestre',
+      };
       const routes = role === 'admin'
-        ? ['/admin/cursos', '/admin/asignaciones/nuevo', '/admin/semestres/nuevo', '/profile/account']
+        ? ['/admin/cursos', '/admin/asignaciones', '/admin/semestres', '/profile/account']
         : [`/${role}/carpeta/1`, '/profile/account'];
       for(const route of routes) {
         await page.goto(base+route);
         const captureName = route.split('/').filter(Boolean).join('-');
+        const createLabel = createLabels[route];
         if(route.includes('profile')) await page.getByText(user.email,{exact:true}).waitFor();
-        else if(route==='/admin/cursos') await page.getByRole('button',{name:'Nuevo curso',exact:true}).waitFor();
-        else if(route.endsWith('/nuevo')) await page.locator('main form').waitFor();
+        else if(createLabel) await page.getByRole('button',{name:createLabel,exact:true}).waitFor();
         else await page.getByRole('button',{name:'Actualizar carpeta',exact:true}).waitFor();
         for(const width of [360,768,1440]) {
-          await page.setViewportSize({width,height:1000});
+          await page.setViewportSize({width,height:width === 360 ? 640 : 1000});
           assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`Overflow ${route} ${width}`);
           await page.screenshot({path:path.join(output,`${role}-${captureName}-${width}.png`),fullPage:true});
           await page.locator('main').evaluate(el=>el.scrollTop=el.scrollHeight);
           await page.screenshot({path:path.join(output,`${role}-${captureName}-${width}-lower.png`),fullPage:true});
           await page.locator('main').evaluate(el=>el.scrollTop=0);
-          if (route === '/admin/cursos') {
-            await page.getByRole('button',{name:'Nuevo curso',exact:true}).click();
-            const dialog = page.getByRole('dialog',{name:'Nuevo curso',exact:true});
+          if (createLabel) {
+            await page.getByRole('button',{name:createLabel,exact:true}).click();
+            const dialog = page.getByRole('dialog',{name:createLabel,exact:true});
+            await dialog.getByRole('button',{name:'Cancelar',exact:true}).scrollIntoViewIfNeeded();
             const box = await dialog.boundingBox();
-            assert(box && box.x >= 0 && box.x + box.width <= width, `Diálogo visible a ${width}px`);
+            assert(box && box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= (width === 360 ? 640 : 1000), `Diálogo visible a ${width}px`);
             await page.screenshot({path:path.join(output,`${role}-${captureName}-dialog-${width}.png`),fullPage:true});
             await page.keyboard.press('Escape');
             await dialog.waitFor({state:'hidden'});
@@ -47,6 +53,15 @@ async function main() {
         await page.getByRole('button',{name:'Tema',exact:true}).click();
         await page.locator('html[data-theme="dark"]').waitFor();
         await page.screenshot({path:path.join(output,`${role}-${captureName}-dark.png`),fullPage:true});
+        if (createLabel) {
+          await page.getByRole('button',{name:createLabel,exact:true}).click();
+          const dialog = page.getByRole('dialog',{name:createLabel,exact:true});
+          const color = await dialog.evaluate(el=>getComputedStyle(el).backgroundColor);
+          assert.equal(color,'rgb(25, 35, 48)');
+          await page.screenshot({path:path.join(output,captureName+'-dialog-dark.png')});
+          await page.keyboard.press('Escape');
+          await dialog.waitFor({state:'hidden'});
+        }
         if (route === '/admin/cursos') {
           const account = page.getByRole('button',{name:'Mi cuenta',exact:true});
           await account.click();

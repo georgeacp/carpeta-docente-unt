@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useI18n } from "@/context/i18n-context";
 import { adminInputClass as inputClass } from "./admin-form";
-import { CatalogCreateLink } from "./catalog-create-link";
+import { CatalogCreateAction } from "./catalog-create-action";
 import { TIPOS_DISPONIBLES } from "./crear-plantilla-form";
 import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
@@ -50,7 +50,7 @@ export function Plantillas({
           <CardTitle>
             Catálogo de ítems documentales ({catalogo.plantillas.length})
           </CardTitle>
-          <CatalogCreateLink section="plantillas" />
+          <CatalogCreateAction section="plantillas" catalogo={catalogo} onCreated={onUpdated} />
         </CardHeader>
         <TableRoot>
           <TableHeader>
