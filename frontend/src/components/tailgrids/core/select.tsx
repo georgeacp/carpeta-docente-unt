@@ -143,12 +143,20 @@ export function Select<T extends object>({ className, ...props }: SelectProps<T>
     );
   }
 
+  const {
+    value,
+    onChange,
+    selectionMode: _selectionMode,
+    ...restProps
+  } = props;
+  void _selectionMode;
+
   return (
     <AriaSelect
-      {...props}
-      className={cn("group flex w-full flex-col gap-2", className)}
-      selectedKey={props.value}
-      onSelectionChange={props.onChange}
+      {...restProps}
+      className={composeRenderProps(className, (cls) => cn("group flex w-full flex-col gap-2", cls))}
+      selectedKey={value}
+      onSelectionChange={onChange}
     >
       {props.children}
     </AriaSelect>
@@ -167,24 +175,30 @@ interface SelectTriggerProps extends AriaButtonProps {
 
 function SelectTrigger({
   className,
+  variant,
   appearance = "outline",
+  iconOnly,
+  size,
+  isInvalid: isInvalidProp,
   children,
   ...props
 }: SelectTriggerProps) {
   const context = useContext(SelectContext);
-  const isInvalid = context?.isInvalid || props.isInvalid;
+  const isInvalid = context?.isInvalid || isInvalidProp;
 
   return (
     <Button
-      className={cn(
-        buttonStyles({
-          variant: props.variant,
-          appearance: appearance,
-          iconOnly: props.iconOnly,
-          size: props.size,
-        }),
-        "justify-between border-card-border bg-button-primary-outline-background pr-2.5 pl-3 text-sm shadow-xs group-data-invalid:border-input-error-focus-border hover:bg-button-primary-outline-hover-background group-data-invalid:focus:ring-input-error-focus-border/20",
-        className,
+      className={composeRenderProps(className, (cls) =>
+        cn(
+          buttonStyles({
+            variant,
+            appearance,
+            iconOnly,
+            size,
+          }),
+          "justify-between border-card-border bg-button-primary-outline-background pr-2.5 pl-3 text-sm shadow-xs group-data-invalid:border-input-error-focus-border hover:bg-button-primary-outline-hover-background group-data-invalid:data-focus-visible:ring-input-error-focus-border/20",
+          cls,
+        ),
       )}
       {...(isInvalid !== undefined ? { "data-invalid": isInvalid || undefined } : {})}
       {...props}
@@ -201,7 +215,9 @@ SelectTrigger.displayName = "SelectTrigger";
 function SelectDisplayValue<T extends object>({ className, ...props }: SelectValueProps<T>) {
   return (
     <SelectValue
-      className={cn("truncate data-placeholder:text-input-placeholder-text", className)}
+      className={composeRenderProps(className, (cls) =>
+        cn("truncate data-placeholder:text-input-placeholder-text-color", cls),
+      )}
       {...props}
     />
   );
@@ -236,11 +252,12 @@ function SelectContent({ children, className, ...props }: SelectContentProps) {
     // Multiple selection mode - render ListBox with context props
     return (
       <Popover
-        className={cn(
-          "w-(--trigger-width) overflow-auto rounded-lg bg-dropdowns-background shadow-md",
-          "entering:animate-in entering:fade-in-0 entering:zoom-in-95",
-          "exiting:animate-out exiting:fade-out-0 exiting:zoom-out-95",
-          className,
+        className={composeRenderProps(className, (cls) =>
+          cn(
+            "w-(--trigger-width) overflow-auto rounded-lg bg-dropdowns-background shadow-md",
+            "duration-100 outline-none data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-exiting:animate-out data-exiting:overflow-hidden data-exiting:fade-out-0 data-exiting:zoom-out-95 data-[placement^=bottom]:slide-in-from-top-2 data-[placement^=top]:slide-in-from-bottom-2 data-[placement^=left]:slide-in-from-right-2 data-[placement^=right]:slide-in-from-left-2",
+            cls,
+          ),
         )}
         {...props}
       >
@@ -263,11 +280,12 @@ function SelectContent({ children, className, ...props }: SelectContentProps) {
   // Single selection mode (standard Select)
   return (
     <Popover
-      className={cn(
-        "w-(--trigger-width) overflow-auto rounded-lg border border-card-border bg-background-white-secondary",
-        "entering:animate-in entering:fade-in-0 entering:zoom-in-95",
-        "exiting:animate-out exiting:fade-out-0 exiting:zoom-out-95",
-        className,
+      className={composeRenderProps(className, (cls) =>
+        cn(
+          "z-60 max-h-60 w-(--trigger-width) overflow-auto rounded-lg border border-card-border bg-background-white-secondary shadow-md",
+          "duration-100 outline-none data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-exiting:animate-out data-exiting:overflow-hidden data-exiting:fade-out-0 data-exiting:zoom-out-95 data-[placement^=bottom]:slide-in-from-top-2 data-[placement^=top]:slide-in-from-bottom-2 data-[placement^=left]:slide-in-from-right-2 data-[placement^=right]:slide-in-from-left-2",
+          cls,
+        ),
       )}
       {...props}
     >
@@ -283,10 +301,12 @@ SelectContent.displayName = "SelectContent";
 function SelectItem({ className, children, ...props }: ListBoxItemProps) {
   return (
     <ListBoxItem
-      className={cn(
-        "group/item relative flex w-full cursor-pointer items-center gap-3 rounded-md py-1 pr-7 pl-1.5 text-sm text-text-secondary outline-hidden select-none focus:bg-background-gray-secondary_alt focus:text-text-primary",
-        "data-disabled:pointer-events-none data-disabled:text-input-disabled-text",
-        className,
+      className={composeRenderProps(className, (cls) =>
+        cn(
+          "group/item relative flex w-full cursor-pointer items-center gap-3 rounded-md py-1 pr-7 pl-1.5 text-sm text-text-secondary outline-hidden transition-colors duration-200 select-none focus:bg-background-gray-secondary_alt focus:text-text-primary data-focused:bg-background-gray-secondary_alt data-focused:text-text-primary",
+          "data-disabled:pointer-events-none data-disabled:text-input-disabled-text",
+          cls,
+        ),
       )}
       {...props}
     >

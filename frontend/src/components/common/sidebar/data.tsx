@@ -1,5 +1,18 @@
 import React from "react";
-import { HomeIcon, TableIcon, UserIcon, Widget4Icon, WindowIcon } from "./icon";
+import {
+  BarChart2, Book4, Calendar, DashboardSquare1, Envelope1, FileTextMultiple,
+  Folder1, FolderPlus, Home, SlidersDoubleHorizontal, TrendUp2, UserCircle1, UserMultiple1,
+} from "@tailgrids/icons";
+
+const adminSections = {
+  usuarios: UserMultiple1,
+  cursos: Book4,
+  semestres: Calendar,
+  asignaciones: FolderPlus,
+  plantillas: FileTextMultiple,
+  configuracion: SlidersDoubleHorizontal,
+  reportes: BarChart2,
+};
 
 export interface NavChildItem {
   title: string;
@@ -32,7 +45,7 @@ export function getNavDataByRole(
           {
             title: tr("nav.myFoldersAndCourses", "Mis Carpetas y Cursos"),
             url: "/docente",
-            icon: <WindowIcon />,
+            icon: <Folder1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
         ],
@@ -43,7 +56,7 @@ export function getNavDataByRole(
           {
             title: tr("nav.myProfile", "Mi Perfil Institucional"),
             url: "/profile",
-            icon: <UserIcon />,
+            icon: <UserCircle1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
         ],
@@ -59,19 +72,19 @@ export function getNavDataByRole(
           {
             title: tr("modules.inbox", "Entregas pendientes"),
             url: "/revisor",
-            icon: <TableIcon />,
+            icon: <Envelope1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
           {
             title: tr("modules.tracking", "Seguimiento"),
             url: "/revisor/seguimiento",
-            icon: <TableIcon />,
+            icon: <TrendUp2 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
           {
             title: tr("modules.myFolders", "Mis carpetas"),
             url: "/docente",
-            icon: <WindowIcon />,
+            icon: <Folder1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
         ],
@@ -82,7 +95,7 @@ export function getNavDataByRole(
           {
             title: tr("nav.myProfile", "Mi Perfil Institucional"),
             url: "/profile",
-            icon: <UserIcon />,
+            icon: <UserCircle1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
         ],
@@ -98,21 +111,13 @@ export function getNavDataByRole(
           {
             title: tr("nav.adminConsole", "Consola Administrativa"),
             url: "/admin",
-            icon: <Widget4Icon />,
+            icon: <DashboardSquare1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
-          ...[
-            "usuarios",
-            "cursos",
-            "semestres",
-            "asignaciones",
-            "plantillas",
-            "configuracion",
-            "reportes",
-          ].map((section) => ({
+          ...Object.entries(adminSections).map(([section, Icon]) => ({
             title: tr(`modules.${section}`, section),
             url: `/admin/${section}`,
-            icon: <Widget4Icon />,
+            icon: <Icon size={20} aria-hidden="true" focusable="false" />,
             items: [],
           })),
         ],
@@ -123,7 +128,7 @@ export function getNavDataByRole(
           {
             title: tr("nav.myProfile", "Mi Perfil Institucional"),
             url: "/profile",
-            icon: <UserIcon />,
+            icon: <UserCircle1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
         ],
@@ -139,7 +144,7 @@ export function getNavDataByRole(
         {
           title: tr("nav.login", "Iniciar Sesión"),
           url: "/login",
-          icon: <HomeIcon />,
+          icon: <Home size={20} aria-hidden="true" focusable="false" />,
           items: [],
         },
       ],

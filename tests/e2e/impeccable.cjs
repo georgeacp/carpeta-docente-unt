@@ -310,7 +310,8 @@ async function reviewWorkspace(browser) {
   await page.getByRole('dialog',{name:'Comentarios sin guardar'}).waitFor();
   await page.getByRole('button',{name:'Permanecer',exact:true}).click();
   assert.ok(page.url().includes('/revisor/carpeta/1'));
-  await page.getByRole('button',{name:/cerrar sesión/i}).first().click();
+  await page.getByRole('button',{name:'Mi cuenta',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Cerrar sesión',exact:true}).click();
   await page.getByRole('dialog',{name:'Comentarios sin guardar'}).waitFor();
   await page.getByRole('button',{name:'Permanecer',exact:true}).click();
   assert.equal(await page.evaluate(()=>localStorage.getItem('unt_jwt_token')),'qa-token');

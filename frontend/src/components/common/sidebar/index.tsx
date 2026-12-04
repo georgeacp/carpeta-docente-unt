@@ -1,7 +1,6 @@
 "use client";
 
 import { Brand } from "@/components/common/brand";
-import { Button } from "@/components/tailgrids/core/button";
 import { CollapsibleGroup } from "@/components/tailgrids/core/collapsible";
 import { useAuth } from "@/context/auth-context";
 import { useI18n } from "@/context/i18n-context";
@@ -27,7 +26,7 @@ export default function Sidebar({
   onItemClick?: () => void;
 }) {
   const pathname = usePathname();
-  const { usuario, logout } = useAuth();
+  const { usuario } = useAuth();
   const { t } = useI18n();
 
   // Compute navigation data dynamically based on the active role and language
@@ -122,27 +121,6 @@ export default function Sidebar({
         </CollapsibleGroup>
       </nav>
 
-      {isSidebarOpen && (
-        <div className="mx-4 border-t border-card-border py-5">
-          <p className="truncate text-sm font-medium text-text-primary">
-            {usuario?.nombre || t("common.institutionalUser")}
-          </p>
-          <p className="mt-1 truncate text-xs text-text-tertiary">
-            {usuario?.rol ? t(`roles.${usuario.rol}`) : t("common.guest")}
-          </p>
-          <Button
-            size="sm"
-            variant="ghost"
-            onPress={() => {
-              logout();
-              onItemClick?.();
-            }}
-            className="mt-3 -ml-2 justify-start text-text-secondary"
-          >
-            {t("common.logout")}
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

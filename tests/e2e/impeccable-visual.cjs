@@ -47,6 +47,16 @@ async function main() {
         await page.getByRole('button',{name:'Tema',exact:true}).click();
         await page.locator('html[data-theme="dark"]').waitFor();
         await page.screenshot({path:path.join(output,`${role}-${captureName}-dark.png`),fullPage:true});
+        if (route === '/admin/cursos') {
+          const account = page.getByRole('button',{name:'Mi cuenta',exact:true});
+          await account.click();
+          const logout = page.getByRole('menuitem',{name:'Cerrar sesión',exact:true});
+          await logout.waitFor();
+          assert.equal(await page.locator('aside').getByText('Cerrar sesión',{exact:true}).count(),0);
+          await page.screenshot({path:path.join(output,'cuenta-dark.png')});
+          await page.keyboard.press('Escape');
+          await logout.waitFor({state:'hidden'});
+        }
         await page.getByRole('button',{name:'Tema',exact:true}).click();
         await page.emulateMedia({reducedMotion:'reduce'});
         await page.keyboard.press('Tab');
