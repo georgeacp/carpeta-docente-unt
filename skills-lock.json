@@ -1,17 +1,17 @@
 {
-  "version": 1,
   "skills": {
     "impeccable": {
-      "source": "pbakaus/impeccable",
-      "sourceType": "github",
+      "computedHash": "496df5ded149c51ae12aec7b9265258d53e88d9cf22ee2b5edcaa7910b6e9458",
       "skillPath": ".agents/skills/impeccable/SKILL.md",
-      "computedHash": "58ed3306678b241316905ffaee23efdf098247a181f593ad125c4c299e63ad8c"
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
     },
     "web-design-guidelines": {
-      "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
+      "computedHash": "4f68ae07187fb0d1fb78c88b503d089da4cf5a9d9625d1f2e425b1590bf96d92",
       "skillPath": "skills/web-design-guidelines/SKILL.md",
-      "computedHash": "f3bc47f890f42a44db1007ab390709ec368e4b8c089baee6b0007182236ac474"
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
