@@ -364,7 +364,10 @@ function EditSemestreDialog({
         nombre,
         inicio,
         fin,
-        fecha_limite: academicDeadline(limiteFecha, limiteHora),
+        fecha_limite:
+          limiteFecha === initialDeadline.date && limiteHora === initialDeadline.time
+            ? item.fecha_limite
+            : academicDeadline(limiteFecha, limiteHora),
         activo,
       });
       toast.success(`Semestre ${nombre} actualizado.`);
