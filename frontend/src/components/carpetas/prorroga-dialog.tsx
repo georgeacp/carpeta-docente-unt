@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSubmission } from "@/hooks/use-submission";
 import { academicDeadline, extractLimaDateAndTime, formatAcademicDeadline } from "@/lib/academic-dates";
+import { SelectField } from "@/components/common/select-field";
 import { Button } from "@/components/tailgrids/core/button";
 import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
 
@@ -123,14 +124,12 @@ function ProrrogaDialogForm({
       {subtitle && <p className="mt-2 text-sm text-text-secondary">{subtitle}</p>}
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <div>
-          <label htmlFor="prorroga-hito" className="mb-1 block text-sm font-medium text-text-secondary">
-            Hito de entrega
-          </label>
-          <select
+          <SelectField
             id="prorroga-hito"
+            label="Hito de entrega"
             value={codigo}
-            onChange={(e) => {
-              const nextCodigo = e.target.value as "inicio" | "seguimiento" | "cierre";
+            onChange={(nextValue) => {
+              const nextCodigo = nextValue as "inicio" | "seguimiento" | "cierre";
               setCodigo(nextCodigo);
               const nextHito = hitos.find((h) => h.codigo === nextCodigo);
               if (nextHito) {
@@ -139,15 +138,12 @@ function ProrrogaDialogForm({
                 setHora(nextSugerido.time || "23:59");
               }
             }}
-            className={inputClass}
-          >
-            {hitos.map((h) => (
-              <option key={h.codigo} value={h.codigo} disabled={h.disabled}>
-                {h.nombre}
-                {h.disabled ? " (ya aprobado)" : ""}
-              </option>
-            ))}
-          </select>
+            options={hitos.map((h) => ({
+              id: h.codigo,
+              nombre: `${h.nombre}${h.disabled ? " (ya aprobado)" : ""}`,
+              disabled: h.disabled,
+            }))}
+          />
           {hitoActual && (
             <p className="mt-1 text-xs text-text-tertiary">
               Plazo vigente actual: {formatAcademicDeadline(hitoActual.fecha_limite)} (Perú)

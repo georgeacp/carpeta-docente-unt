@@ -26,7 +26,7 @@ export function NotificationsButton() {
         placement="bottom end"
         className="w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-card-border bg-card-background p-5"
       >
-        <Dialog aria-label={t("common.notifications")} className="outline-none">
+        <Dialog className="outline-none">
           <Heading
             slot="title"
             className="text-sm font-semibold text-text-primary"

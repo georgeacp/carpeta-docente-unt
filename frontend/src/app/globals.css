@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
 @plugin "@tailwindcss/forms";
 @plugin "tailwind-scrollbar";
 
@@ -682,6 +684,8 @@
   --text-secondary: #4e5c6c;
   --text-tertiary: #647183;
   --input-placeholder-text-color: var(--text-tertiary);
+  --background-gray-secondary_alt: #eef2f6;
+  --border-secondary-alt: var(--card-border);
 }
 
 [data-theme="dark"] {
@@ -706,6 +710,8 @@
   --text-tertiary: #9eafc2;
   --input-placeholder-text-color: var(--text-tertiary);
   --input-border: #536477;
+  --background-gray-secondary_alt: #223143;
+  --border-secondary-alt: var(--card-border);
 }
 
 @layer base {

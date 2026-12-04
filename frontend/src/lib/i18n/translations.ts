@@ -88,6 +88,7 @@ export const translations: Record<Locale, Record<string, string>> = {
     "modules.needCatalog":
       "Registra un curso y un semestre para configurar sus hitos.",
     "modules.refresh": "Actualizar",
+    "modules.refreshDiscardsDraft": "Pulsa Actualizar para cargar la configuración vigente y descartar el borrador.",
     "modules.locked":
       "Configuración bloqueada: ya existen documentos o entregas en este curso y semestre.",
     "modules.editable":
@@ -180,6 +181,7 @@ export const translations: Record<Locale, Record<string, string>> = {
     "common.activeSession": "Sesión Activa",
     "common.guest": "Invitado",
     "common.institutionalUser": "Usuario Institucional",
+    "common.accountMenu": "Mi cuenta",
     "common.logout": "Cerrar sesión",
     "common.logoutSuccess": "Sesión cerrada correctamente",
     "common.verifyingSession": "Verificando sesión institucional...",
@@ -438,6 +440,7 @@ export const translations: Record<Locale, Record<string, string>> = {
     "modules.needCatalog":
       "Register a course and semester to configure milestones.",
     "modules.refresh": "Refresh",
+    "modules.refreshDiscardsDraft": "Select Refresh to load the current configuration and discard the draft.",
     "modules.locked":
       "Configuration locked: this course and semester already have documents or submissions.",
     "modules.editable": "Configuration can be edited until the first upload.",
@@ -528,6 +531,7 @@ export const translations: Record<Locale, Record<string, string>> = {
     "common.activeSession": "Active Session",
     "common.guest": "Guest",
     "common.institutionalUser": "Institutional User",
+    "common.accountMenu": "My account",
     "common.logout": "Sign Out",
     "common.logoutSuccess": "Signed out successfully",
     "common.verifyingSession": "Verifying institutional session...",

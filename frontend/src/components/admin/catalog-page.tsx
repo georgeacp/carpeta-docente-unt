@@ -1,7 +1,8 @@
 "use client";
 
 import { RequestError } from "@/components/common/request-error";
-import { useRemoteData } from "@/hooks/use-remote-data";
+import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
+import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { apiFetchCatalogoAdmin } from "@/lib/api";
 import { useI18n } from "@/context/i18n-context";
 import { SummaryStrip } from "@/components/carpetas/summary-strip";
@@ -22,7 +23,10 @@ type CatalogSection =
 
 export function CatalogPage({ section }: { section: CatalogSection }) {
   const { t } = useI18n();
-  const { data, error, loading, reload } = useRemoteData(apiFetchCatalogoAdmin);
+  const { data, error, loading, reload } = useInstitutionalQuery(["admin-catalog"], apiFetchCatalogoAdmin, 60_000);
+
+  const invalidate = useInstitutionalInvalidation();
+  const onUpdated = () => invalidate("admin-catalog", "admin-config", "admin-extensions", "report-options", "report-preview");
 
   return (
     <div className="space-y-6 px-4 py-7 sm:px-7 lg:px-10 lg:py-9">
@@ -45,9 +49,7 @@ export function CatalogPage({ section }: { section: CatalogSection }) {
         />
       )}
       {loading && !data && (
-        <p role="status" className="py-8 text-text-secondary">
-          {t("common.loading")}
-        </p>
+        <ContentSkeleton layout={section === "resumen" ? "summary" : section === "configuracion" ? "form" : "table"} />
       )}
       {data && (
         <>
@@ -83,19 +85,19 @@ export function CatalogPage({ section }: { section: CatalogSection }) {
             </>
           )}
           {section === "usuarios" && (
-            <Usuarios catalogo={data} onUpdated={reload} />
+            <Usuarios catalogo={data} onUpdated={onUpdated} />
           )}
           {section === "cursos" && (
-            <Cursos catalogo={data} onUpdated={reload} />
+            <Cursos catalogo={data} onUpdated={onUpdated} />
           )}
           {section === "semestres" && (
-            <Semestres catalogo={data} onUpdated={reload} />
+            <Semestres catalogo={data} onUpdated={onUpdated} />
           )}
           {section === "asignaciones" && (
-            <Asignaciones catalogo={data} onUpdated={reload} />
+            <Asignaciones catalogo={data} onUpdated={onUpdated} />
           )}
           {section === "plantillas" && (
-            <Plantillas catalogo={data} onUpdated={reload} />
+            <Plantillas catalogo={data} onUpdated={onUpdated} />
           )}
           {section === "configuracion" && <Configuracion catalogo={data} />}
         </>

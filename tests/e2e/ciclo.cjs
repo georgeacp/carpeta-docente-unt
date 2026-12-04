@@ -109,7 +109,8 @@ async function main() {
     assert.equal(snapshot.ciclo.entregas[0].estado, "aprobada");
     for (const seccion of snapshot.secciones) if (seccion.plantilla.obligatoria && !seccion.documentos.length) await upload(seccion);
     await page.reload();
-    await page.locator("#hito-entrega").selectOption({ label: "Cierre integral" });
+    await page.locator("#hito-entrega").click();
+    await page.getByRole("option", { name: "Cierre integral", exact: true }).click();
     await submit("Enviar a revisión");
     await waitForCycle(page, "enviada");
     await director.reload();

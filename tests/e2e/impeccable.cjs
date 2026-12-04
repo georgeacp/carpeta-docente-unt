@@ -91,18 +91,19 @@ async function adminForms(browser) {
   for (const [name, label] of Object.entries(sections)) {
     const listUrl = base + '/admin/' + name;
     await page.goto(listUrl);
-    const create = page.getByRole('link',{name:label,exact:true});
+    const create = page.getByRole('button',{name:label,exact:true});
     await create.waitFor();
     assert.equal(await page.locator('main form').count(),0);
     await create.click();
-    await page.waitForURL(listUrl + '/nuevo');
-    await page.getByRole('heading',{name:label,exact:true}).waitFor();
-    await page.locator('main form input, main form select').first().waitFor();
-    const unlabeled = await page.locator('main form input, main form select, main form textarea').evaluateAll(fields => fields.filter(f => !f.labels?.length).length);
+    const createDialog = page.getByRole('dialog',{name:label,exact:true});
+    await createDialog.waitFor();
+    assert.equal(page.url(),listUrl);
+    const unlabeled = await createDialog.locator('input, select, textarea').evaluateAll(fields => fields.filter(f => !f.labels?.length).length);
     assert.equal(unlabeled,0,`Etiquetas: ${name}`);
-    await page.getByRole('button',{name:'Cancelar',exact:true}).click();
-    await page.waitForURL(listUrl);
-    await create.waitFor();
+    await createDialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+    await createDialog.waitFor({state:'hidden'});
+    assert.equal(page.url(),listUrl);
+    assert(await create.evaluate(el => el === document.activeElement));
   }
   await page.goto(`${base}/admin/cursos`);
   const createCourse = page.getByRole('button',{name:'Nuevo curso',exact:true});
@@ -163,7 +164,7 @@ async function adminForms(browser) {
     await request;
     await page.getByRole('link',{name:'Volver a Ítems documentales',exact:true}).click();
     await page.waitForURL(listUrl);
-    await page.getByRole('link',{name:'Nuevo ítem documental',exact:true}).click();
+    await page.goBack();
     await page.waitForURL(createUrl);
     await name.fill('Ítem QA de la visita actual');
     finishSave();
@@ -185,14 +186,15 @@ async function semesterDeadline(browser) {
   const page = await context.newPage();page.setDefaultNavigationTimeout(120000);
   await page.goto(`${base}/admin`);
   await page.goto(`${base}/admin/semestres`);
-  await page.getByRole('link',{name:'Nuevo semestre',exact:true}).click();
+  await page.getByRole('button',{name:'Nuevo semestre',exact:true}).click();
   await page.getByLabel('Fecha de Inicio',{exact:true}).fill('2028-04-01');
   assert.equal(await page.getByLabel('Fecha de Término',{exact:true}).inputValue(),'2028-08-01');
   await page.getByLabel('Fecha de Término',{exact:true}).fill('2028-07-30');
   assert.equal(await page.getByLabel('Fecha límite de cierre (hora de Perú)',{exact:true}).inputValue(),'2028-07-30');
   await page.getByLabel('Hora límite (hora de Perú)',{exact:true}).fill('22:30');
   await page.getByRole('button',{name:'Crear y Activar Semestre',exact:true}).click();
-  await page.waitForURL(`${base}/admin/semestres`);
+  await page.getByRole('dialog',{name:'Nuevo semestre',exact:true}).waitFor({state:'hidden'});
+  assert.ok(page.url().endsWith('/admin/semestres'));
   assert.equal(saved.fecha_limite,'2028-07-31T03:30:00.000Z');
   await context.close();
 }
@@ -226,7 +228,7 @@ async function recovery(browser) {
   await page.getByRole('alert').getByText('No se pudo cargar la información',{exact:true}).waitFor();
   assert.equal(await page.locator('form').count(),0);
   code=200;await page.getByRole('button',{name:'Volver a intentar',exact:true}).click();
-  await page.getByRole('link',{name:'Nueva asignación',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Nueva asignación',exact:true}).waitFor();
   await context.close();
 }
 
@@ -310,7 +312,8 @@ async function reviewWorkspace(browser) {
   await page.getByRole('dialog',{name:'Comentarios sin guardar'}).waitFor();
   await page.getByRole('button',{name:'Permanecer',exact:true}).click();
   assert.ok(page.url().includes('/revisor/carpeta/1'));
-  await page.getByRole('button',{name:/cerrar sesión/i}).first().click();
+  await page.getByRole('button',{name:'Mi cuenta',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Cerrar sesión',exact:true}).click();
   await page.getByRole('dialog',{name:'Comentarios sin guardar'}).waitFor();
   await page.getByRole('button',{name:'Permanecer',exact:true}).click();
   assert.equal(await page.evaluate(()=>localStorage.getItem('unt_jwt_token')),'qa-token');
@@ -319,9 +322,79 @@ async function reviewWorkspace(browser) {
   await context.close();
 }
 
+async function catalogCache(browser) {
+  const context = await browser.newContext({viewport:{width:1440,height:900}});
+  await seed(context, {...user,rol:'admin'});
+  const page = await context.newPage();
+  const initialTime = new Date();
+  await page.clock.setFixedTime(initialTime);
+  const nav = page.getByRole('navigation',{name:'Navegación principal'});
+  const skeleton = page.locator('[data-loading-layout]');
+  let reads = 0;
+  let response;
+  let finishRead;
+  function holdRead() {
+    response = new Promise(resolve => { finishRead = resolve; });
+  }
+  holdRead();
+  await context.route('**/api/admin/catalogo', async route => {
+    reads++;
+    await route.fulfill(await response);
+  });
+  try {
+    await page.goto(base + '/admin/cursos');
+    await skeleton.waitFor();
+    await nav.getByRole('link',{name:'Semestres',exact:true}).click();
+    await page.waitForURL('**/admin/semestres');
+    await skeleton.waitFor();
+    assert.equal(reads,1);
+    finishRead({json:catalogo});
+    await page.getByRole('cell',{name:'QA-I',exact:true}).waitFor();
+    await nav.getByRole('link',{name:'Cursos',exact:true}).click();
+    await page.getByRole('cell',{name:'QA-01',exact:true}).waitFor();
+    assert.equal(reads,1);
+    assert.equal(await skeleton.count(),0);
+
+    await page.clock.setFixedTime(new Date(initialTime.getTime()+61000));
+    holdRead();
+    await nav.getByRole('link',{name:'Semestres',exact:true}).click();
+    await page.getByRole('cell',{name:'QA-I',exact:true}).waitFor();
+    await page.waitForFunction(() => document.querySelector('[aria-current="page"]')?.textContent?.trim() === 'Semestres');
+    assert.equal(await skeleton.count(),0);
+    finishRead({json:{...catalogo,semestres:[{...catalogo.semestres[0],nombre:'QA-II'}]}});
+    await page.getByRole('cell',{name:'QA-II',exact:true}).waitFor();
+    assert.equal(reads,2);
+
+    holdRead();
+    await page.evaluate((account) => {
+      localStorage.setItem('unt_user', JSON.stringify(account));
+      localStorage.setItem('unt_jwt_token', 'qa-second-session');
+      window.dispatchEvent(new StorageEvent('storage', {key:'unt_jwt_token', newValue:'qa-second-session'}));
+    }, {...user,id:99109,rol:'admin'});
+    await skeleton.waitFor();
+    assert.equal(await page.getByRole('cell',{name:'QA-II',exact:true}).count(),0);
+    finishRead({json:catalogo});
+    await page.getByRole('cell',{name:'QA-I',exact:true}).waitFor();
+    assert.equal(reads,3);
+
+    await page.clock.setFixedTime(new Date(initialTime.getTime()+122000));
+    holdRead();
+    await nav.getByRole('link',{name:'Cursos',exact:true}).click();
+    await page.getByRole('cell',{name:'QA-01',exact:true}).waitFor();
+    finishRead({status:403,json:{detail:'Acceso no autorizado'}});
+    await page.locator('main').getByRole('alert').waitFor();
+    await page.getByRole('cell',{name:'QA-01',exact:true}).waitFor({state:'hidden'});
+    assert.equal(reads,4);
+  } finally {
+    finishRead({json:catalogo});
+    await context.close();
+  }
+}
+
 async function main() {
   const browser = await chromium.launch({channel:'chrome',headless:true});
   try {
+    if (!process.argv[2] || process.argv[2] === 'cache') { await catalogCache(browser); console.log('PASS caché: skeleton, petición en curso compartida, vigencia, actualización de fondo y pérdida de permisos'); }
     if (!process.argv[2] || process.argv[2] === 'recovery') { await recovery(browser); console.log('PASS recuperación: red, 401/403/404/500, datos previos y catálogo'); }
     if (!process.argv[2] || process.argv[2] === 'review') { await reviewProgress(browser); console.log('PASS revisión: avance persistido, siguiente pendiente y bloqueo de dictamen'); }
     if (!process.argv[2] || process.argv[2] === 'workspace') { await reviewWorkspace(browser); console.log('PASS espacio de revisión: borradores, panel único, cambios de área, enlaces, Atrás y recarga'); }

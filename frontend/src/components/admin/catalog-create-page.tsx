@@ -6,28 +6,19 @@ import { useEffect, useRef } from "react";
 import { RequestError } from "@/components/common/request-error";
 import { Card } from "@/components/tailgrids/core/card";
 import { useI18n } from "@/context/i18n-context";
-import { useRemoteData } from "@/hooks/use-remote-data";
+import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
+import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { apiFetchCatalogoAdmin } from "@/lib/api";
-import type { CatalogCreationSection } from "./catalog-create-link";
-import { CrearAsignacionForm } from "./crear-asignacion-form";
-import { CrearPlantillaForm } from "./crear-plantilla-form";
-import { CrearSemestreForm } from "./crear-semestre-form";
-import { CrearUsuarioForm } from "./crear-usuario-form";
-
-const forms = {
-  asignaciones: CrearAsignacionForm,
-  plantillas: CrearPlantillaForm,
-  semestres: CrearSemestreForm,
-  usuarios: CrearUsuarioForm,
-};
+import { catalogCreateForms, type CatalogCreationSection } from "./catalog-create-action";
 
 export function CatalogCreatePage({ section }: { section: CatalogCreationSection }) {
   const { t } = useI18n();
   const router = useRouter();
-  const { data, error, loading, reload } = useRemoteData(apiFetchCatalogoAdmin);
+  const { data, error, loading, reload } = useInstitutionalQuery(["admin-catalog"], apiFetchCatalogoAdmin, 60_000);
+  const invalidate = useInstitutionalInvalidation();
   const active = useRef(false);
   const listHref = "/admin/" + section;
-  const Form = forms[section];
+  const Form = catalogCreateForms[section];
 
   useEffect(() => {
     active.current = true;
@@ -56,11 +47,14 @@ export function CatalogCreatePage({ section }: { section: CatalogCreationSection
       <div className="max-w-2xl space-y-4">
         {error && <RequestError error={error} onRetry={reload} stale={!!data} pending={loading} />}
         {loading && !data && (
-          <p role="status" className="py-6 text-text-secondary">{t("common.loading")}</p>
+          <ContentSkeleton layout="form" />
         )}
         {data && (
           <Card>
-            <Form catalogo={data} onCreated={returnToList} onCancel={returnToList} />
+            <Form catalogo={data} onCreated={() => {
+              invalidate("admin-catalog", "admin-config", "report-options", "report-preview");
+              returnToList();
+            }} onCancel={returnToList} />
           </Card>
         )}
       </div>

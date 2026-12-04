@@ -9,7 +9,7 @@ import {
 } from "react-aria-components";
 
 export const buttonStyles = cva(
-  "flex items-center justify-center rounded-lg text-sm font-medium transition outline-none focus:ring-4 disabled:pointer-events-none data-[focused=true]:ring-4 [&>svg]:text-current!",
+  "flex items-center justify-center rounded-lg text-sm font-medium transition outline-none focus-visible:not-data-focus-visible:outline-solid focus-visible:not-data-focus-visible:outline-2 focus-visible:not-data-focus-visible:outline-offset-2 focus-visible:not-data-focus-visible:outline-brand-500 data-focus-visible:ring-4 disabled:pointer-events-none data-disabled:pointer-events-none data-[force-focused=true]:ring-4 [&>svg]:text-current!",
   {
     variants: {
       variant: {
@@ -42,20 +42,21 @@ export const buttonStyles = cva(
         variant: ["primary", "danger", "success"],
         appearance: "fill",
         className:
-          "text-white-100 disabled:bg-button-disabled-background disabled:text-button-disabled-text",
+          "text-white-100 disabled:bg-button-disabled-background disabled:text-button-disabled-text data-disabled:bg-button-disabled-background data-disabled:text-button-disabled-text",
       },
       // Disable states for Outline
       {
         variant: ["primary", "danger", "success"],
         appearance: "outline",
         className:
-          "border disabled:border-button-outline-disabled-border disabled:bg-button-outline-disabled-background disabled:text-button-outline-disabled-text",
+          "border disabled:border-button-outline-disabled-border disabled:bg-button-outline-disabled-background disabled:text-button-outline-disabled-text data-disabled:border-button-outline-disabled-border data-disabled:bg-button-outline-disabled-background data-disabled:text-button-outline-disabled-text",
       },
       // Disable states for Ghost
       {
         variant: ["primary", "danger", "success"],
         appearance: "ghost",
-        className: "disabled:bg-transparent disabled:text-button-outline-disabled-text",
+        className:
+          "disabled:bg-transparent disabled:text-button-outline-disabled-text data-disabled:bg-transparent data-disabled:text-button-outline-disabled-text",
       },
 
       // Primary Fill
@@ -63,26 +64,26 @@ export const buttonStyles = cva(
         variant: "primary",
         appearance: "fill",
         className:
-          "bg-button-primary-background text-button-primary-text hover:bg-button-primary-hover-background focus:ring-button-primary-focus-ring data-[focused=true]:ring-button-primary-focus-ring",
+          "bg-button-primary-background text-button-primary-text hover:bg-button-primary-hover-background data-focus-visible:ring-button-primary-focus-ring data-[force-focused=true]:ring-button-primary-focus-ring",
       },
       // Primary Outline
       {
         variant: "primary",
         appearance: "outline",
         className:
-          "hover:text-button-primary-outline-hover-text border-button-primary-outline-stroke bg-button-primary-outline-background text-button-primary-outline-text hover:bg-button-primary-outline-hover-background focus:ring-button-outline-focus-ring data-[focused=true]:ring-button-outline-focus-ring",
+          "hover:text-button-primary-outline-hover-text border-button-primary-outline-stroke bg-button-primary-outline-background text-button-primary-outline-text hover:bg-button-primary-outline-hover-background data-focus-visible:ring-button-outline-focus-ring data-[force-focused=true]:ring-button-outline-focus-ring",
       },
       // Primary Ghost (supporting both variant="ghost" directly or variant="primary" + appearance="ghost")
       {
         variant: "primary",
         appearance: "ghost",
         className:
-          "hover:text-button-primary-outline-hover-text text-button-primary-outline-text hover:bg-button-primary-outline-hover-background focus:ring-button-outline-focus-ring data-[focused=true]:ring-button-outline-focus-ring",
+          "hover:text-button-primary-outline-hover-text text-button-primary-outline-text hover:bg-button-primary-outline-hover-background data-focus-visible:ring-button-outline-focus-ring data-[force-focused=true]:ring-button-outline-focus-ring",
       },
       {
         variant: "ghost",
         className:
-          "hover:text-button-primary-outline-hover-text text-button-primary-outline-text hover:bg-button-primary-outline-hover-background focus:ring-button-outline-focus-ring data-[focused=true]:ring-button-outline-focus-ring",
+          "hover:text-button-primary-outline-hover-text text-button-primary-outline-text hover:bg-button-primary-outline-hover-background data-focus-visible:ring-button-outline-focus-ring data-[force-focused=true]:ring-button-outline-focus-ring",
       },
 
       // Danger Fill
@@ -90,21 +91,21 @@ export const buttonStyles = cva(
         variant: "danger",
         appearance: "fill",
         className:
-          "bg-button-error-background text-button-error-text hover:bg-button-error-hover-background focus:ring-button-error-focus-ring data-[focused=true]:ring-button-error-focus-ring",
+          "bg-button-error-background text-button-error-text hover:bg-button-error-hover-background data-focus-visible:ring-button-error-focus-ring data-[force-focused=true]:ring-button-error-focus-ring",
       },
       // Danger Outline
       {
         variant: "danger",
         appearance: "outline",
         className:
-          "border-button-error-outline-stroke bg-button-error-outline-background text-button-error-outline-text hover:bg-button-error-outline-hover-background hover:text-button-error-outline-hover-text focus:ring-button-error-outline-focus-ring data-[focused=true]:ring-button-error-outline-focus-ring",
+          "border-button-error-outline-stroke bg-button-error-outline-background text-button-error-outline-text hover:bg-button-error-outline-hover-background hover:text-button-error-outline-hover-text data-focus-visible:ring-button-error-outline-focus-ring data-[force-focused=true]:ring-button-error-outline-focus-ring",
       },
       // Danger Ghost
       {
         variant: "danger",
         appearance: "ghost",
         className:
-          "text-button-error-outline-text hover:bg-button-error-outline-hover-background hover:text-button-error-outline-hover-text focus:ring-button-error-outline-focus-ring data-[focused=true]:ring-button-error-outline-focus-ring",
+          "text-button-error-outline-text hover:bg-button-error-outline-hover-background hover:text-button-error-outline-hover-text data-focus-visible:ring-button-error-outline-focus-ring data-[force-focused=true]:ring-button-error-outline-focus-ring",
       },
 
       // Success Fill
@@ -112,21 +113,21 @@ export const buttonStyles = cva(
         variant: "success",
         appearance: "fill",
         className:
-          "bg-button-success-background text-button-success-text hover:bg-button-success-hover-background focus:ring-button-success-focus-ring data-[focused=true]:ring-button-success-focus-ring",
+          "bg-button-success-background text-button-success-text hover:bg-button-success-hover-background data-focus-visible:ring-button-success-focus-ring data-[force-focused=true]:ring-button-success-focus-ring",
       },
       // Success Outline
       {
         variant: "success",
         appearance: "outline",
         className:
-          "border-button-success-outline-border bg-button-success-outline-background text-button-success-outline-text hover:bg-button-success-outline-hover-background hover:text-button-success-outline-hover-text focus:ring-button-success-outline-focus-ring data-[focused=true]:ring-button-success-outline-focus-ring",
+          "border-button-success-outline-border bg-button-success-outline-background text-button-success-outline-text hover:bg-button-success-outline-hover-background hover:text-button-success-outline-hover-text data-focus-visible:ring-button-success-outline-focus-ring data-[force-focused=true]:ring-button-success-outline-focus-ring",
       },
       // Success Ghost
       {
         variant: "success",
         appearance: "ghost",
         className:
-          "text-button-success-outline-text hover:bg-button-success-outline-hover-background hover:text-button-success-outline-hover-text focus:ring-button-success-outline-focus-ring data-[focused=true]:ring-button-success-outline-focus-ring",
+          "text-button-success-outline-text hover:bg-button-success-outline-hover-background hover:text-button-success-outline-hover-text data-focus-visible:ring-button-success-outline-focus-ring data-[force-focused=true]:ring-button-success-outline-focus-ring",
       },
 
       // Icon Only sizes
@@ -306,7 +307,7 @@ export function Button({
 
   return (
     <RACButton
-      data-focused={focused ? "true" : undefined}
+      data-force-focused={focused ? "true" : undefined}
       className={composeRenderProps(className, (className) =>
         cn(
           buttonStyles({

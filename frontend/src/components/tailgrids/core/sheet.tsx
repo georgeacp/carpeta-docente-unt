@@ -32,7 +32,12 @@ export function Sheet(props: SheetProps) {
 export interface SheetTriggerProps extends AriaButtonProps {}
 
 export function SheetTrigger({ className, ...props }: SheetTriggerProps) {
-  return <AriaButton className={cn("outline-none", className)} {...props} />;
+  return (
+    <AriaButton
+      className={composeRenderProps(className, (cls) => cn("outline-none", cls))}
+      {...props}
+    />
+  );
 }
 
 // Sheet Overlay
@@ -46,12 +51,14 @@ export function SheetOverlay({ className, isDismissable = true, ...props }: Shee
   return (
     <ModalOverlay
       isDismissable={isDismissable}
-      className={cn(
-        "fixed inset-0 z-9999 bg-black/50 backdrop-blur-sm",
-        "transition-opacity duration-300",
-        "data-entering:opacity-0",
-        "data-exiting:opacity-0",
-        className,
+      className={composeRenderProps(className, (cls) =>
+        cn(
+          "fixed inset-0 z-9999 bg-black/50 backdrop-blur-sm",
+          "transition-opacity duration-300",
+          "data-entering:opacity-0",
+          "data-exiting:opacity-0",
+          cls,
+        ),
       )}
       {...props}
     />
@@ -61,7 +68,7 @@ export function SheetOverlay({ className, isDismissable = true, ...props }: Shee
 // Sheet Content
 
 const sheetVariants = cva(
-  "fixed z-50 transition-transform duration-300 ease-in-out outline-none data-entering:translate-x-0 data-entering:translate-y-0",
+  "fixed z-50 transition-transform duration-300 ease-in-out outline-none",
   {
     variants: {
       side: {
@@ -112,7 +119,10 @@ export function SheetContent({
   const { className: modalClassName, ...restModalProps } = modalProps || {};
 
   return (
-    <Modal className={cn(sheetVariants({ side }), modalClassName)} {...restModalProps}>
+    <Modal
+      className={composeRenderProps(modalClassName, (cls) => cn(sheetVariants({ side }), cls))}
+      {...restModalProps}
+    >
       <AriaDialog className={cn(sheetDialogVariants({ side }), className)} {...props}>
         {composeRenderProps(children, (content, { close }) => (
           <>
@@ -122,12 +132,11 @@ export function SheetContent({
                 onPress={close}
                 aria-label="Close"
                 className={cn(
-                  "absolute top-4 right-4 flex size-7 items-center justify-center rounded-md text-text-100 opacity-70 transition-opacity outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-primary-500 disabled:pointer-events-none [&>svg]:size-5",
+                  "absolute top-4 right-4 flex size-7 items-center justify-center rounded-md text-text-100 opacity-70 transition-opacity outline-none hover:opacity-100 data-focus-visible:ring-2 data-focus-visible:ring-primary-500 disabled:pointer-events-none [&>svg]:size-5",
                   side === "right" && "sm:right-0",
                 )}
               >
                 <Close />
-                <span className="sr-only">Close</span>
               </AriaButton>
             )}
           </>
@@ -228,5 +237,11 @@ export function SheetFooter({
 export interface SheetCloseProps extends AriaButtonProps {}
 
 export function SheetClose({ className, ...props }: SheetCloseProps) {
-  return <AriaButton slot="close" className={cn("outline-none", className)} {...props} />;
+  return (
+    <AriaButton
+      slot="close"
+      className={composeRenderProps(className, (cls) => cn("outline-none", cls))}
+      {...props}
+    />
+  );
 }

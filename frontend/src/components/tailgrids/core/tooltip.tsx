@@ -145,11 +145,13 @@ export const TooltipTrigger = React.forwardRef<
 export const TooltipContent = React.forwardRef<
   HTMLDivElement,
   React.ComponentPropsWithoutRef<"div">
->(function TooltipContent({ style, className, ...props }, propRef) {
+>(function TooltipContent({ style, className, children, ...props }, propRef) {
   const context = useTooltipContext();
   const ref = useMergeRefs([context.refs.setFloating, propRef]);
 
   if (!context.open) return null;
+
+  const side = context.placement.split("-")[0];
 
   return (
     <FloatingPortal>
@@ -160,20 +162,27 @@ export const TooltipContent = React.forwardRef<
           ...style,
         }}
         {...context.getFloatingProps(props)}
-        className={cn(
-          "hidden rounded-lg border border-border-secondary bg-tooltip-background px-3 py-1.5 text-sm font-medium text-tooltip-text-color shadow-md sm:block",
-          className,
-        )}
+        className="hidden sm:block"
       >
-        <FloatingArrow
-          ref={context.arrowRef}
-          context={context.context}
-          className="fill-tooltip-background [&>path:last-of-type]:stroke-border-secondary"
-          width={18}
-          height={18}
-          d="M0 20C0 20 2.06906 19.9829 5.91817 15.4092C7.49986 13.5236 8.97939 12.3809 10.0002 12.3809C11.0202 12.3809 12.481 13.6451 14.0814 15.5472C17.952 20.1437 20 20 20 20H0Z"
-        />
-        {props.children}
+        <div
+          data-side={side}
+          className={cn(
+            "relative rounded-lg border border-border-secondary bg-tooltip-background px-3 py-1.5 text-sm font-medium text-tooltip-text-color shadow-md",
+            "duration-150 animate-in fade-in-0 zoom-in-95",
+            "data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1",
+            className,
+          )}
+        >
+          <FloatingArrow
+            ref={context.arrowRef}
+            context={context.context}
+            className="fill-tooltip-background [&>path:last-of-type]:stroke-border-secondary"
+            width={18}
+            height={18}
+            d="M0 20C0 20 2.06906 19.9829 5.91817 15.4092C7.49986 13.5236 8.97939 12.3809 10.0002 12.3809C11.0202 12.3809 12.481 13.6451 14.0814 15.5472C17.952 20.1437 20 20 20 20H0Z"
+          />
+          {children}
+        </div>
       </div>
     </FloatingPortal>
   );

@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import { useI18n } from "@/context/i18n-context";
 import { adminInputClass as inputClass } from "./admin-form";
-import { CatalogCreateLink } from "./catalog-create-link";
+import { SelectField } from "@/components/common/select-field";
+import { CatalogCreateAction } from "./catalog-create-action";
 import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -90,7 +91,7 @@ export function Asignaciones({
             Carpetas Generadas por Carga Lectiva (
             {catalogo?.asignaciones.length || 0})
           </CardTitle>
-          <CatalogCreateLink section="asignaciones" />
+          <CatalogCreateAction section="asignaciones" catalogo={catalogo} onCreated={onUpdated} />
         </CardHeader>
 
         <TableRoot>
@@ -287,24 +288,17 @@ function EditAsignacionDialog({
         Editar asignación · {item.curso.codigo} ({item.semestre.nombre})
       </DialogTitle>
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-        <div>
-          <label htmlFor="edit-asig-docente" className="mb-1 block text-sm font-medium text-text-secondary">
-            Docente responsable
-          </label>
-          <select
-            id="edit-asig-docente"
-            value={docenteId}
-            onChange={(e) => setDocenteId(Number(e.target.value))}
-            required
-            className={inputClass + " pr-9"}
-          >
-            {docentes.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.nombre} ({d.email})
-              </option>
-            ))}
-          </select>
-        </div>
+        <SelectField
+          id="edit-asig-docente"
+          label="Docente responsable"
+          value={docenteId}
+          onChange={(v) => setDocenteId(Number(v))}
+          required
+          options={docentes.map((d) => ({
+            id: d.id,
+            nombre: `${d.nombre} (${d.email})`,
+          }))}
+        />
         <div>
           <label htmlFor="edit-asig-seccion" className="mb-1 block text-sm font-medium text-text-secondary">
             Sección

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useI18n } from "@/context/i18n-context";
 import { useAuth } from "@/context/auth-context";
 import { adminInputClass as inputClass } from "./admin-form";
-import { CatalogCreateLink } from "./catalog-create-link";
+import { SelectField } from "@/components/common/select-field";
+import { CatalogCreateAction } from "./catalog-create-action";
 import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -59,7 +60,7 @@ export function Usuarios({
           <CardTitle>
             Usuarios Institucionales ({catalogo?.usuarios.length || 0})
           </CardTitle>
-          <CatalogCreateLink section="usuarios" />
+          <CatalogCreateAction section="usuarios" catalogo={catalogo} onCreated={onUpdated} />
         </CardHeader>
         <TableRoot>
           <TableHeader>
@@ -249,20 +250,18 @@ function EditUsuarioDialog({
             />
           </div>
           <div>
-            <label htmlFor="edit-usr-rol" className="mb-1 block text-sm font-medium text-text-secondary">
-              Rol
-            </label>
-            <select
+            <SelectField
               id="edit-usr-rol"
+              label="Rol"
               value={rol}
               disabled={esCuentaPropia}
-              onChange={(e) => setRol(e.target.value as Usuario["rol"])}
-              className={inputClass + " pr-9"}
-            >
-              <option value="docente">Docente</option>
-              <option value="revisor">Revisor</option>
-              <option value="admin">Admin</option>
-            </select>
+              onChange={(v) => setRol(v as Usuario["rol"])}
+              options={[
+                { id: "docente", nombre: "Docente" },
+                { id: "revisor", nombre: "Revisor" },
+                { id: "admin", nombre: "Admin" },
+              ]}
+            />
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">

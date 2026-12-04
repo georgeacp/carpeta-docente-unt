@@ -4,9 +4,11 @@ import { toast } from "sonner";
 import { useCallback, useState } from "react";
 import { useI18n } from "@/context/i18n-context";
 import { RequestError } from "@/components/common/request-error";
+import { SelectField } from "@/components/common/select-field";
 import { Button } from "@/components/tailgrids/core/button";
 import { Checkbox } from "@/components/tailgrids/core/checkbox";
-import { useRemoteData } from "@/hooks/use-remote-data";
+import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
+import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { useSubmission } from "@/hooks/use-submission";
 import {
   apiFetchConfiguracion,
@@ -15,6 +17,7 @@ import {
   CatalogoAdmin,
   ConfiguracionCurso,
 } from "@/lib/api";
+import { ApiError } from "@/lib/api-error";
 import { academicDeadline } from "@/lib/academic-dates";
 import { ProrrogasConfiguracion } from "./prorrogas-configuracion";
 
@@ -37,36 +40,28 @@ export function Configuracion({ catalogo }: { catalogo: CatalogoAdmin }) {
         {t("modules.configHint")}
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="space-y-2 text-sm text-text-secondary">
-          {t("modules.course")}
-          <select
-            aria-label={t("modules.course")}
-            className={input}
-            value={curso}
-            onChange={(e) => setCurso(Number(e.target.value))}
-          >
-            {catalogo.cursos.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.codigo} · {c.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-2 text-sm text-text-secondary">
-          {t("modules.semester")}
-          <select
-            aria-label={t("modules.semester")}
-            className={input}
-            value={semestre}
-            onChange={(e) => setSemestre(Number(e.target.value))}
-          >
-            {catalogo.semestres.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.nombre}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label={t("modules.course")}
+          value={curso}
+          onChange={(v) => setCurso(Number(v))}
+          options={catalogo.cursos.map((c) => ({
+            id: c.id,
+            nombre: `${c.codigo} · ${c.nombre}`,
+          }))}
+          className="gap-2"
+          labelClassName="font-normal text-text-secondary"
+        />
+        <SelectField
+          label={t("modules.semester")}
+          value={semestre}
+          onChange={(v) => setSemestre(Number(v))}
+          options={catalogo.semestres.map((s) => ({
+            id: s.id,
+            nombre: s.nombre,
+          }))}
+          className="gap-2"
+          labelClassName="font-normal text-text-secondary"
+        />
       </div>
       {curso && semestre ? (
         <ConfigurationLoader
@@ -93,6 +88,7 @@ function ConfigurationLoader({
 }) {
   const { t } = useI18n();
   const [editorRevision, setEditorRevision] = useState(0);
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(
     (signal: AbortSignal) => apiFetchConfiguracion(curso, semestre, signal),
@@ -104,31 +100,36 @@ function ConfigurationLoader({
     [curso, semestre],
   );
 
-  const { data, error, loading, reload, refresh, setData } = useRemoteData(load);
+  const { data, error, loading, reload, setData } = useInstitutionalQuery(["admin-config", curso, semestre], load);
+  const invalidate = useInstitutionalInvalidation();
   const {
     data: prorrogas,
     loading: loadingProrrogas,
     error: errorProrrogas,
     reload: reloadProrrogas,
-  } = useRemoteData(loadProrrogas);
+  } = useInstitutionalQuery(["admin-extensions", curso, semestre], loadProrrogas);
+
+  const refresh = async () => {
+    if (loading || saving) return;
+    const result = await reload();
+    if (result.isSuccess) setEditorRevision((revision) => revision + 1);
+  };
 
   return (
     <div className="space-y-6">
-      <Button appearance="outline" isDisabled={loading} onPress={reload}>
+      <Button appearance="outline" isDisabled={loading || saving} onPress={refresh}>
         {t("modules.refresh")}
       </Button>
       {error && (
         <RequestError
           error={error}
-          onRetry={reload}
-          pending={loading}
+          onRetry={refresh}
+          pending={loading || saving}
           stale={!!data}
         />
       )}
-      {loading ? (
-        <p role="status" className="text-text-secondary">
-          {t("common.loading")}
-        </p>
+      {loading && !data ? (
+        <ContentSkeleton layout="form" />
       ) : (
         data && (
           <>
@@ -136,23 +137,29 @@ function ConfigurationLoader({
               key={editorRevision}
               initial={data}
               catalogo={catalogo}
-              onSaved={(value) => {
-                setData(value);
-                setEditorRevision((revision) => revision + 1);
-                toast.success(t("modules.saved"));
+              refreshing={loading}
+              onSave={async (draft) => {
+                setSaving(true);
+                try {
+                  setData(await apiGuardarConfiguracion(draft));
+                  invalidate("admin-catalog", "report-preview");
+                  setEditorRevision((revision) => revision + 1);
+                  toast.success(t("modules.saved"));
+                } finally {
+                  setSaving(false);
+                }
               }}
             />
             <ProrrogasConfiguracion
               curso={curso}
               semestre={semestre}
               hitos={data.hitos}
-              prorrogas={prorrogas}
+              prorrogas={prorrogas ?? null}
               loading={loadingProrrogas}
               error={errorProrrogas}
               onReloadProrrogas={reloadProrrogas}
               onProrrogaCreated={() => {
-                void refresh();
-                void reloadProrrogas();
+                invalidate("admin-config", "admin-extensions", "admin-catalog", "report-preview");
               }}
             />
           </>
@@ -171,18 +178,24 @@ function limaInput(iso: string) {
 function ConfigurationEditor({
   initial,
   catalogo,
-  onSaved,
+  refreshing,
+  onSave,
 }: {
   initial: ConfiguracionCurso;
   catalogo: CatalogoAdmin;
-  onSaved: (value: ConfiguracionCurso) => void;
+  refreshing: boolean;
+  onSave: (value: ConfiguracionCurso) => Promise<void>;
 }) {
   const { t } = useI18n();
-  const [baseline] = useState(initial);
-  const [hitos, setHitos] = useState(baseline.hitos);
+  const [draft, setDraft] = useState<{ baseline: ConfiguracionCurso; hitos: ConfiguracionCurso["hitos"] } | null>(null);
+  const baseline = draft?.baseline ?? initial;
+  const hitos = draft?.hitos ?? initial.hitos;
+  const setHitos = (next: ConfiguracionCurso["hitos"]) => setDraft({ baseline, hitos: next });
   const state = useSubmission();
+  const [conflict, setConflict] = useState(false);
+  const disabled = initial.bloqueada || state.pending || refreshing || conflict;
   const vigentes = new Set(initial.plantilla_ids ?? catalogo.plantillas.map((item) => item.id));
-  const anteriores = new Set(initial.hitos.flatMap((hito) => hito.item_ids));
+  const anteriores = new Set(baseline.hitos.flatMap((hito) => hito.item_ids));
   const plantillas = catalogo.plantillas.filter((item) => vigentes.has(item.id) || anteriores.has(item.id));
 
   return (
@@ -191,16 +204,22 @@ function ConfigurationEditor({
       aria-describedby="configuration-feedback"
       onSubmit={(e) => {
         e.preventDefault();
-        void state.run(async () =>
-          onSaved(await apiGuardarConfiguracion({ ...baseline, hitos })),
-        );
+        if (disabled) return;
+        void state.run(async () => {
+          try {
+            await onSave({ ...baseline, hitos });
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 409) setConflict(true);
+            throw error;
+          }
+        });
       }}
     >
       <p role="status" className="text-sm font-medium text-text-secondary">
         {initial.bloqueada ? t("modules.locked") : t("modules.editable")}
       </p>
       <fieldset
-        disabled={initial.bloqueada || state.pending}
+        disabled={disabled}
         className="min-w-0 space-y-6"
       >
         <legend className="sr-only">{t("modules.configuracion")}</legend>
@@ -240,8 +259,7 @@ function ConfigurationEditor({
                   className="min-h-11 text-sm text-text-primary"
                   isSelected={hito.item_ids.includes(item.id)}
                   isDisabled={
-                    initial.bloqueada ||
-                    state.pending ||
+                    disabled ||
                     (hito.codigo === "cierre" && item.obligatoria && vigentes.has(item.id) && hito.item_ids.includes(item.id))
                   }
                   onChange={(selected) =>
@@ -276,7 +294,7 @@ function ConfigurationEditor({
             </div>
           </fieldset>
         ))}
-        <Button type="submit" isDisabled={initial.bloqueada || state.pending}>
+        <Button type="submit" isDisabled={disabled}>
           {state.pending ? t("modules.saving") : t("modules.saveConfig")}
         </Button>
       </fieldset>
@@ -290,6 +308,7 @@ function ConfigurationEditor({
             {state.error}
           </p>
         )}
+        {(draft || conflict) && <p>{t("modules.refreshDiscardsDraft")}</p>}
         {state.completed && t("modules.saved")}
       </div>
     </form>

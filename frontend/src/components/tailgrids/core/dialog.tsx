@@ -32,10 +32,15 @@ export function Dialog({
   ...props
 }: DialogProps) {
   return (
-    <AriaModal isOpen={isOpen} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
+    <AriaModal
+      isOpen={isOpen}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
+      className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4 duration-100 data-entering:animate-in data-entering:fade-in-0 data-entering:zoom-in-95 data-exiting:animate-out data-exiting:fade-out-0 data-exiting:zoom-out-95"
+    >
       <AriaDialog
         className={cn(
-          "fixed top-1/2 left-1/2 w-full max-w-140 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border-primary bg-background-white-primary p-6 shadow-lg outline-none max-sm:max-w-[calc(100%-2rem)]",
+          "pointer-events-auto relative w-full max-w-140 rounded-xl border border-border-primary bg-background-white-primary p-6 shadow-lg outline-none",
           className,
         )}
         {...props}
@@ -47,10 +52,9 @@ export function Dialog({
               <AriaButton
                 onPress={close}
                 aria-label="Close"
-                className="absolute top-4 right-4 flex size-7 items-center justify-center rounded-md text-text-100 opacity-70 transition-opacity outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-primary-500 disabled:pointer-events-none [&>svg]:size-5"
+                className="absolute top-4 right-4 flex size-7 items-center justify-center rounded-md text-text-100 opacity-70 transition-opacity outline-none hover:opacity-100 data-focus-visible:ring-2 data-focus-visible:ring-primary-500 disabled:pointer-events-none [&>svg]:size-5"
               >
                 <Close />
-                <span className="sr-only">Close</span>
               </AriaButton>
             )}
           </>
