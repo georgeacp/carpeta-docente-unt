@@ -66,11 +66,11 @@ El backend se ejecuta dentro de su carpeta para conservar las rutas de `.env`, a
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:462d67c068f5c22bf8607dea85e9de897b09c273ddffb1d4c3bbf48b9227dac8 -->
+<!-- coderabbit-ai-generated-section:v1:14b5097a989a7f947456eba6bae3ccb7b1253a6e4855edf1111138246f68ee7b -->
 
    Antes de iniciar la aplicación, genera un secreto con `python -c "import secrets; print(secrets.token_hex(32))"` y guarda el resultado en `JWT_SECRET_KEY` dentro de `backend/.env`. Al salir del modo demo, usa un secreto nuevo para invalidar también los tokens emitidos antes del cambio.
 
-   Fuera de la demo, configura también `JWT_STORE_ID` en `backend/.env`. Genera un UUID con `python -c "import uuid; print(uuid.uuid4())"` para cada base y esquema. Conserva ese valor entre reinicios y compártelo entre las réplicas que usan el mismo almacén. Al actualizar desde la versión anterior, los usuarios deben volver a iniciar sesión.
+   Fuera de la demo, configura también `JWT_STORE_ID` en `backend/.env`. Genera un UUID con `python -c "import uuid; print(uuid.uuid4())"` para cada base y esquema. Conserva ese valor entre reinicios y compártelo entre las réplicas que usan el mismo almacén. Al actualizar desde la versión anterior (con control `tv` por usuario en `sesiones_usuario`), los usuarios deben volver a iniciar sesión; evita despliegues mixtos con verificadores de versiones anteriores que no validan la versión de sesión. Ante cualquier reversión de versión o restauración de respaldo de base de datos, rota `JWT_SECRET_KEY` y `JWT_STORE_ID` y luego reinicia todas las instancias antes de reanudar el tráfico para impedir que tokens revocados o previos vuelvan a aceptarse. Si restauras un respaldo, antes de reanudar el tráfico restablece las contraseñas que se cambiaron después de que se hizo ese respaldo, vuelve a desactivar las cuentas desactivadas desde entonces y aplica los cambios de rol posteriores al respaldo. No reanudes envíos de entregas en una versión anterior que ignore `prorrogas_hito` mientras existan prórrogas vigentes.
 
 <!-- /coderabbit-ai-generated:v1 -->
 

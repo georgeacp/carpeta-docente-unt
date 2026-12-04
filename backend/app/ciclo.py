@@ -87,16 +87,35 @@ def inicializar(db):
 
 
 def consultar(db, carpeta):
+    from app.prorrogas import _serializar, plazos_vigentes_carpeta
+
     control = db.get(CicloCarpeta, carpeta.id)
     estado = control.estado if control else "borrador"
     hitos = db.query(HitoEntrega).filter_by(curso_id=carpeta.asignacion.curso_id, semestre_id=carpeta.asignacion.semestre_id).order_by(HitoEntrega.orden).all()
+    plazos = plazos_vigentes_carpeta(db, carpeta, hitos)
     entregas = db.query(Entrega).filter_by(carpeta_id=carpeta.id).order_by(Entrega.id.desc()).all()
     director_ids = {e.director_id for e in entregas if e.director_id is not None}
     directores = {u.id: u.nombre for u in db.query(Usuario).filter(Usuario.id.in_(director_ids)).all()}
+    prorrogas_carpeta = []
+    hitos_data = []
+    for h in hitos:
+        fecha_vigente, prorroga_efectiva, lista_prorrogas = plazos[h.id]
+        prorrogas_carpeta.extend(lista_prorrogas)
+        hitos_data.append({
+            "id": h.id,
+            "codigo": h.codigo,
+            "nombre": h.nombre,
+            "fecha_limite": fecha_vigente.isoformat(),
+            "fecha_limite_original": _utc(h.fecha_limite).isoformat(),
+            "prorrogada": prorroga_efectiva is not None,
+            "item_ids": [r.plantilla_id for r in h.requisitos],
+        })
+    prorrogas_carpeta.sort(key=lambda p: (_utc(p.creada_en), p.id), reverse=True)
     return {
         "estado": estado,
         "bloqueada": estado in ("enviada", "reenviada", "aprobada"),
-        "hitos": [{"id": h.id, "codigo": h.codigo, "nombre": h.nombre, "fecha_limite": _utc(h.fecha_limite).isoformat(), "item_ids": [r.plantilla_id for r in h.requisitos]} for h in hitos],
+        "hitos": hitos_data,
+        "prorrogas": [_serializar(p) for p in prorrogas_carpeta],
         "entregas": [{
             "id": e.id, "hito_id": e.hito_id, "hito": e.hito.nombre, "numero": e.numero, "estado": e.estado,
             "enviada_en": _utc(e.enviada_en).isoformat(), "fecha_limite": _utc(e.fecha_limite).isoformat(), "tardia": e.tardia,
@@ -118,6 +137,8 @@ def cargar(db, seccion_id, usuario, nombre, contenido, storage):
     creado = False
     try:
         with _cambio(db, carpeta.id) as control:
+            db.refresh(carpeta.asignacion)
+            autorizar(carpeta, usuario, propietario=True)
             if control.estado in ("enviada", "reenviada", "aprobada"):
                 raise ErrorCiclo("La carpeta está bloqueada durante la revisión o después de su aprobación final.")
             from app.configuracion import bloquear_por_carga
@@ -160,6 +181,8 @@ def enviar(db, carpeta_id, hito_id, usuario, storage):
     carpeta = _carpeta(db, carpeta_id)
     autorizar(carpeta, usuario, propietario=True)
     with _cambio(db, carpeta_id) as control:
+        db.refresh(carpeta.asignacion)
+        autorizar(carpeta, usuario, propietario=True)
         db.expire(carpeta, ["secciones"])
         if control.estado in ("enviada", "reenviada", "aprobada"):
             raise ErrorCiclo("La carpeta tiene una revisión pendiente o ya está aprobada.")
@@ -191,8 +214,11 @@ def enviar(db, carpeta_id, hito_id, usuario, storage):
             raise ErrorCiclo("La entrega debe incluir al menos un documento.", 400)
         if any(not (Path(storage) / d.ruta).is_file() for _, d in vigentes):
             raise ErrorCiclo("Un archivo no está disponible. Reponga la evidencia antes de enviar.")
+        from app.prorrogas import fecha_limite_vigente
+
         ahora = datetime.now(timezone.utc)
-        entrega = Entrega(carpeta_id=carpeta_id, hito_id=hito_id, numero=(anteriores[0].numero + 1 if anteriores else 1), pendiente_carpeta_id=carpeta_id, enviada_por=usuario.id, enviada_en=ahora, fecha_limite=_utc(hito.fecha_limite), tardia=ahora > _utc(hito.fecha_limite))
+        plazo_vigente, _ = fecha_limite_vigente(db, hito, carpeta_id)
+        entrega = Entrega(carpeta_id=carpeta_id, hito_id=hito_id, numero=(anteriores[0].numero + 1 if anteriores else 1), pendiente_carpeta_id=carpeta_id, enviada_por=usuario.id, enviada_en=ahora, fecha_limite=plazo_vigente, tardia=ahora > plazo_vigente)
         db.add(entrega)
         db.flush()
         for seccion, doc in vigentes:

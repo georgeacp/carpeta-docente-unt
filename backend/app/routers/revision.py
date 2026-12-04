@@ -1,10 +1,10 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app import ciclo
+from app import ciclo, prorrogas
 from app.core.security import get_current_user, require_roles
 from app.db.database import get_db
 from app.db.models import Asignacion, Carpeta, Curso, Usuario
@@ -16,6 +16,12 @@ router = APIRouter(prefix="/api/revision", tags=["Revisión y Dirección de Escu
 class EvaluarDocumentoRequest(BaseModel):
     dictamen: Literal["aprobado", "observado"]
     comentario: str | None = Field(default=None, max_length=5000)
+
+
+class CrearProrrogaCarpetaRequest(BaseModel):
+    hito_id: int
+    fecha_limite_nueva: AwareDatetime
+    motivo: str = Field(min_length=5, max_length=1000)
 
 
 @router.get("/carpetas")
@@ -76,6 +82,24 @@ def concluir_entrega(
 ):
     entrega = ciclo.concluir(db, entrega_id, current_user)
     return serialize_carpeta_detail(db.get(Carpeta, entrega.carpeta_id))
+
+
+@router.post("/carpetas/{carpeta_id}/prorrogas")
+def otorgar_prorroga_carpeta(
+    carpeta_id: int,
+    payload: CrearProrrogaCarpetaRequest,
+    current_user: Usuario = Depends(require_roles(["revisor"])),
+    db: Session = Depends(get_db),
+):
+    prorrogas.otorgar_prorroga(
+        db,
+        hito_id=payload.hito_id,
+        fecha_limite_nueva=payload.fecha_limite_nueva,
+        motivo=payload.motivo,
+        usuario=current_user,
+        carpeta_id=carpeta_id,
+    )
+    return serialize_carpeta_detail(db.get(Carpeta, carpeta_id))
 
 
 @router.patch("/secciones/{seccion_id}/estado", deprecated=True)

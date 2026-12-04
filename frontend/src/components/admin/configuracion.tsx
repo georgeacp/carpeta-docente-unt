@@ -10,11 +10,13 @@ import { useRemoteData } from "@/hooks/use-remote-data";
 import { useSubmission } from "@/hooks/use-submission";
 import {
   apiFetchConfiguracion,
+  apiFetchProrrogas,
   apiGuardarConfiguracion,
   CatalogoAdmin,
   ConfiguracionCurso,
 } from "@/lib/api";
 import { academicDeadline } from "@/lib/academic-dates";
+import { ProrrogasConfiguracion } from "./prorrogas-configuracion";
 
 const input =
   "min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-brand-500 sm:text-sm";
@@ -90,16 +92,28 @@ function ConfigurationLoader({
   catalogo: CatalogoAdmin;
 }) {
   const { t } = useI18n();
+  const [editorRevision, setEditorRevision] = useState(0);
 
   const load = useCallback(
     (signal: AbortSignal) => apiFetchConfiguracion(curso, semestre, signal),
     [curso, semestre],
   );
+  const loadProrrogas = useCallback(
+    (signal: AbortSignal) =>
+      apiFetchProrrogas({ curso_id: curso, semestre_id: semestre }, signal),
+    [curso, semestre],
+  );
 
-  const { data, error, loading, reload, setData } = useRemoteData(load);
+  const { data, error, loading, reload, refresh, setData } = useRemoteData(load);
+  const {
+    data: prorrogas,
+    loading: loadingProrrogas,
+    error: errorProrrogas,
+    reload: reloadProrrogas,
+  } = useRemoteData(loadProrrogas);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Button appearance="outline" isDisabled={loading} onPress={reload}>
         {t("modules.refresh")}
       </Button>
@@ -117,15 +131,31 @@ function ConfigurationLoader({
         </p>
       ) : (
         data && (
-          <ConfigurationEditor
-            key={data.version}
-            initial={data}
-            catalogo={catalogo}
-            onSaved={(value) => {
-              setData(value);
-              toast.success(t("modules.saved"));
-            }}
-          />
+          <>
+            <ConfigurationEditor
+              key={editorRevision}
+              initial={data}
+              catalogo={catalogo}
+              onSaved={(value) => {
+                setData(value);
+                setEditorRevision((revision) => revision + 1);
+                toast.success(t("modules.saved"));
+              }}
+            />
+            <ProrrogasConfiguracion
+              curso={curso}
+              semestre={semestre}
+              hitos={data.hitos}
+              prorrogas={prorrogas}
+              loading={loadingProrrogas}
+              error={errorProrrogas}
+              onReloadProrrogas={reloadProrrogas}
+              onProrrogaCreated={() => {
+                void refresh();
+                void reloadProrrogas();
+              }}
+            />
+          </>
         )
       )}
     </div>
@@ -148,7 +178,8 @@ function ConfigurationEditor({
   onSaved: (value: ConfiguracionCurso) => void;
 }) {
   const { t } = useI18n();
-  const [hitos, setHitos] = useState(initial.hitos);
+  const [baseline] = useState(initial);
+  const [hitos, setHitos] = useState(baseline.hitos);
   const state = useSubmission();
   const vigentes = new Set(initial.plantilla_ids ?? catalogo.plantillas.map((item) => item.id));
   const anteriores = new Set(initial.hitos.flatMap((hito) => hito.item_ids));
@@ -161,7 +192,7 @@ function ConfigurationEditor({
       onSubmit={(e) => {
         e.preventDefault();
         void state.run(async () =>
-          onSaved(await apiGuardarConfiguracion({ ...initial, hitos })),
+          onSaved(await apiGuardarConfiguracion({ ...baseline, hitos })),
         );
       }}
     >

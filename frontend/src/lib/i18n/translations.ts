@@ -26,6 +26,7 @@ export const translations: Record<Locale, Record<string, string>> = {
     "modules.cursos": "Cursos",
     "modules.semestres": "Semestres",
     "modules.asignaciones": "Asignaciones",
+    "modules.plantillas": "Ítems documentales",
     "modules.configuracion": "Plantillas y plazos",
     "modules.reportes": "Reportes docentes",
     "reportes.hint":
@@ -140,6 +141,8 @@ export const translations: Record<Locale, Record<string, string>> = {
     "profile.role.docente": "Docente",
     "profile.role.revisor": "Director de Escuela",
     "profile.role.admin": "Administrador",
+    "profile.accountTab": "Datos institucionales",
+    "profile.securityTab": "Seguridad y contraseña",
     // Branding & Header
     "app.name": "Carpeta Docente UNT",
     "app.institution": "Universidad Nacional de Trujillo",
@@ -369,6 +372,7 @@ export const translations: Record<Locale, Record<string, string>> = {
     "modules.cursos": "Courses",
     "modules.semestres": "Semesters",
     "modules.asignaciones": "Assignments",
+    "modules.plantillas": "Document items",
     "modules.configuracion": "Templates and deadlines",
     "modules.reportes": "Faculty reports",
     "reportes.hint": "View folder progress and submission status by semester.",
@@ -480,6 +484,8 @@ export const translations: Record<Locale, Record<string, string>> = {
     "profile.role.docente": "Teacher",
     "profile.role.revisor": "School Director",
     "profile.role.admin": "Administrator",
+    "profile.accountTab": "Institutional details",
+    "profile.securityTab": "Security & password",
     // Branding & Header
     "app.name": "UNT Teaching Portfolio",
     "app.institution": "National University of Trujillo",

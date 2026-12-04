@@ -37,8 +37,8 @@ Hechos documentados en el repositorio:
 - Cargar una nueva versión no equivale a subsanar una observación: la conformidad debe confirmarla el Director en una revisión posterior.
 - Las presentaciones tardías están permitidas y se registran como tales.
 - El Director puede revisar su propia carpeta; el dictamen deja constancia de la autorrevisión.
-- La plantilla y las fechas iniciales son demostrativas. El administrador puede configurar requisitos existentes y fechas por curso y semestre hasta la primera carga exitosa de documentos. Las prórrogas siguen pendientes, según `docs/ciclo-carpeta.md`.
-- El perfil institucional consulta los datos actuales de la cuenta y no permite editarlos. Las rutas antiguas de seguridad y preferencias redirigen al perfil; no hay edición de contraseña ni notificaciones reales. Las páginas heredadas de la plantilla visual no deben presentarse como funcionalidades completas sin comprobar su integración.
+- La plantilla y las fechas iniciales son demostrativas. El administrador puede configurar requisitos existentes y fechas por curso y semestre hasta la primera carga exitosa de documentos, administrar catálogos (usuarios, cursos, semestres con duración predeterminada de 4 meses, asignaciones e ítems documentales) y otorgar prórrogas con motivo y auditoría incluso tras el bloqueo de la configuración. El Director de Escuela también puede otorgar prórrogas a las carpetas de su escuela.
+- El perfil institucional consulta los datos actuales de la cuenta en `/profile/account` sin editarlos y permite actualizar la contraseña propia o cerrar todas las sesiones de la cuenta en `/profile/security` (el cierre de sesión habitual limpia únicamente el navegador actual). Las rutas antiguas de notificaciones redirigen al perfil; no hay notificaciones reales aún. Las páginas heredadas de la plantilla visual no deben presentarse como funcionalidades completas sin comprobar su integración.
 
 Las propuestas de ampliación discutidas en el chat son opciones, no compromisos de implementación.
 

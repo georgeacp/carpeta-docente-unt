@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useI18n } from "@/context/i18n-context";
 
-const secciones = ["resumen", "usuarios", "cursos", "semestres", "asignaciones", "configuracion", "reportes"] as const;
+const secciones = ["resumen", "usuarios", "cursos", "semestres", "asignaciones", "plantillas", "configuracion", "reportes"] as const;
 export type AdminSection = (typeof secciones)[number];
 
 export function AdminNavigation({ section }: { section: AdminSection }) {

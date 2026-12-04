@@ -17,7 +17,9 @@ Primer incremento funcional acordado para el prototipo académico. No constituye
 
 Los requisitos de cada hito se precargan a partir de la plantilla demostrativa existente. Inicio utiliza sus ítems de planificación e inicio; seguimiento excluye los de cierre; cierre incluye la carpeta integral. Las fechas iniciales son demostrativas: inicio a los 14 días del comienzo, seguimiento a mitad del semestre y cierre según la fecha final registrada.
 
-La configuración inicial es demostrativa y no sustituye un reglamento. El administrador puede seleccionar requisitos existentes y fechas en `/admin/configuracion`, por curso y semestre, hasta la primera carga exitosa en cualquiera de sus carpetas. El cierre exige todos los ítems obligatorios. Los tres hitos se guardan juntos, con control de versión y registro de autor, fecha y valores anteriores y nuevos. Las prórrogas siguen pendientes.
+La configuración inicial es demostrativa y no sustituye un reglamento. El administrador puede seleccionar requisitos existentes y fechas en `/admin/configuracion`, por curso y semestre, hasta la primera carga exitosa en cualquiera de sus carpetas. El cierre exige todos los ítems obligatorios. Los tres hitos se guardan juntos, con control de versión y registro de autor, fecha y valores anteriores y nuevos. Al registrar un semestre, la fecha de término se calcula automáticamente a 4 meses desde el inicio (con posibilidad de ajuste manual).
+
+Las prórrogas de plazo se registran en `prorrogas_hito` con motivo obligatorio y auditoría en `historial_acciones`, incluso cuando la configuración ya está bloqueada. El administrador puede otorgarlas por curso-semestre o por carpeta individual, y el Director de Escuela (`revisor`) puede otorgarlas para carpetas de su escuela. Las prórrogas solo amplían el plazo vigente y no modifican la condición tardía ni el plazo congelado de entregas presentadas previamente.
 
 El bloqueo se conserva permanentemente en `configuraciones_curso`. Las cargas y la edición de configuración comparten control de concurrencia; un conflicto devuelve HTTP 409. Una carga fallida revierte el bloqueo. En el arranque se agregan las tablas de control y auditoría y se bloquean configuraciones con evidencia anterior, sin alterar sus requisitos, fechas, documentos o entregas.
 
@@ -27,7 +29,7 @@ Se conserva el versionado actual por ítem: cada carga sustituye la evidencia vi
 
 El arranque crea siete tablas adicionales: `ciclos_carpeta`, `hitos_entrega`, `requisitos_hito`, `entregas`, `detalles_entrega`, `configuraciones_curso` y `cambios_configuracion`. Una inicialización idempotente incorpora los ciclos y hitos que falten, sin eliminar ni sobrescribir documentos, observaciones o acciones anteriores.
 
-Los estados antiguos por ítem no se convierten en envíos históricos inexistentes. Cada carpeta inicia su ciclo formal en borrador y conserva su biblioteca e historial previo. Antes de actualizar una base compartida, se debe respaldar conjuntamente la base y el almacenamiento. El retroceso a la versión anterior puede dejar las tablas nuevas sin uso; no exige borrarlas.
+Los estados antiguos por ítem no se convierten en envíos históricos inexistentes. Cada carpeta inicia su ciclo formal en borrador y conserva su biblioteca e historial previo. Antes de actualizar una base compartida, se debe respaldar conjuntamente la base y el almacenamiento. Al restaurar un respaldo o revertir la aplicación, rota `JWT_SECRET_KEY` y `JWT_STORE_ID` antes de reabrir el servicio y mantén detenidos los envíos de entregas si existieran registros en `prorrogas_hito` hasta contar con un backend compatible o conciliar los registros afectados.
 
 ## Organización
 
@@ -66,7 +68,8 @@ La concurrencia se verifica mediante conflictos de versión en SQLite. La ejecuc
 
 ## Vistas de los módulos
 
-- Administración: resumen, usuarios, cursos, semestres, asignaciones y configuración, en `/admin` y sus rutas correspondientes. Se mantienen las operaciones de registro; la edición o desactivación de catálogos no forma parte de este incremento.
+- Administración: resumen, usuarios, cursos, semestres, asignaciones, ítems documentales (`plantillas`), configuración, prórrogas y reportes docentes, en `/admin` y sus rutas correspondientes. Incluye creación, edición, activación/desactivación de usuarios, restablecimiento de contraseña, reasignación de docente y anulación segura de asignaciones sin evidencia.
+- Seguridad de cuenta: `/profile/security` permite cambiar la contraseña propia y revocar las demás sesiones activas mediante `sesiones_usuario`, además de cerrar la sesión en todos los dispositivos desde el servidor (`POST /api/auth/logout`). El cierre de sesión habitual en el navegador limpia únicamente la sesión local.
 - Docente: `/docente` permite buscar y filtrar por semestre y estado. El detalle acepta `?vista=documentacion`, `entregas`, `observaciones` o `historial`. El Director puede acceder a sus carpetas como docente.
 - Director: `/revisor` contiene las entregas pendientes de revisión; `/revisor/seguimiento` reúne todas las carpetas de su escuela y distingue carga documental, aprobación, hitos vencidos sin presentación y entregas tardías. Los filtros de búsqueda, semestre, curso, docente y estado se conservan en la URL.
 

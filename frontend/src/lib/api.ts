@@ -127,7 +127,26 @@ export interface HitoEntrega {
   codigo: "inicio" | "seguimiento" | "cierre";
   nombre: string;
   fecha_limite: string;
+  fecha_limite_original?: string;
+  prorrogada?: boolean;
   item_ids: number[];
+}
+
+export interface ProrrogaItem {
+  id: number;
+  hito_id: number;
+  hito_codigo: "inicio" | "seguimiento" | "cierre" | string;
+  hito_nombre: string;
+  curso_id: number | null;
+  semestre_id: number | null;
+  carpeta_id: number | null;
+  alcance: "carpeta" | "curso_semestre";
+  fecha_limite_anterior: string;
+  fecha_limite_nueva: string;
+  motivo: string;
+  otorgada_por: number;
+  otorgante_nombre: string;
+  creada_en: string;
 }
 
 export interface DocumentoEntrega {
@@ -162,6 +181,7 @@ export interface CicloCarpeta {
   estado: CarpetaSummary["estado_ciclo"];
   bloqueada: boolean;
   hitos: HitoEntrega[];
+  prorrogas?: ProrrogaItem[];
   entregas: EntregaCarpeta[];
 }
 
@@ -197,9 +217,11 @@ export interface CatalogoAdmin {
     id: number;
     orden: number;
     nombre: string;
-    descripcion: string;
+    descripcion: string | null;
     obligatoria: boolean;
     tipos_permitidos: string;
+    es_oficial?: boolean;
+    en_uso?: boolean;
   }>;
   asignaciones: CarpetaSummary[];
 }
@@ -210,7 +232,7 @@ export interface ConfiguracionCurso {
   version: number;
   bloqueada: boolean;
   motivo_bloqueo: string | null;
-  hitos: Omit<HitoEntrega, "id">[];
+  hitos: Array<Omit<HitoEntrega, "id"> & { id?: number | null }>;
   plantilla_ids?: number[];
 }
 
@@ -565,4 +587,212 @@ export async function apiCrearAsignacion(payload: {
   });
 
   return handleResponse<CarpetaSummary>(res);
+}
+
+export async function apiLogout() {
+  const res = await request("/api/auth/logout", {
+    method: "POST",
+    headers: { ...getAuthHeaders() },
+  });
+  return handleResponse<{ ok: boolean }>(res);
+}
+
+export async function apiCambiarContrasena(
+  contrasena_actual: string,
+  contrasena_nueva: string,
+) {
+  const res = await request("/api/auth/cambiar-contrasena", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify({ contrasena_actual, contrasena_nueva }),
+  });
+  return handleResponse<{
+    access_token: string;
+    usuario: Usuario;
+    mensaje: string;
+  }>(res);
+}
+
+async function actualizarActivo(recurso: "semestres" | "usuarios", id: number, activo: boolean) {
+  const res = await request(`/api/admin/${recurso}/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify({ activo }),
+  });
+  return handleResponse<{ ok: boolean }>(res);
+}
+
+export const apiActivarSemestre = (id: number) => actualizarActivo("semestres", id, true);
+export const apiActualizarEstadoUsuario = (id: number, activo: boolean) =>
+  actualizarActivo("usuarios", id, activo);
+
+export async function apiActualizarSemestre(
+  semestreId: number,
+  payload: {
+    nombre: string;
+    inicio: string;
+    fin: string;
+    fecha_limite: string;
+    activo: boolean;
+  },
+) {
+  const res = await request(`/api/admin/semestres/${semestreId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
+
+export async function apiActualizarCurso(
+  cursoId: number,
+  payload: {
+    codigo: string;
+    nombre: string;
+    escuela: string;
+    ciclo: number;
+  },
+) {
+  const res = await request(`/api/admin/cursos/${cursoId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
+
+export async function apiActualizarUsuario(
+  usuarioId: number,
+  payload: {
+    nombre: string;
+    email: string;
+    rol: "docente" | "revisor" | "admin";
+    escuela: string;
+    categoria: string;
+    activo: boolean;
+  },
+) {
+  const res = await request(`/api/admin/usuarios/${usuarioId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<Usuario>(res);
+}
+
+export async function apiRestablecerContrasenaUsuario(
+  usuarioId: number,
+  password: string,
+) {
+  const res = await request(
+    `/api/admin/usuarios/${usuarioId}/restablecer-contrasena`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+      body: JSON.stringify({ password }),
+    },
+  );
+  return handleResponse<{ ok: boolean; id: number }>(res);
+}
+
+export async function apiActualizarAsignacion(
+  asignacionId: number,
+  payload: { docente_id: number; seccion: string },
+) {
+  const res = await request(`/api/admin/asignaciones/${asignacionId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<CarpetaSummary>(res);
+}
+
+export async function apiEliminarAsignacion(asignacionId: number) {
+  const res = await request(`/api/admin/asignaciones/${asignacionId}`, {
+    method: "DELETE",
+    headers: { ...getAuthHeaders() },
+  });
+  return handleResponse<{ ok: boolean; id: number }>(res);
+}
+
+export async function apiCrearPlantilla(payload: {
+  nombre: string;
+  descripcion: string | null;
+  obligatoria: boolean;
+  orden: number;
+  tipos_permitidos: string;
+}) {
+  const res = await request("/api/admin/plantillas", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
+
+export async function apiActualizarPlantilla(
+  plantillaId: number,
+  payload: {
+    nombre: string;
+    descripcion: string | null;
+    obligatoria: boolean;
+    orden: number;
+    tipos_permitidos: string;
+  },
+) {
+  const res = await request(`/api/admin/plantillas/${plantillaId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
+
+export async function apiFetchProrrogas(
+  params: { curso_id?: number; semestre_id?: number; carpeta_id?: number },
+  signal?: AbortSignal,
+): Promise<ProrrogaItem[]> {
+  const search = new URLSearchParams();
+  if (params.curso_id) search.set("curso_id", String(params.curso_id));
+  if (params.semestre_id) search.set("semestre_id", String(params.semestre_id));
+  if (params.carpeta_id) search.set("carpeta_id", String(params.carpeta_id));
+  const res = await request(`/api/admin/prorrogas?${search}`, {
+    headers: { ...getAuthHeaders() },
+    signal,
+    cache: "no-store",
+  });
+  return handleResponse<ProrrogaItem[]>(res);
+}
+
+export async function apiCrearProrrogaAdmin(payload: {
+  hito_id?: number;
+  curso_id?: number;
+  semestre_id?: number;
+  hito_codigo?: "inicio" | "seguimiento" | "cierre";
+  carpeta_id?: number | null;
+  fecha_limite_nueva: string;
+  motivo: string;
+}) {
+  const res = await request("/api/admin/prorrogas", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<ProrrogaItem>(res);
+}
+
+export async function apiCrearProrrogaRevisor(
+  carpetaId: number,
+  payload: {
+    hito_id: number;
+    fecha_limite_nueva: string;
+    motivo: string;
+  },
+) {
+  const res = await request(`/api/revision/carpetas/${carpetaId}/prorrogas`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse<CarpetaDetail>(res);
 }

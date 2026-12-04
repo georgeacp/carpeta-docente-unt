@@ -24,11 +24,31 @@ async function profile(browser) {
     await page.getByText(user.email, {exact:true}).waitFor();
     assert.equal(await page.getByRole('region', {name:'Perfil institucional'}).locator('form, input, textarea').count(), 0);
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('unt_user')).nombre), user.nombre);
-    for (const old of ['security', 'notification']) {
+    for (const old of ['notification']) {
       await page.goto(`${base}/profile/${old}`);
       await page.waitForURL('**/profile/account');
       await page.getByText(user.email, {exact:true}).waitFor();
     }
+    await page.goto(`${base}/profile/security`);
+    await page.getByRole('heading', {name:'Cambiar contraseña',exact:true}).waitFor();
+    await page.getByLabel('Contraseña actual',{exact:true}).waitFor();
+    await context.route('**/api/auth/logout', r => r.fulfill({status: 500, json: {detail:'QA logout error'}}));
+    await page.getByRole('button', {name:'Cerrar sesión en todos los dispositivos',exact:true}).click();
+    await page.getByRole('alert').filter({hasText:'QA logout error'}).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), 'qa-token');
+    await context.route('**/api/auth/cambiar-contrasena', async r => {
+      // Clear the session after the request starts and before the client receives its response.
+      await page.evaluate(() => localStorage.removeItem('unt_jwt_token'));
+      await r.fulfill({status: 200, json: {access_token: 'replaced-token', usuario: {...user, rol}, mensaje: 'OK'}});
+    });
+    await page.getByLabel('Contraseña actual', {exact:true}).fill('clave-anterior-1234');
+    await page.getByLabel('Nueva contraseña (mínimo 12 caracteres)', {exact:true}).fill('clave-nueva-12345');
+    await page.getByLabel('Confirmar nueva contraseña', {exact:true}).fill('clave-nueva-12345');
+    await page.getByRole('button', {name:'Actualizar contraseña',exact:true}).click();
+    await page.getByText('Contraseña actualizada. Las demás sesiones han sido revocadas.', {exact:true}).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), null);
+    await page.evaluate(() => localStorage.setItem('unt_jwt_token', 'qa-token'));
+    await page.goto(`${base}/profile/account`);
     await page.getByRole('button', {name:'Cerrar sesión en este navegador',exact:true}).click();
     await page.waitForURL('**/login');
     assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), null);
@@ -52,7 +72,7 @@ async function adminForms(browser) {
   });
   const page = await context.newPage(); page.setDefaultTimeout(60000); page.setDefaultNavigationTimeout(120000);
   await page.goto(`${base}/admin`);
-  for (const name of ['asignaciones','cursos','usuarios','semestres']) {
+  for (const name of ['asignaciones','cursos','usuarios','semestres','plantillas']) {
     await page.goto(`${base}/admin/${name}`);
     await page.locator('form input, form select').first().waitFor();
     const unlabeled = await page.locator('form input, form select').evaluateAll(fields => fields.filter(f => !f.labels?.length).length);
@@ -84,6 +104,7 @@ async function semesterDeadline(browser) {
   await page.goto(`${base}/admin`);
   await page.goto(`${base}/admin/semestres`);
   await page.getByLabel('Fecha de Inicio',{exact:true}).fill('2028-04-01');
+  assert.equal(await page.getByLabel('Fecha de Término',{exact:true}).inputValue(),'2028-08-01');
   await page.getByLabel('Fecha de Término',{exact:true}).fill('2028-07-30');
   assert.equal(await page.getByLabel('Fecha límite de cierre (hora de Perú)',{exact:true}).inputValue(),'2028-07-30');
   await page.getByLabel('Hora límite (hora de Perú)',{exact:true}).fill('22:30');
