@@ -11,9 +11,16 @@ import { Usuarios } from "./usuarios";
 import { Semestres } from "./semestres";
 import { Plantillas } from "./plantillas";
 import { Configuracion } from "./configuracion";
-import { AdminNavigation, type AdminSection } from "./admin-navigation";
+type CatalogSection =
+  | "resumen"
+  | "usuarios"
+  | "cursos"
+  | "semestres"
+  | "asignaciones"
+  | "plantillas"
+  | "configuracion";
 
-export function CatalogPage({ section }: { section: Exclude<AdminSection, "reportes"> }) {
+export function CatalogPage({ section }: { section: CatalogSection }) {
   const { t } = useI18n();
   const { data, error, loading, reload } = useRemoteData(apiFetchCatalogoAdmin);
 
@@ -23,11 +30,12 @@ export function CatalogPage({ section }: { section: Exclude<AdminSection, "repor
         <h1 className="text-2xl font-semibold text-text-primary">
           {t(`modules.${section}`)}
         </h1>
-        <p className="mt-2 text-sm text-text-secondary">
-          {t("modules.adminHint")}
-        </p>
+        {section === "resumen" && (
+          <p className="mt-2 text-sm text-text-secondary">
+            {t("modules.adminHint")}
+          </p>
+        )}
       </header>
-      <AdminNavigation section={section} />
       {error && (
         <RequestError
           error={error}

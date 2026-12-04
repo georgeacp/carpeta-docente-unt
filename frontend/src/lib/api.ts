@@ -343,16 +343,6 @@ export async function apiLogin(email: string, password: string) {
   return handleResponse<{ access_token: string; usuario: Usuario }>(res);
 }
 
-export async function apiDemoLogin(rol: "docente" | "revisor" | "admin") {
-  const res = await request("/api/auth/demo-login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ rol }),
-  });
-
-  return handleResponse<{ access_token: string; usuario: Usuario }>(res);
-}
-
 export async function apiFetchMisCarpetas(): Promise<CarpetaSummary[]> {
   const res = await request("/api/carpetas/mis-carpetas", {
     headers: { ...getAuthHeaders() },

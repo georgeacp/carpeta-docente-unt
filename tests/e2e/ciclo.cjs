@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { chromium, request } = require("../../frontend/node_modules/playwright");
+const { assertVisualBackend, credentials, loginAs } = require("./fixtures/visual-login.cjs");
 
 async function main() {
   const backend = process.env.CICLO_QA_BACKEND;
@@ -16,16 +17,16 @@ async function main() {
     assert(response.ok(), `${response.status()}: ${await response.text()}`);
     return response.json();
   };
-  const health = await json(await http.get("/api/health"));
-  assert.equal(health.mode, "fictitious-visual-qa", "Esta prueba requiere el backend ficticio visual_app; no escribe en bases reales.");
-  const admin = await json(await http.post("/api/auth/demo-login", { data: { rol: "admin" } }));
+  await assertVisualBackend(http, backend);
+  await assertVisualBackend(http, frontend);
+  const admin = await json(await http.post("/api/auth/login", { data: credentials("admin") }));
   const adminHeaders = { Authorization: `Bearer ${admin.access_token}` };
   const catalog = await json(await http.get("/api/admin/catalogo", { headers: adminHeaders }));
   const docente = catalog.usuarios.find((usuario) => usuario.email === "docente@unitru.edu.pe");
   const semester = catalog.semestres.find((semestre) => semestre.activo);
   const course = await json(await http.post("/api/admin/cursos", { headers: adminHeaders, data: { codigo: `QA-${Date.now()}`, nombre: "Curso ficticio de verificación del ciclo", escuela: docente.escuela, ciclo: 1 } }));
   const folder = await json(await http.post("/api/admin/asignaciones", { headers: adminHeaders, data: { docente_id: docente.id, curso_id: course.id, semestre_id: semester.id, seccion: "A" } }));
-  const teacher = await json(await http.post("/api/auth/demo-login", { data: { rol: "docente" } }));
+  const teacher = await json(await http.post("/api/auth/login", { data: credentials("docente") }));
   const teacherHeaders = { Authorization: `Bearer ${teacher.access_token}` };
   const detail = () => http.get(`/api/carpetas/${folder.id}`, { headers: teacherHeaders }).then(json);
   let snapshot = await detail();
@@ -46,15 +47,6 @@ async function main() {
   }
   const errors = [];
   for (const target of [page, director]) target.on("pageerror", (error) => errors.push(error.message));
-  const login = async (target, role) => {
-    await target.goto(`${frontend}/login`);
-    await target.waitForLoadState("networkidle");
-    await target.locator('button[type="submit"]').waitFor();
-    await target.getByText("Entorno de demostración", { exact: true }).click();
-    await target.locator("#demo-role-select").selectOption(role);
-    await target.getByRole("button", { name: "Acceso de demostración", exact: true }).click();
-    await target.waitForURL(`**/${role === "revisor" ? "revisor" : "docente"}`);
-  };
   const waitForCycle = (target, state) => target.locator('[aria-label="Ciclo de entregas"]').getByText(state, { exact: true }).waitFor();
   const submit = async (name) => {
     await page.getByRole("button", { name, exact: true }).click();
@@ -82,14 +74,14 @@ async function main() {
     await director.getByRole("button", { name: "Confirmar dictamen", exact: true }).click();
   };
   try {
-    await login(page, "docente");
+    await loginAs(page, frontend, "docente");
     await page.goto(`${frontend}/docente/carpeta/${folder.id}?vista=entregas`);
     await submit("Enviar a revisión");
     await waitForCycle(page, "enviada");
     await page.getByRole("button", { name: "Documentación", exact: true }).click();
     assert(await page.locator('input[type="file"]').isDisabled());
     await page.getByRole("button", { name: "Entregas", exact: true }).click();
-    await login(director, "revisor");
+    await loginAs(director, frontend, "revisor");
     await director.goto(`${frontend}/revisor/carpeta/${folder.id}`);
     await director.getByRole("button", { name: "Marcar conforme" }).first().waitFor();
     await director.locator("textarea").first().fill("Precisar el contenido del sílabo.");

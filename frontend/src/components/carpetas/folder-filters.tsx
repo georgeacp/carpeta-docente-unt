@@ -32,9 +32,9 @@ export function FolderFilters({
   ];
 
   return (
-    <div className="mb-5 space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <label className="space-y-1 text-sm text-text-secondary">
+    <div className="space-y-2">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+        <label className="col-span-2 min-w-0 space-y-1 text-sm text-text-secondary sm:col-span-1">
           {t("modules.search")}
           <input
             type="search"
@@ -46,7 +46,7 @@ export function FolderFilters({
         <label className="space-y-1 text-sm text-text-secondary">
           {t("modules.semester")}
           <select
-            className={field}
+            className={field + " pr-9"}
             value={filters.get("semestre")}
             onChange={(e) => filters.set("semestre", e.target.value)}
           >
@@ -61,7 +61,7 @@ export function FolderFilters({
         <label className="space-y-1 text-sm text-text-secondary">
           {t("modules.state")}
           <select
-            className={field}
+            className={field + " pr-9"}
             value={filters.get("estado")}
             onChange={(e) => filters.set("estado", e.target.value)}
           >
@@ -83,7 +83,7 @@ export function FolderFilters({
             <label className="space-y-1 text-sm text-text-secondary">
               {t("modules.course")}
               <select
-                className={field}
+                className={field + " pr-9"}
                 value={filters.get("curso")}
                 onChange={(e) => filters.set("curso", e.target.value)}
               >
@@ -98,7 +98,7 @@ export function FolderFilters({
             <label className="space-y-1 text-sm text-text-secondary">
               {t("modules.teacher")}
               <select
-                className={field}
+                className={field + " pr-9"}
                 value={filters.get("docente")}
                 onChange={(e) => filters.set("docente", e.target.value)}
               >
@@ -113,9 +113,11 @@ export function FolderFilters({
           </>
         )}
       </div>
-      <Button appearance="outline" onPress={filters.clear}>
-        {t("modules.clear")}
-      </Button>
+      {filters.hasFilters && (
+        <Button size="xl" appearance="ghost" onPress={filters.clear}>
+          {t("modules.clear")}
+        </Button>
+      )}
     </div>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { AdminNavigation } from "./admin-navigation";
 import { GeneradorReporte } from "./generador-reporte";
 import { RequestError } from "@/components/common/request-error";
 import { useI18n } from "@/context/i18n-context";
@@ -18,7 +17,6 @@ export function ReportesAdmin() {
           {t("reportes.hint")}
         </p>
       </header>
-      <AdminNavigation section="reportes" />
       {error && <RequestError error={error} onRetry={reload} pending={loading} stale={!!data} />}
       {loading && !data && <p role="status" className="text-sm text-text-secondary">{t("reportes.loadingFilters")}</p>}
       {data && <GeneradorReporte opciones={data} />}

@@ -3,14 +3,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useNavigationGuard } from "@/context/navigation-guard";
 import { useRouter } from "next/navigation";
-import { apiDemoLogin, apiFetchUsuario, apiLogin, apiLogout, Usuario } from "@/lib/api";
+import { apiFetchUsuario, apiLogin, apiLogout, Usuario } from "@/lib/api";
 import { ApiError } from "@/lib/api-error";
 
 interface AuthContextType {
   usuario: Usuario | null;
   cargando: boolean;
   loginWithCredentials: (email: string, password: string) => Promise<void>;
-  loginWithDemoAccount: (rol: "docente" | "revisor" | "admin") => Promise<void>;
   logout: () => void;
   logoutAllSessions: () => Promise<boolean>;
   refreshUsuario: (signal?: AbortSignal) => Promise<void>;
@@ -57,14 +56,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loginWithCredentials = async (email: string, password: string) => {
     const res = await apiLogin(email, password);
-    localStorage.setItem("unt_jwt_token", res.access_token);
-    localStorage.setItem("unt_user", JSON.stringify(res.usuario));
-    setUsuario(res.usuario);
-    redirectByRole(res.usuario.rol);
-  };
-
-  const loginWithDemoAccount = async (rol: "docente" | "revisor" | "admin") => {
-    const res = await apiDemoLogin(rol);
     localStorage.setItem("unt_jwt_token", res.access_token);
     localStorage.setItem("unt_user", JSON.stringify(res.usuario));
     setUsuario(res.usuario);
@@ -140,7 +131,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         usuario,
         cargando,
         loginWithCredentials,
-        loginWithDemoAccount,
         logout,
         logoutAllSessions,
         refreshUsuario,

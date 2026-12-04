@@ -20,91 +20,44 @@ import { Label } from "@/components/tailgrids/core/label";
 import { Spinner } from "@/components/tailgrids/core/spinner";
 import { useAuth } from "@/context/auth-context";
 import { useI18n } from "@/context/i18n-context";
-import type { Usuario } from "@/lib/api";
-import { Envelope1, Eye, Locked3 } from "@tailgrids/icons";
+import { ChevronDown, Envelope1, Eye, EyeDisabled, Locked3 } from "@tailgrids/icons";
 import React, { useState } from "react";
 import { toast } from "sonner";
-import { EyeClose } from "../(with-layouts)/(forms)/form-elements/_components/icons";
-
-interface DemoAccount {
-  id: Usuario["rol"];
-  name: string;
-  email: string;
-  roleTitle: string;
-}
-
-const DEMO_ACCOUNTS = {
-  docente: {
-    id: "docente",
-    name: "Dr. Carlos Alcántara",
-    email: "docente@unitru.edu.pe",
-    roleTitle: "Docente Titular",
-  },
-  revisor: {
-    id: "revisor",
-    name: "Dr. Ricardo Guevara",
-    email: "revisor@unitru.edu.pe",
-    roleTitle: "Director de Escuela / Revisor",
-  },
-  admin: {
-    id: "admin",
-    name: "Ing. Roberto Mendoza",
-    email: "admin@unitru.edu.pe",
-    roleTitle: "Administrador Académico",
-  },
-} satisfies Record<Usuario["rol"], DemoAccount>;
 
 export default function LoginPage() {
-  const { loginWithCredentials, loginWithDemoAccount } = useAuth();
+  const { loginWithCredentials } = useAuth();
   const { t } = useI18n();
 
-  const [email, setEmail] = useState("docente@unitru.edu.pe");
-  const [password, setPassword] = useState("unt2026");
-
-  const [selectedDemoRole, setSelectedDemoRole] = useState<Usuario["rol"] | "">(
-    "docente",
-  );
-
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const handleRoleSelectChange = (roleKey: string) => {
-    const account = Object.values(DEMO_ACCOUNTS).find(
-      (account) => account.id === roleKey,
-    );
-
-    setSelectedDemoRole(account?.id ?? "");
-    setErrorMessage(null);
-
-    if (account) {
-      const acc = account;
-      setEmail(acc.email);
-      setPassword("unt2026");
-      toast.info(t("login.demoLoaded", { name: acc.name, email: acc.email }));
-    }
-  };
+  const [error, setError] = useState<{
+    message: string;
+    field?: "email" | "password";
+  } | null>(null);
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage(null);
+    if (loading) return;
+    setError(null);
 
     const cleanEmail = email.trim();
 
     if (!cleanEmail) {
-      setErrorMessage(t("login.errorEmptyEmail"));
+      setError({ field: "email", message: t("login.errorEmptyEmail") });
 
       return;
     }
 
-    if (!cleanEmail.endsWith("@unitru.edu.pe")) {
-      setErrorMessage(t("login.errorDomain"));
+    if (!cleanEmail.toLowerCase().endsWith("@unitru.edu.pe")) {
+      setError({ field: "email", message: t("login.errorDomain") });
 
       return;
     }
 
     if (!password.trim()) {
-      setErrorMessage(t("login.errorEmptyPassword"));
+      setError({ field: "password", message: t("login.errorEmptyPassword") });
 
       return;
     }
@@ -116,25 +69,7 @@ export default function LoginPage() {
       toast.success(t("login.success"));
     } catch (err) {
       const msg = err instanceof Error ? err.message : t("login.failed");
-      setErrorMessage(msg);
-      toast.error(msg);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDemoAccess = async () => {
-    setLoading(true);
-    setErrorMessage(null);
-
-    try {
-      const targetRole = selectedDemoRole || "docente";
-      await loginWithDemoAccount(targetRole);
-      toast.success(t("login.success"));
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : t("login.failed");
-      setErrorMessage(msg);
-      toast.error(msg);
+      setError({ message: msg });
     } finally {
       setLoading(false);
     }
@@ -158,15 +93,13 @@ export default function LoginPage() {
                 {t("login.welcomeSub")}
               </p>
             </div>
-            {errorMessage && (
-              <div className="mb-5" role="alert">
-                <Alert status="error" className="w-full">
-                  <AlertIndicator />
-                  <AlertContent>
-                    <AlertDescription>{errorMessage}</AlertDescription>
-                  </AlertContent>
-                </Alert>
-              </div>
+            {error && (
+              <Alert id="login-error" status="error" className="mb-5 w-full">
+                <AlertIndicator />
+                <AlertContent>
+                  <AlertDescription>{error.message}</AlertDescription>
+                </AlertContent>
+              </Alert>
             )}
             <form
               onSubmit={handleFormSubmit}
@@ -189,17 +122,18 @@ export default function LoginPage() {
                   </InputGroupAddon>
                   <InputGroupInput
                     id="email"
+                    aria-invalid={error?.field === "email" || undefined}
+                    aria-describedby={error?.field === "email" ? "login-error" : undefined}
                     type="email"
                     required
                     autoComplete="username"
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
-                      setErrorMessage(null);
-                      setSelectedDemoRole("");
+                      setError(null);
                     }}
                     placeholder={t("login.emailPlaceholder")}
-                    className="min-h-12 text-base text-text-primary sm:text-sm"
+                    className="min-h-12 text-base text-text-primary placeholder:text-text-secondary sm:text-sm"
                   />
                 </InputGroup>
               </div>
@@ -219,15 +153,16 @@ export default function LoginPage() {
                   </InputGroupAddon>
                   <InputGroupInput
                     id="password"
+                    aria-invalid={error?.field === "password" || undefined}
+                    aria-describedby={error?.field === "password" ? "login-error" : undefined}
                     type={showPassword ? "text" : "password"}
                     required
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
-                      setErrorMessage(null);
+                      setError(null);
                     }}
-                    placeholder="••••••••"
                     className="min-h-12 text-base text-text-primary sm:text-sm"
                   />
                   <InputGroupButton
@@ -242,9 +177,9 @@ export default function LoginPage() {
                     }
                   >
                     {showPassword ? (
-                      <EyeClose className="size-4" />
+                      <EyeDisabled aria-hidden="true" className="size-4" />
                     ) : (
-                      <Eye className="size-4" />
+                      <Eye aria-hidden="true" className="size-4" />
                     )}
                   </InputGroupButton>
                 </InputGroup>
@@ -265,46 +200,13 @@ export default function LoginPage() {
                   t("login.submit")
                 )}
               </Button>
-              <button
-                type="button"
-                onClick={() => toast.info(t("login.forgotPasswordHint"))}
-                className="block min-h-10 text-sm text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-              >
-                {t("login.forgotPassword")}
-              </button>
             </form>
-            <details className="group mt-6 border-t border-card-border pt-5">
-              <summary className="cursor-pointer rounded-sm text-sm font-medium text-text-secondary marker:text-icon-tertiary hover:text-text-primary">
-                {t("login.demoNotice")}
+            <details className="group mt-4 text-sm text-text-secondary">
+              <summary className="flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-sm hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
+                {t("login.forgotPassword")}
+                <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
               </summary>
-              <div className="pt-4">
-                <p className="mb-3 text-xs leading-5 text-text-tertiary">
-                  {t("login.demoHint")}
-                </p>
-                <label htmlFor="demo-role-select" className="sr-only">
-                  {t("login.demoLabel")}
-                </label>
-                <select
-                  id="demo-role-select"
-                  value={selectedDemoRole}
-                  onChange={(e) => handleRoleSelectChange(e.target.value)}
-                  className="min-h-11 w-full cursor-pointer rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary sm:text-sm"
-                >
-                  <option value="">{t("login.demoManual")}</option>
-                  <option value="docente">{t("login.demoDocente")}</option>
-                  <option value="revisor">{t("login.demoRevisor")}</option>
-                  <option value="admin">{t("login.demoAdmin")}</option>
-                </select>
-                <Button
-                  type="button"
-                  appearance="outline"
-                  isDisabled={loading}
-                  onPress={handleDemoAccess}
-                  className="mt-3 min-h-11 w-full"
-                >
-                  {t("login.googleSSO")}
-                </Button>
-              </div>
+              <p className="max-w-prose leading-6">{t("login.forgotPasswordHint")}</p>
             </details>
           </div>
         </div>
