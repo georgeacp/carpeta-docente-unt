@@ -178,7 +178,8 @@ function ConfigurationEditor({
   onSaved: (value: ConfiguracionCurso) => void;
 }) {
   const { t } = useI18n();
-  const [hitos, setHitos] = useState(initial.hitos);
+  const [baseline] = useState(initial);
+  const [hitos, setHitos] = useState(baseline.hitos);
   const state = useSubmission();
   const vigentes = new Set(initial.plantilla_ids ?? catalogo.plantillas.map((item) => item.id));
   const anteriores = new Set(initial.hitos.flatMap((hito) => hito.item_ids));
@@ -191,7 +192,7 @@ function ConfigurationEditor({
       onSubmit={(e) => {
         e.preventDefault();
         void state.run(async () =>
-          onSaved(await apiGuardarConfiguracion({ ...initial, hitos })),
+          onSaved(await apiGuardarConfiguracion({ ...baseline, hitos })),
         );
       }}
     >

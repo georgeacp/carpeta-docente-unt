@@ -39,8 +39,11 @@ export default function SecurityPage() {
 
   const handleRevokeAll = async () => {
     await sessionsState.run(async () => {
-      await logoutAllSessions();
-      toast.success("Se cerraron todas las sesiones activas de tu cuenta.");
+      if (await logoutAllSessions()) {
+        toast.success("Se cerraron todas las sesiones activas de tu cuenta.");
+      } else {
+        toast.error("No se pudo confirmar el cierre de todas las sesiones. Vuelve a iniciar sesión para intentarlo.");
+      }
     });
   };
 

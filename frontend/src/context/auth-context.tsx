@@ -12,7 +12,7 @@ interface AuthContextType {
   loginWithCredentials: (email: string, password: string) => Promise<void>;
   loginWithDemoAccount: (rol: "docente" | "revisor" | "admin") => Promise<void>;
   logout: () => void;
-  logoutAllSessions: () => Promise<void>;
+  logoutAllSessions: () => Promise<boolean>;
   refreshUsuario: (signal?: AbortSignal) => Promise<void>;
   updateSessionToken: (token: string, updatedUser?: Usuario) => void;
 }
@@ -79,16 +79,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   });
 
   const logoutAllSessions = async () => {
+    const token = localStorage.getItem("unt_jwt_token");
+    let revoked = true;
     try {
       await apiLogout();
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 401)) {
         throw error;
       }
+      revoked = false;
     }
     navigate(() => {
-      clearLocalSession();
+      if (localStorage.getItem("unt_jwt_token") === token) {
+        clearLocalSession();
+      }
     });
+    return revoked;
   };
 
   const updateSessionToken = useCallback((token: string, updatedUser?: Usuario) => {
