@@ -5,8 +5,7 @@ import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy.dialects.postgresql import insert as insert_postgresql
-from sqlalchemy.dialects.sqlite import insert as insert_sqlite
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.config import DEMO_PASSWORD, settings
@@ -41,14 +40,12 @@ def _token_store() -> str:
     return f"{database.ACTIVE_DB_ENGINE}:{database.ACTIVE_STORE_ID}:tv1"
 
 
-def validar_politica_contrasena(password: str, *, allow_demo: bool = False) -> None:
-    if not allow_demo and (len(password) < 12 or password.strip() in {"", DEMO_PASSWORD}):
+def validar_politica_contrasena(password: str) -> None:
+    if len(password) < 12 or password.strip() in {"", DEMO_PASSWORD}:
         raise HTTPException(
             status_code=400,
             detail="Indique una contraseña de al menos 12 caracteres que no sea la de demostración.",
         )
-    if allow_demo and not password:
-        raise HTTPException(status_code=400, detail="Indique una contraseña válida.")
     if len(password.encode("utf-8")) > 72:
         raise HTTPException(status_code=400, detail="La contraseña supera el tamaño permitido.")
 
@@ -59,10 +56,6 @@ def obtener_version_sesion(db: Session, usuario_id: int) -> int:
 
 
 def bloquear_usuario(db: Session, usuario_id: int) -> Optional[Usuario]:
-    if db.get_bind().dialect.name == "sqlite":
-        conexion = db.connection()
-        if not conexion.connection.driver_connection.in_transaction:
-            conexion.exec_driver_sql("BEGIN IMMEDIATE")
     return (
         db.query(Usuario)
         .filter(Usuario.id == usuario_id)
@@ -75,9 +68,8 @@ def bloquear_usuario(db: Session, usuario_id: int) -> Optional[Usuario]:
 def rotar_sesion_usuario(db: Session, usuario_id: int) -> int:
     ahora = datetime.now(timezone.utc)
     db.flush()
-    insertar = insert_sqlite if db.get_bind().dialect.name == "sqlite" else insert_postgresql
     # La inserción y el incremento bajo bloqueo forman una sola operación.
-    consulta = insertar(SesionUsuario).values(
+    consulta = insert(SesionUsuario).values(
         usuario_id=usuario_id, version_token=2, actualizada_en=ahora,
     ).on_conflict_do_update(
         index_elements=[SesionUsuario.usuario_id],
@@ -111,14 +103,11 @@ def get_current_user(
         payload = jwt.decode(
             token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
         )
-        auth_kind = payload.get("auth")
-        if auth_kind not in {"password", "demo"}:
+        if payload.get("auth") != "password" or payload.get("demo"):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Token inválido.",
             )
-        if (payload.get("demo") or auth_kind == "demo") and not settings.demo_enabled:
-            raise HTTPException(status_code=401, detail="El acceso de demostración está deshabilitado.")
         if payload.get("store") != _token_store():
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -145,7 +134,7 @@ def get_current_user(
         or not isinstance(token_version, int)
         or isinstance(token_version, bool)
         or token_version != obtener_version_sesion(db, user.id)
-        or (not settings.demo_enabled and usa_contrasena_demo(user.password_hash))
+        or usa_contrasena_demo(user.password_hash)
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

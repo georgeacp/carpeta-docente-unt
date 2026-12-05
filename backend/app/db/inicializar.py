@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app import ciclo
 from app.catalogo import inicializar_catalogo
 from app.core.security import get_password_hash, usa_contrasena_demo
-from app.db.database import ACTIVE_DB_ENGINE, SQLITE_FALLBACK, SessionLocal, inicializar_esquema
+from app.db.database import ACTIVE_DB_ENGINE, SessionLocal, inicializar_esquema
 from app.db.models import Usuario
 
 
@@ -16,9 +16,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--crear-admin", metavar="CORREO", help="Crear el primer administrador con este correo.")
     args = parser.parse_args()
-    if ACTIVE_DB_ENGINE == SQLITE_FALLBACK:
-        parser.error("PostgreSQL local no está disponible. Restablezca la conexión o configure SQLite explícitamente.")
-    inicializar_esquema()
+    try:
+        inicializar_esquema()
+    except RuntimeError as error:
+        parser.error(str(error))
     if args.crear_admin:
         email = args.crear_admin.strip().lower()
         if len(email) > 150 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):

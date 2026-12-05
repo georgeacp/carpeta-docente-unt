@@ -1,10 +1,7 @@
-import os
 import unittest
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
-
-os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
@@ -12,15 +9,16 @@ from fastapi.testclient import TestClient
 import jwt
 from sqlalchemy.orm import Session
 
+import test_ciclo as fixtures
+
 from app import ciclo, configuracion
 from app.core.config import DEMO_PASSWORD, settings
-from app.core.security import get_current_user, get_password_hash
+from app.core.security import create_access_token, get_current_user, get_password_hash
 from app.db import database
 from app.db.database import get_db
 from app.db.ciclo import CambioConfiguracion, ConfiguracionCurso, HitoEntrega
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Documento, Semestre
 from app.routers import admin, auth, carpetas, revision
-import test_ciclo as fixtures
 
 
 class ConfiguracionTest(unittest.TestCase):
@@ -68,74 +66,43 @@ class ConfiguracionTest(unittest.TestCase):
     def test_initial_password_preserves_spaces_used_to_log_in(self):
         email = "cuenta-qa@example.test"
         password = " frasebreve! "
-        with patch("app.core.config.settings.SEED_DEMO_DATA", False):
-            creada = self.client.post("/api/admin/usuarios", json={
-                "nombre": "Docente de prueba", "email": email, "password": password,
-            })
+        creada = self.client.post("/api/admin/usuarios", json={
+            "nombre": "Docente de prueba", "email": email, "password": password,
+        })
         self.assertEqual(creada.status_code, 200, creada.text)
         login = self.client.post("/api/auth/login", json={"email": email, "password": password})
         self.assertEqual(login.status_code, 200, login.text)
         sin_espacios = self.client.post("/api/auth/login", json={"email": email, "password": password.strip()})
         self.assertEqual(sin_espacios.status_code, 401)
 
-    def test_disabling_demo_revokes_default_credentials_and_demo_sessions(self):
+    def test_demo_credentials_and_sessions_cannot_access_postgresql(self):
         self.client.app.dependency_overrides.pop(get_current_user)
-        self.admin.email = "admin@unitru.edu.pe"
         self.admin.password_hash = get_password_hash(DEMO_PASSWORD)
         self.db.commit()
-        url = "/api/auth/login"
-        credenciales = {"email": self.admin.email, "password": DEMO_PASSWORD}
-        with patch("app.core.config.settings.SEED_DEMO_DATA", True):
-            anterior = self.client.post(url, json=credenciales)
-            self.assertEqual(anterior.status_code, 200)
-            demo = self.client.post("/api/auth/demo-login", json={"rol": "admin"})
-            self.assertEqual(demo.status_code, 200)
-        with patch("app.core.config.settings.SEED_DEMO_DATA", False):
-            self.assertEqual(self.client.post(url, json=credenciales).status_code, 401)
-            token = anterior.json()["access_token"]
-            self.assertEqual(self.client.get("/api/admin/reportes", headers={"Authorization": f"Bearer {token}"}).status_code, 401)
-            credenciales["password"] = "una clave institucional de prueba"
-            self.admin.password_hash = get_password_hash(credenciales["password"])
-            self.db.commit()
-            token_demo = demo.json()["access_token"]
-            self.assertEqual(self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token_demo}"}).status_code, 401)
-            self.assertEqual(self.client.post(url, json=credenciales).status_code, 200)
-
-    def test_demo_does_not_use_existing_administrator_accounts(self):
-        self.admin.email = "admin@unitru.edu.pe"
-        self.admin.password_hash = get_password_hash("una clave institucional de prueba")
-        self.db.commit()
-        for url in ("sqlite:///:memory:", "sqlite:///records.db", "postgresql://localhost/records"):
-            with self.subTest(database=url), patch("app.core.config.settings.DATABASE_URL", url):
-                response = self.client.post("/api/auth/demo-login", json={"rol": "admin"})
-                self.assertEqual(response.status_code, 404)
-                if url != "sqlite:///:memory:":
-                    self.assertIn("deshabilitado", response.json()["detail"])
-        self.admin.email = "other-admin@example.test"
-        self.admin.password_hash = get_password_hash(DEMO_PASSWORD)
-        self.db.commit()
+        login = "/api/auth/login"
+        credentials = {"email": self.admin.email, "password": DEMO_PASSWORD}
+        self.assertEqual(self.client.post(login, json=credentials).status_code, 401)
         self.assertEqual(self.client.post("/api/auth/demo-login", json={"rol": "admin"}).status_code, 404)
 
-    def test_disabling_demo_rejects_login_token_after_password_change(self):
-        self.client.app.dependency_overrides.pop(get_current_user)
-        self.admin.password_hash = get_password_hash(DEMO_PASSWORD)
+        claims = {"sub_id": self.admin.id, "email": self.admin.email, "rol": self.admin.rol}
+        previous_tokens = [
+            create_access_token(dict(claims, auth="demo")),
+            create_access_token(dict(claims, auth="password", demo=True)),
+            create_access_token(dict(claims, auth="password")),
+        ]
+        me = "/api/auth/me"
+        for token in previous_tokens:
+            self.assertEqual(self.client.get(me, headers={"Authorization": f"Bearer {token}"}).status_code, 401)
+
+        credentials["password"] = "una clave institucional de prueba"
+        self.admin.password_hash = get_password_hash(credentials["password"])
         self.db.commit()
-        login_url = "/api/auth/login"
-        me_url = "/api/auth/me"
-        with patch("app.core.config.settings.SEED_DEMO_DATA", True):
-            demo = self.client.post(login_url, json={"email": self.admin.email, "password": DEMO_PASSWORD})
-            self.assertEqual(demo.status_code, 200, demo.text)
-            demo_headers = {"Authorization": f"Bearer {demo.json()['access_token']}"}
-            password = "una clave institucional de prueba"
-            self.admin.password_hash = get_password_hash(password)
-            self.db.commit()
-            self.assertEqual(self.client.get(me_url, headers=demo_headers).status_code, 200)
-            regular = self.client.post(login_url, json={"email": self.admin.email, "password": password})
-            self.assertEqual(regular.status_code, 200, regular.text)
-            regular_headers = {"Authorization": f"Bearer {regular.json()['access_token']}"}
-        with patch("app.core.config.settings.SEED_DEMO_DATA", False):
-            self.assertEqual(self.client.get(me_url, headers=demo_headers).status_code, 401)
-            self.assertEqual(self.client.get(me_url, headers=regular_headers).status_code, 200)
+        for token in previous_tokens[:2]:
+            self.assertEqual(self.client.get(me, headers={"Authorization": f"Bearer {token}"}).status_code, 401)
+        regular = self.client.post(login, json=credentials)
+        self.assertEqual(regular.status_code, 200, regular.text)
+        headers = {"Authorization": f"Bearer {regular.json()['access_token']}"}
+        self.assertEqual(self.client.get(me, headers=headers).status_code, 200)
 
     def test_rejects_unmarked_legacy_tokens_from_older_issuer(self):
         self.client.app.dependency_overrides.pop(get_current_user)
@@ -169,7 +136,7 @@ class ConfiguracionTest(unittest.TestCase):
             with patch.object(database, "ACTIVE_STORE_ID", "otro-almacen"):
                 self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 401)
 
-        with patch.object(database, "ACTIVE_DB_ENGINE", database.SQLITE_FALLBACK):
+        with patch.object(database, "ACTIVE_DB_ENGINE", "PostgreSQL (Aiven)"):
             self.assertEqual(self.client.get("/api/auth/me", headers=headers).status_code, 401)
             self.assertEqual(self.client.get("/api/admin/reportes", headers=headers).status_code, 401)
 

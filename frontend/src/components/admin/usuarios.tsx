@@ -170,7 +170,6 @@ export function Usuarios({
           <ResetPasswordDialog
             key={reseteando.id}
             item={reseteando}
-            demoEnabled={catalogo.demo_enabled === true}
             onClose={() => setReseteando(null)}
             onSaved={() => {
               setReseteando(null);
@@ -321,12 +320,10 @@ function EditUsuarioDialog({
 
 function ResetPasswordDialog({
   item,
-  demoEnabled,
   onClose,
   onSaved,
 }: {
   item: Usuario;
-  demoEnabled: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -351,14 +348,14 @@ function ResetPasswordDialog({
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <div>
           <label htmlFor="reset-usr-password" className="mb-1 block text-sm font-medium text-text-secondary">
-            {demoEnabled ? "Nueva contraseña" : "Nueva contraseña (mínimo 12 caracteres)"}
+            Nueva contraseña (mínimo 12 caracteres)
           </label>
           <input
             id="reset-usr-password"
             type="password"
             autoComplete="new-password"
             required
-            minLength={demoEnabled ? 1 : 12}
+            minLength={12}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className={inputClass}

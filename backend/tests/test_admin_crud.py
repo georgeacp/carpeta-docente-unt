@@ -1,12 +1,11 @@
-import os
 import unittest
 from datetime import date, datetime, timedelta
-
-os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
+
+import test_ciclo as fixtures
 
 from app import ciclo
 from app.core.config import settings
@@ -14,7 +13,6 @@ from app.core.security import create_access_token, get_current_user, get_passwor
 from app.db.database import get_db
 from app.db.models import Asignacion, Carpeta, Curso, FormatoOficial, PlantillaSeccion, Semestre, Usuario
 from app.routers import admin, auth
-import test_ciclo as fixtures
 
 
 class AdminCrudTest(unittest.TestCase):

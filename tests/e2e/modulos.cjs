@@ -1,8 +1,9 @@
-// Solo instancia principal y backend ficticio en memoria.
+// Solo instancia principal y backend ficticio.
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { chromium, request } = require("../../frontend/node_modules/playwright");
+const { assertVisualBackend, credentials } = require("./fixtures/visual-login.cjs");
 
 async function main() {
   const frontend = process.env.CICLO_QA_FRONTEND;
@@ -18,9 +19,12 @@ async function main() {
     assert(response.ok(), `${response.status()}: ${await response.text()}`);
     return response.json();
   };
-  assert.equal((await json(await http.get("/api/health"))).mode, "fictitious-visual-qa");
+  await assertVisualBackend(http, backend);
+  await assertVisualBackend(http, frontend);
   const sessions = {};
-  for (const rol of ["admin", "docente", "revisor"]) sessions[rol] = await json(await http.post("/api/auth/demo-login", { data: { rol } }));
+  for (const rol of ["admin", "docente", "revisor"]) {
+    sessions[rol] = await json(await http.post("/api/auth/login", { data: credentials(rol) }));
+  }
   const headers = { Authorization: `Bearer ${sessions.admin.access_token}` };
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });

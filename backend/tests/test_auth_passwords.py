@@ -1,24 +1,19 @@
 from concurrent.futures import ThreadPoolExecutor
-from tempfile import TemporaryDirectory
 from threading import Barrier
-import os
 import unittest
-
-os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-from app.core.config import DEMO_PASSWORD
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+import test_ciclo as fixtures
+from postgres_test import postgres_schema
+
+from app.core.config import DEMO_PASSWORD
 from app.core.security import get_password_hash, obtener_version_sesion, rotar_sesion_usuario
-from app.db.base import Base
 from app.db.models import Usuario
 from app.db.database import get_db
 from app.routers import auth
-import test_ciclo as fixtures
 
 
 class AuthPasswordsTest(unittest.TestCase):
@@ -87,9 +82,7 @@ class AuthPasswordsTest(unittest.TestCase):
         self.assertEqual(self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token3}"}).status_code, 401)
 
     def test_concurrent_rotations_increment_even_when_session_row_is_missing(self):
-        with TemporaryDirectory() as root:
-            engine = create_engine(f"sqlite:///{root}/rotaciones.db")
-            Base.metadata.create_all(engine)
+        with postgres_schema() as engine:
             with Session(engine) as db:
                 usuario = Usuario(nombre="QA", email="rotacion@example.test", password_hash="test")
                 db.add(usuario)
@@ -111,7 +104,6 @@ class AuthPasswordsTest(unittest.TestCase):
                     self.assertEqual(sorted(tarea.result(timeout=10) for tarea in tareas), versiones)
             with Session(engine) as db:
                 self.assertEqual(obtener_version_sesion(db, usuario_id), 5)
-            engine.dispose()
 
     def test_token_store_namespace_and_stale_token_cannot_overwrite_admin_reset(self):
         import jwt as pyjwt

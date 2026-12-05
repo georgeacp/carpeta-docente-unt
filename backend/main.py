@@ -7,7 +7,6 @@ from app.catalogo import inicializar_catalogo
 
 from app.core.config import settings
 from app.db.database import ACTIVE_DB_ENGINE, SessionLocal, inicializar_esquema
-from app.db.seed import seed_initial_data
 from app.routers import admin, auth, carpetas, revision
 
 
@@ -15,8 +14,6 @@ from app.routers import admin, auth, carpetas, revision
 async def lifespan(app: FastAPI):
     inicializar_esquema()
     with SessionLocal() as db:
-        if settings.demo_enabled:
-            seed_initial_data(db)
         inicializar_catalogo(db)
         ciclo.inicializar(db)
     yield

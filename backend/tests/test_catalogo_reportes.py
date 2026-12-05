@@ -3,20 +3,19 @@ from io import BytesIO
 import unittest
 
 from openpyxl import load_workbook
-from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
+
+import test_ciclo as fixtures
+from postgres_test import postgres_schema
 
 from app import ciclo, configuracion, reportes
 from app.catalogo import FORMATOS, SECCIONES_UNT, inicializar_catalogo
-from app.db.base import Base
 from app.db.ciclo import CambioConfiguracion, ConfiguracionCurso, HitoEntrega, RequisitoHito
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Curso, PlantillaSeccion, Semestre, Usuario
-from app.db.seed import crear_carpeta_para_asignacion, seed_initial_data
+from app.db.seed import crear_carpeta_para_asignacion
 from app.db.serializers import serialize_carpeta_detail
 from app.descargas_reportes import HOJA_TEXTO_COMPLETO, MAX_CELDA_EXCEL, excel, ficha_pdf
 from app.routers.admin import ConfigurarCursoRequest
-import test_ciclo as fixtures
 
 
 class CatalogoReportesTest(unittest.TestCase):
@@ -197,11 +196,7 @@ class CatalogoReportesTest(unittest.TestCase):
         self.assertEqual(actualizada.resumen["Carpetas"], 3)
 
     def test_inicializar_catalogo_habilita_otros_semestres_sin_usuarios_demo(self):
-        engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-        event.listen(engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"))
-        self.addCleanup(engine.dispose)
-        Base.metadata.create_all(engine)
-        with Session(engine) as db:
+        with postgres_schema() as engine, Session(engine) as db:
             for _ in range(2):
                 inicializar_catalogo(db)
             db.commit()
@@ -232,16 +227,6 @@ class CatalogoReportesTest(unittest.TestCase):
             self.assertEqual([s.plantilla.nombre for s in carpeta_futuro.secciones], [item["nombre"] for item in SECCIONES_UNT])
             self.assertEqual([s.plantilla.nombre for s in carpeta_oficial.secciones], [formato[1] for formato in FORMATOS])
             self.assertEqual(len(configuracion.consultar(db, curso.id, sem_futuro.id)["plantilla_ids"]), len(SECCIONES_UNT))
-
-        # Verificar que seed_initial_data tras inicializar_catalogo no duplica SECCIONES_UNT.
-        engine_seed = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-        self.addCleanup(engine_seed.dispose)
-        Base.metadata.create_all(engine_seed)
-        with Session(engine_seed) as db:
-            inicializar_catalogo(db)
-            db.commit()
-            seed_initial_data(db)
-            self.assertEqual(db.query(PlantillaSeccion).filter(~PlantillaSeccion.formato_oficial.has()).count(), len(SECCIONES_UNT))
 
     def test_exportacion_sanea_caracteres_de_control_y_conserva_observaciones_extensas(self):
         normal = reportes.Reporte(

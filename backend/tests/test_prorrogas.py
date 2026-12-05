@@ -1,12 +1,11 @@
-import os
 import unittest
 from datetime import datetime, timedelta, timezone
-
-os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
+
+import test_ciclo as fixtures
 
 from app import ciclo, prorrogas, reportes
 from app.core.security import get_current_user, get_password_hash
@@ -14,7 +13,6 @@ from app.db.database import get_db
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Curso, PlantillaSeccion, Usuario
 from app.db.serializers import serialize_carpeta_summary
 from app.routers import admin, carpetas, revision
-import test_ciclo as fixtures
 
 
 class ProrrogasTest(unittest.TestCase):

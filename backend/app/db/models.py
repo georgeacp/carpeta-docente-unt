@@ -15,7 +15,8 @@ from app.db.base import Base
 
 
 def utc_now():
-    return datetime.now(timezone.utc)
+    # The legacy timestamp columns store UTC without a timezone.
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class Usuario(Base):

@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from app import configuracion, descargas_reportes, prorrogas, reportes
 from app.catalogo import SEMESTRE_OFICIAL, bloquear_escrituras_catalogo
 from app.ciclo import inicializar_carpeta
-from app.core.config import DEMO_PASSWORD, settings
 from app.core.security import (
     bloquear_usuario,
     get_password_hash,
@@ -31,6 +30,7 @@ from app.db.models import (
     PlantillaSeccion,
     Semestre,
     Usuario,
+    utc_now,
 )
 from app.db.seed import crear_carpeta_para_asignacion
 from app.db.serializers import serialize_carpeta_summary
@@ -182,7 +182,6 @@ def obtener_catalogo_completo(
     )
 
     return {
-        "demo_enabled": settings.demo_enabled,
         "semestres": [
             {
                 "id": s.id,
@@ -251,7 +250,7 @@ def crear_semestre(
         nombre=payload.nombre.strip(),
         inicio=payload.inicio,
         fin=payload.fin,
-        fecha_limite=payload.fecha_limite,
+        fecha_limite=payload.fecha_limite.replace(tzinfo=None),
         activo=payload.activo,
     )
     db.add(nuevo)
@@ -332,7 +331,7 @@ def actualizar_semestre(
     semestre.nombre = nombre_clean
     semestre.inicio = payload.inicio
     semestre.fin = payload.fin
-    semestre.fecha_limite = payload.fecha_limite
+    semestre.fecha_limite = payload.fecha_limite.replace(tzinfo=None)
     semestre.activo = payload.activo
     db.commit()
     db.refresh(semestre)
@@ -409,12 +408,11 @@ def crear_usuario(
     if db.query(Usuario).filter(Usuario.email == email_clean).first():
         raise HTTPException(status_code=400, detail="El correo institucional ya se encuentra registrado.")
 
-    password = payload.password or (DEMO_PASSWORD if settings.demo_enabled else "")
-    validar_politica_contrasena(password, allow_demo=settings.demo_enabled)
+    validar_politica_contrasena(payload.password)
     nuevo = Usuario(
         nombre=payload.nombre.strip(),
         email=email_clean,
-        password_hash=get_password_hash(password),
+        password_hash=get_password_hash(payload.password),
         rol=payload.rol,
         escuela=payload.escuela,
         categoria=payload.categoria,
@@ -532,7 +530,7 @@ def restablecer_contrasena_usuario(
     current_user: Usuario = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
-    validar_politica_contrasena(payload.password, allow_demo=settings.demo_enabled)
+    validar_politica_contrasena(payload.password)
     usuario = bloquear_usuario(db, usuario_id)
     if usuario is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado.")
@@ -656,7 +654,7 @@ def actualizar_asignacion(
     seccion_anterior = asignacion.seccion
     asignacion.docente_id = payload.docente_id
     asignacion.seccion = seccion_clean
-    asignacion.carpeta.ultima_actualizacion = datetime.now(timezone.utc)
+    asignacion.carpeta.ultima_actualizacion = utc_now()
     if control is not None:
         control.version += 1
     db.add(
