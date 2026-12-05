@@ -1,15 +1,18 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const Module = require('node:module');
 const ts = require('../frontend/node_modules/typescript');
+
+require.extensions['.ts'] = function compileTs(moduleRef, filename) {
+  const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
+  });
+  moduleRef._compile(compiled.outputText, filename);
+};
 
 function load(relative) {
   const file = path.resolve(__dirname, '../frontend/src', relative);
-  const compiled = ts.transpileModule(fs.readFileSync(file, 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}});
-  const loaded = new Module(file);
-  loaded._compile(compiled.outputText, file);
-  return loaded.exports;
+  return require(file);
 }
 
 const {academicDeadline, validateSemester, formatAcademicDeadline, addMonthsIso, suggestSemesterName, plazoVigentePorHito} = load('lib/academic-dates.ts');
@@ -44,4 +47,20 @@ assert.equal(apiProblem(new ApiError(null,'Offline')).retry,true);
 const {getTranslation} = load('lib/i18n/translations.ts');
 assert.equal(getTranslation('es','docente.foldersCount',{count:1}),'1 carpeta');
 assert.equal(getTranslation('en','revisor.results',{count:1}),'1 result');
-console.log('PASS valores: plazos, hora de Perú, errores legibles y tamaños documentales');
+assert.equal(getTranslation('es','modules.configuracion'),'Hitos y plazos');
+assert.equal(getTranslation('en','modules.configuracion'),'Milestones and deadlines');
+assert.equal(getTranslation('es','modules.formatos'),'Formatos');
+assert.equal(getTranslation('en','modules.formatos'),'Format templates');
+const api = load('lib/api.ts');
+assert.equal(typeof api.tipoVistaPrevia, 'function');
+assert.equal(api.tipoVistaPrevia('silabo.pdf'), 'pdf');
+assert.equal(api.tipoVistaPrevia('SILABO.PDF'), 'pdf');
+assert.equal(api.tipoVistaPrevia('evidencia.png'), 'image');
+assert.equal(api.tipoVistaPrevia('foto.jpg'), 'image');
+assert.equal(api.tipoVistaPrevia('captura.JPEG'), 'image');
+assert.equal(api.tipoVistaPrevia('formato.docx'), null);
+assert.equal(api.tipoVistaPrevia('registro.xlsx'), null);
+assert.equal(api.tipoVistaPrevia('presentacion.pptx'), null);
+assert.equal(api.tipoVistaPrevia('sin_extension'), null);
+assert.equal(api.tipoVistaPrevia(''), null);
+console.log('PASS valores: plazos, hora de Perú, errores legibles, traducciones y vista previa');

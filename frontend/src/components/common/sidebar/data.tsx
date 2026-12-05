@@ -1,6 +1,6 @@
 import React from "react";
 import {
-  BarChart2, Book4, Calendar, DashboardSquare1, Envelope1, FileTextMultiple,
+  BarChart2, Book4, Calendar, Copy1, DashboardSquare1, Envelope1, FileText, FileTextMultiple,
   Folder1, FolderPlus, Home, SlidersDoubleHorizontal, TrendUp2, UserCircle1, UserMultiple1,
 } from "@tailgrids/icons";
 
@@ -10,6 +10,7 @@ const adminSections = {
   semestres: Calendar,
   asignaciones: FolderPlus,
   plantillas: FileTextMultiple,
+  formatos: Copy1,
   configuracion: SlidersDoubleHorizontal,
   reportes: BarChart2,
 };
@@ -46,6 +47,12 @@ export function getNavDataByRole(
             title: tr("nav.myFoldersAndCourses", "Mis Carpetas y Cursos"),
             url: "/docente",
             icon: <Folder1 size={20} aria-hidden="true" focusable="false" />,
+            items: [],
+          },
+          {
+            title: tr("modules.formatos", "Formatos"),
+            url: "/formatos",
+            icon: <FileText size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
         ],
@@ -85,6 +92,12 @@ export function getNavDataByRole(
             title: tr("modules.myFolders", "Mis carpetas"),
             url: "/docente",
             icon: <Folder1 size={20} aria-hidden="true" focusable="false" />,
+            items: [],
+          },
+          {
+            title: tr("modules.formatos", "Formatos"),
+            url: "/formatos",
+            icon: <FileText size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
         ],

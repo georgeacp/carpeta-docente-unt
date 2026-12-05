@@ -5,7 +5,7 @@ import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use
 import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { ApiError } from "@/lib/api-error";
 import { CicloCarpeta } from "@/components/carpetas/ciclo-carpeta";
-import { DescargaDocumento } from "@/components/carpetas/descarga-documento";
+import { AccionesDocumento } from "@/components/carpetas/visor-documento";
 
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -27,8 +27,10 @@ import {
 } from "@/components/tailgrids/core/table";
 import {
   apiFetchCarpetaDetalle,
+  apiFetchFormatos,
   apiSubirDocumento,
   CarpetaDetail,
+  FormatoDescargable,
   SeccionCarpeta,
 } from "@/lib/api";
 import { formatAcademicDeadline } from "@/lib/academic-dates";
@@ -93,6 +95,16 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
     loading,
     reload,
   } = useInstitutionalQuery<CarpetaDetail>(["docente-folder", carpetaId], load);
+
+  const { data: formatos } = useInstitutionalQuery<FormatoDescargable[]>(
+    ["formatos"],
+    (signal) =>
+      apiFetchFormatos(undefined, signal).catch((cause) => {
+        if (signal?.aborted) throw cause;
+        return [] as FormatoDescargable[];
+      }),
+    60_000,
+  );
 
   const invalidate = useInstitutionalInvalidation();
   const setCarpeta = (updated: CarpetaDetail) => {
@@ -173,6 +185,12 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   const soloConsulta = seccionActiva?.historica && !carpeta.ciclo?.hitos.some(
     (hito) => hito.codigo !== "cierre" && hito.item_ids.includes(seccionActiva.plantilla.id),
   );
+  const formatosSeccion =
+    !soloConsulta && seccionActiva
+      ? (formatos ?? []).filter(
+          (fmt) => fmt.plantilla_id === seccionActiva.plantilla.id,
+        )
+      : [];
 
   const formatosPermitidos =
     (seccionActiva?.plantilla.tipos_permitidos ?? "pdf,docx,xlsx")
@@ -442,6 +460,57 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                     </div>
                   ))}
 
+                {formatosSeccion.length > 0 && (
+                  <div className="space-y-2.5 rounded-xl border border-card-border bg-background-gray-primary p-4">
+                    <div>
+                      <h3 className="text-sm font-semibold text-text-primary">
+                        {t("formatos.referenceTitle")}
+                      </h3>
+                      <p className="text-xs text-text-secondary">
+                        {t("formatos.referenceHint")}
+                      </p>
+                    </div>
+                    <ul className="divide-y divide-card-border">
+                      {formatosSeccion.map((fmt) => (
+                        <li
+                          key={fmt.id}
+                          className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-1"
+                        >
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-medium text-text-primary">
+                                {fmt.titulo}
+                              </span>
+                              <Badge color="gray" size="sm">
+                                {fmt.extension.toUpperCase()}
+                              </Badge>
+                              {fmt.archivo_vacio && (
+                                <Badge color="warning" size="sm">
+                                  {t("formatos.blankBadge")}
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="break-words text-xs text-text-tertiary">
+                              {fmt.nombre_archivo} · {formatFileSize(fmt.tamano_mb)}
+                            </p>
+                            {fmt.archivo_vacio && (
+                              <p className="text-xs text-badge-warning-text">
+                                {t("formatos.blankHint")}
+                              </p>
+                            )}
+                          </div>
+                          <AccionesDocumento
+                            nombre={fmt.nombre_archivo}
+                            origen={{ tipo: "formato", id: fmt.id }}
+                            archivoVacio={fmt.archivo_vacio}
+                            previsualizable={fmt.previsualizable}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
                 {/* Zona Interactiva de Subida y Versionado (RF5) */}
                 {soloConsulta ? (
                   <p className="text-sm text-text-secondary">Este formato se conserva para consulta. Cargue la evidencia en un formato vigente.</p>
@@ -506,7 +575,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                           <TableHead>Tamaño</TableHead>
                           <TableHead>Fecha de carga</TableHead>
                           <TableHead className="text-right">
-                            Descargar
+                            Acciones
                           </TableHead>
                         </TableRow>
                       </TableHeader>
@@ -532,9 +601,9 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                               {formatAcademicDeadline(doc.fecha) + " (Perú)"}
                             </TableCell>
                             <TableCell className="text-right">
-                              <DescargaDocumento
-                                documentoId={doc.id}
+                              <AccionesDocumento
                                 nombre={doc.nombre}
+                                origen={{ tipo: "documento", id: doc.id }}
                               />
                             </TableCell>
                           </TableRow>

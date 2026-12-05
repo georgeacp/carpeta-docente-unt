@@ -16,7 +16,8 @@ from app.core.config import settings
 from app.core.security import get_password_hash
 from app.db.database import get_db
 from app.db.models import Usuario
-from app.routers import admin, auth, carpetas, revision
+from app.formatos import importar_formatos_locales
+from app.routers import admin, auth, carpetas, formatos, revision
 
 
 VISUAL_QA_PASSWORD = "qa-visual-fixture-2026"
@@ -37,6 +38,7 @@ async def lifespan(app):
         fixture.docente.password_hash = fixture.director.password_hash = password_hash
         fixture.db.add(Usuario(nombre="QA Administración ficticia", email="admin@unitru.edu.pe", password_hash=password_hash, rol="admin", escuela="Sistemas"))
         fixture.db.commit()
+        importar_formatos_locales(fixture.db, storage=fixture.root)
         fixture.completar(fixture.hitos[0])
         fixture.enviar()
 
@@ -53,7 +55,7 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
-for router in [auth.router, carpetas.router, revision.router, admin.router]:
+for router in [auth.router, carpetas.router, revision.router, admin.router, formatos.router, formatos.admin_router]:
     app.include_router(router)
 
 
