@@ -105,12 +105,20 @@ arranque del backend.
 
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:c949b75423ceaad2482eaad543d7d01c8e9ae5bd422ee3d5a7cd9ca4134a6b71 -->
+<!-- coderabbit-ai-generated-section:v1:d0bd777de3425baa7a5f1825f9fc8827d38656be05b8c1fd4712b04cf906eb44 -->
 
 Detén las escrituras en SQLite antes de copiar los datos y registra el momento
 del cambio. Si necesitas revertir a una versión compatible con SQLite, detén
 primero las escrituras en PostgreSQL y reconcilia las cuentas, los cambios de
 rol y los registros creados o modificados desde el cambio.
+
+Copia desde el almacenamiento de PostgreSQL al `UPLOAD_DIR` de la versión
+restaurada los archivos guardados mediante `ciclo.cargar` y referenciados por
+los registros `Documento` conservados en SQLite, incluidas las versiones
+históricas. Conserva las rutas relativas indicadas en `Documento.ruta`. Si ambas
+versiones usan el mismo almacenamiento, comprueba los archivos allí. Antes de
+reabrir el acceso, verifica que cada archivo referenciado esté disponible y sea
+legible en su ruta correspondiente.
 
 Incluye las bajas físicas de `DELETE /asignaciones/{asignacion_id}`. Compara las
 asignaciones migradas con las que quedan en PostgreSQL al detener las escrituras,
