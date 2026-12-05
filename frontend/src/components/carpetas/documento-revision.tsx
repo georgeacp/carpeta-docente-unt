@@ -5,11 +5,16 @@ import { toast } from "sonner";
 import { Button } from "@/components/tailgrids/core/button";
 import { Badge } from "@/components/tailgrids/core/badge";
 import {
+  apiDescargarDocumento,
   apiEvaluarDocumento,
   CarpetaDetail,
   DocumentoEntrega,
 } from "@/lib/api";
-import { DescargaDocumento } from "./descarga-documento";
+import {
+  AccionesDocumento,
+  VisorDocumentoInline,
+  VisorDocumentoModal,
+} from "./visor-documento";
 
 interface DocumentoRevisionProps {
   documento: DocumentoEntrega;
@@ -34,6 +39,7 @@ export function DocumentoRevision({
   const locked = useRef(false);
   const [saveError, setSaveError] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
 
   const guardar = async (dictamen: "aprobado" | "observado") => {
     if (locked.current) return;
@@ -96,11 +102,34 @@ export function DocumentoRevision({
                 : "Pendiente de evaluación"}
           </Badge>
         </div>
-        <DescargaDocumento
-          documentoId={documento.documento_id}
-          nombre={documento.nombre}
-        />
+        {!editable && (
+          <AccionesDocumento
+            nombre={documento.nombre}
+            origen={{ tipo: "documento", id: documento.documento_id }}
+          />
+        )}
       </div>
+      {editable && (
+        <>
+          <VisorDocumentoInline
+            nombre={documento.nombre}
+            origen={{ tipo: "documento", id: documento.documento_id }}
+            onDescargar={() =>
+              apiDescargarDocumento(documento.documento_id, documento.nombre)
+            }
+            onAmpliar={() => setModalOpen(true)}
+          />
+          <VisorDocumentoModal
+            isOpen={modalOpen}
+            onOpenChange={setModalOpen}
+            nombre={documento.nombre}
+            origen={{ tipo: "documento", id: documento.documento_id }}
+            onDescargar={() =>
+              apiDescargarDocumento(documento.documento_id, documento.nombre)
+            }
+          />
+        </>
+      )}
       {documento.comentario && (
         <p className="whitespace-pre-wrap break-words text-sm text-text-secondary">
           {documento.comentario}

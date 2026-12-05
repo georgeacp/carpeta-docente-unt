@@ -6,7 +6,7 @@ import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use
 import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { ApiError } from "@/lib/api-error";
 import { CicloCarpeta } from "@/components/carpetas/ciclo-carpeta";
-import { DescargaDocumento } from "@/components/carpetas/descarga-documento";
+import { AccionesDocumento } from "@/components/carpetas/visor-documento";
 
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -305,7 +305,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                         <TableHead>Tamaño</TableHead>
                         <TableHead>Fecha de carga</TableHead>
                         <TableHead className="text-right">
-                          Descargar
+                          Acciones
                         </TableHead>
                       </TableRow>
                     </TableHeader>
@@ -331,9 +331,9 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                             {formatAcademicDeadline(d.fecha) + " (Perú)"}
                           </TableCell>
                           <TableCell className="text-right">
-                            <DescargaDocumento
-                              documentoId={d.id}
+                            <AccionesDocumento
                               nombre={d.nombre}
+                              origen={{ tipo: "documento", id: d.id }}
                             />
                           </TableCell>
                         </TableRow>

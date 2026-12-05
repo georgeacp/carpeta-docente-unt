@@ -186,3 +186,22 @@ class HistorialAccion(Base):
 
     carpeta = relationship("Carpeta", back_populates="historial")
     usuario = relationship("Usuario")
+
+
+class FormatoDescargable(Base):
+    __tablename__ = "formatos_descargables"
+
+    id = Column(Integer, primary_key=True, index=True)
+    titulo = Column(String(200), nullable=False)
+    descripcion = Column(Text, nullable=True)
+    plantilla_id = Column(Integer, ForeignKey("plantilla_secciones.id", ondelete="SET NULL"), nullable=True, index=True)
+    nombre_archivo = Column(String(255), nullable=False)
+    ruta = Column(String(500), nullable=False)
+    extension = Column(String(20), nullable=False)
+    tamano_mb = Column(Float, nullable=False, default=0.0)
+    subido_por = Column(Integer, ForeignKey("usuarios.id"), nullable=False, index=True)
+    fecha_creacion = Column(DateTime, default=utc_now)
+    fecha_actualizacion = Column(DateTime, default=utc_now, onupdate=utc_now)
+
+    plantilla = relationship("PlantillaSeccion")
+    autor = relationship("Usuario")
