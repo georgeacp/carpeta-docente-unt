@@ -20,7 +20,10 @@ async function main() {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const screenshot = (name) => page.screenshot({ path: path.join(artifacts, `${name}.png`), fullPage: true, caret: "initial" });
-  const noOverflow = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Desbordamiento: ${page.url()}`);
+  const noOverflow = async () => {
+    await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 1000 }).catch(() => {});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Desbordamiento: ${page.url()}`);
+  };
   const login = async (role) => {
     await loginAs(page, base, role);
     if (role === "admin") {
