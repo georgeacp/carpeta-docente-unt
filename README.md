@@ -103,11 +103,26 @@ SQLite y verifica en PostgreSQL las cuentas, sus roles y los registros de la
 aplicación antes de redirigir el tráfico. El endpoint de salud comprueba el
 arranque del backend.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:c949b75423ceaad2482eaad543d7d01c8e9ae5bd422ee3d5a7cd9ca4134a6b71 -->
+
 Detén las escrituras en SQLite antes de copiar los datos y registra el momento
 del cambio. Si necesitas revertir a una versión compatible con SQLite, detén
 primero las escrituras en PostgreSQL y reconcilia las cuentas, los cambios de
-rol y los registros creados o modificados desde el cambio antes de reabrir el
-acceso.
+rol y los registros creados o modificados desde el cambio.
+
+Incluye las bajas físicas de `DELETE /asignaciones/{asignacion_id}`. Compara las
+asignaciones migradas con las que quedan en PostgreSQL al detener las escrituras,
+usando la correspondencia de IDs de la migración si se reasignaron. Para cada
+baja confirmada, localiza su carpeta en SQLite mediante `carpetas.asignacion_id`.
+En una misma transacción en SQLite, elimina primero sus filas de
+`ciclos_carpeta` por `carpeta_id`, luego los demás registros dependientes y la
+carpeta, y por último la fila de `asignaciones`. Si no tenía carpeta, elimina
+solo la asignación. Antes de reabrir el acceso, verifica que ni las asignaciones
+eliminadas ni los ciclos de sus carpetas sigan presentes en SQLite.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### Ejecutar las pruebas del backend
 
