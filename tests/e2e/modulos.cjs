@@ -61,16 +61,26 @@ async function main() {
     await page.getByRole("heading", { name: "Administración académica", exact: true }).waitFor();
     await page.getByText("Con carpeta docente generada", { exact: true }).waitFor();
     await capture("admin-resumen");
-    for (const route of ["usuarios", "cursos", "semestres", "asignaciones", "plantillas"]) {
+    const creationActions = {
+      usuarios: "Nuevo usuario",
+      cursos: "Nuevo curso",
+      semestres: "Nuevo semestre",
+      asignaciones: "Nueva asignación",
+      plantillas: "Nuevo ítem documental",
+    };
+    for (const [route, action] of Object.entries(creationActions)) {
       await page.goto(`${frontend}/admin/${route}`);
-      await page.locator("form").waitFor();
+      await page.getByRole("button", { name: action, exact: true }).click();
+      await page.getByRole("dialog", { name: action, exact: true }).locator("form").waitFor();
       await capture(`admin-${route}`);
     }
     const code = `QA-MOD-${Date.now()}`;
     await page.goto(`${frontend}/admin/cursos`);
-    await page.locator("#admin-curCodigo").fill(code);
-    await page.locator("#admin-curNombre").fill("Curso ficticio de módulos");
-    await page.getByRole("button", { name: "Guardar Curso", exact: true }).click();
+    await page.getByRole("button", { name: creationActions.cursos, exact: true }).click();
+    const courseForm = page.getByRole("dialog", { name: creationActions.cursos, exact: true });
+    await courseForm.locator("#admin-curCodigo").fill(code);
+    await courseForm.locator("#admin-curNombre").fill("Curso ficticio de módulos");
+    await courseForm.getByRole("button", { name: "Guardar curso", exact: true }).click();
     await page.getByText(code, { exact: true }).waitFor();
     const catalog = await json(await http.get("/api/admin/catalogo", { headers }));
     const course = catalog.cursos.find(c => c.codigo === code);

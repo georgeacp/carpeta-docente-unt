@@ -82,7 +82,9 @@ class ConfiguracionTest(unittest.TestCase):
         login = "/api/auth/login"
         credentials = {"email": self.admin.email, "password": DEMO_PASSWORD}
         self.assertEqual(self.client.post(login, json=credentials).status_code, 401)
-        self.assertEqual(self.client.post("/api/auth/demo-login", json={"rol": "admin"}).status_code, 404)
+        demo_route = "/api/auth/demo-login"
+        self.assertEqual(self.client.post(demo_route, json={"rol": "admin"}).status_code, 404)
+        self.assertNotIn(demo_route, self.client.app.openapi()["paths"])
 
         claims = {"sub_id": self.admin.id, "email": self.admin.email, "rol": self.admin.rol}
         previous_tokens = [

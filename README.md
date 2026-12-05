@@ -95,11 +95,26 @@ restaurar un respaldo, vuelve a aplicar los cambios posteriores de contraseñas,
 roles y estado de cuentas. Si existen prórrogas vigentes, conserva una versión
 que las haga cumplir para recibir entregas.
 
+### Pasar una instalación existente de SQLite a PostgreSQL
+
+El arranque inicializa las tablas y el catálogo. La importación de cuentas y
+registros existentes requiere una migración aparte. Conserva una copia de
+SQLite y verifica en PostgreSQL las cuentas, sus roles y los registros de la
+aplicación antes de redirigir el tráfico. El endpoint de salud comprueba el
+arranque del backend.
+
+Detén las escrituras en SQLite antes de copiar los datos y registra el momento
+del cambio. Si necesitas revertir a una versión compatible con SQLite, detén
+primero las escrituras en PostgreSQL y reconcilia las cuentas, los cambios de
+rol y los registros creados o modificados desde el cambio antes de reabrir el
+acceso.
+
 ### Ejecutar las pruebas del backend
 
-Usa una base PostgreSQL dedicada a pruebas. El usuario de pruebas necesita
-permisos para crear esquemas. La suite crea esquemas temporales con datos
-ficticios y los elimina al terminar.
+Configura `TEST_DATABASE_URL` con una base PostgreSQL dedicada a pruebas y
+credenciales exclusivas de ese entorno. El rol de pruebas debe poder crear
+esquemas en esa base y carecer de ese permiso en las bases de la aplicación.
+La suite crea esquemas temporales con datos ficticios y los elimina al terminar.
 
 ```powershell
 $env:TEST_DATABASE_URL = 'postgresql+psycopg://USUARIO_QA:CONTRASENA_QA@localhost:5432/carpeta_docente_test'
