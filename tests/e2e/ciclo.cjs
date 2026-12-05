@@ -1,4 +1,4 @@
-// Verificación en la instancia principal con backend ficticio en memoria; nunca usar registros reales.
+// Verificación en la instancia principal con el backend ficticio.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs/promises");

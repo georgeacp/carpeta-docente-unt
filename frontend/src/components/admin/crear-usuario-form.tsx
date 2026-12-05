@@ -9,14 +9,12 @@ import { useAuth } from "@/context/auth-context";
 import { FieldError, FieldLabel } from "@/components/tailgrids/core/field";
 import { Input } from "@/components/tailgrids/core/input";
 import { TextField } from "@/components/tailgrids/core/text-field";
-import { apiCrearUsuario, type CatalogoAdmin } from "@/lib/api";
+import { apiCrearUsuario } from "@/lib/api";
 
 export function CrearUsuarioForm({
-  catalogo,
   onCreated,
   onCancel,
 }: {
-  catalogo: CatalogoAdmin;
   onCreated: () => void;
   onCancel: () => void;
 }) {
@@ -40,7 +38,7 @@ export function CrearUsuarioForm({
         rol: usrRol,
         escuela: cuenta?.escuela ?? "Ingeniería de Sistemas",
         categoria: usrCategoria,
-        password: password || undefined,
+        password,
       });
       toast.success("Usuario institucional creado correctamente.");
       onCreated();
@@ -120,22 +118,20 @@ export function CrearUsuarioForm({
           className={inputClass}
         />
       </div>
-      {catalogo.demo_enabled === false && (
-        <TextField
-          className="gap-1"
-          type="password"
-          autoComplete="new-password"
-          value={password}
-          onChange={setPassword}
-          required
-          minLength={12}
-          validationBehavior="native"
-        >
-          <FieldLabel>Contraseña inicial (mínimo 12 caracteres)</FieldLabel>
-          <Input aria-describedby="usuario-feedback" className="min-h-11 w-full" />
-          <FieldError />
-        </TextField>
-      )}
+      <TextField
+        className="gap-1"
+        type="password"
+        autoComplete="new-password"
+        value={password}
+        onChange={setPassword}
+        required
+        minLength={12}
+        validationBehavior="native"
+      >
+        <FieldLabel>Contraseña inicial (mínimo 12 caracteres)</FieldLabel>
+        <Input aria-describedby="usuario-feedback" className="min-h-11 w-full" />
+        <FieldError />
+      </TextField>
       <AdminCreateActions onCancel={onCancel}>Registrar Usuario</AdminCreateActions>
     </AdminForm>
   );

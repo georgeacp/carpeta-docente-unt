@@ -14,7 +14,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from app.catalogo import secciones_vigentes
 from app.db.ciclo import CicloCarpeta, DetalleEntrega, Entrega, HitoEntrega, RequisitoHito
-from app.db.models import Carpeta, CarpetaSeccion, Documento, HistorialAccion, Usuario
+from app.db.models import Carpeta, CarpetaSeccion, Documento, HistorialAccion, Usuario, utc_now
 
 
 class ErrorCiclo(ValueError):
@@ -56,7 +56,7 @@ def _cambio(db, carpeta_id):
         if control is None:
             raise ErrorCiclo("El ciclo de esta carpeta aún no está inicializado.")
         control.version += 1
-        db.flush()  # Adquiere escritura en SQLite y comprueba versión en ambos motores.
+        db.flush()  # Comprueba la versión antes de continuar.
         yield control
         db.commit()
     except (IntegrityError, OperationalError, StaleDataError) as error:
@@ -68,7 +68,7 @@ def _cambio(db, carpeta_id):
 
 
 def _historial(db, carpeta, usuario, accion, detalle):
-    carpeta.ultima_actualizacion = datetime.now(timezone.utc)
+    carpeta.ultima_actualizacion = utc_now()
     db.add(HistorialAccion(carpeta_id=carpeta.id, usuario_id=usuario.id, accion=accion, detalle=detalle))
 
 

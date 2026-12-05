@@ -1,8 +1,9 @@
-// Solo instancia principal y backend ficticio en memoria.
+// Solo instancia principal y backend ficticio.
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { chromium, request } = require("../../frontend/node_modules/playwright");
+const { assertVisualBackend, credentials } = require("./fixtures/visual-login.cjs");
 
 async function main() {
   const frontend = process.env.CICLO_QA_FRONTEND;
@@ -18,9 +19,12 @@ async function main() {
     assert(response.ok(), `${response.status()}: ${await response.text()}`);
     return response.json();
   };
-  assert.equal((await json(await http.get("/api/health"))).mode, "fictitious-visual-qa");
+  await assertVisualBackend(http, backend);
+  await assertVisualBackend(http, frontend);
   const sessions = {};
-  for (const rol of ["admin", "docente", "revisor"]) sessions[rol] = await json(await http.post("/api/auth/demo-login", { data: { rol } }));
+  for (const rol of ["admin", "docente", "revisor"]) {
+    sessions[rol] = await json(await http.post("/api/auth/login", { data: credentials(rol) }));
+  }
   const headers = { Authorization: `Bearer ${sessions.admin.access_token}` };
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
@@ -57,16 +61,26 @@ async function main() {
     await page.getByRole("heading", { name: "Administración académica", exact: true }).waitFor();
     await page.getByText("Con carpeta docente generada", { exact: true }).waitFor();
     await capture("admin-resumen");
-    for (const route of ["usuarios", "cursos", "semestres", "asignaciones", "plantillas"]) {
+    const creationActions = {
+      usuarios: "Nuevo usuario",
+      cursos: "Nuevo curso",
+      semestres: "Nuevo semestre",
+      asignaciones: "Nueva asignación",
+      plantillas: "Nuevo ítem documental",
+    };
+    for (const [route, action] of Object.entries(creationActions)) {
       await page.goto(`${frontend}/admin/${route}`);
-      await page.locator("form").waitFor();
+      await page.getByRole("button", { name: action, exact: true }).click();
+      await page.getByRole("dialog", { name: action, exact: true }).locator("form").waitFor();
       await capture(`admin-${route}`);
     }
     const code = `QA-MOD-${Date.now()}`;
     await page.goto(`${frontend}/admin/cursos`);
-    await page.locator("#admin-curCodigo").fill(code);
-    await page.locator("#admin-curNombre").fill("Curso ficticio de módulos");
-    await page.getByRole("button", { name: "Guardar Curso", exact: true }).click();
+    await page.getByRole("button", { name: creationActions.cursos, exact: true }).click();
+    const courseForm = page.getByRole("dialog", { name: creationActions.cursos, exact: true });
+    await courseForm.locator("#admin-curCodigo").fill(code);
+    await courseForm.locator("#admin-curNombre").fill("Curso ficticio de módulos");
+    await courseForm.getByRole("button", { name: "Guardar curso", exact: true }).click();
     await page.getByText(code, { exact: true }).waitFor();
     const catalog = await json(await http.get("/api/admin/catalogo", { headers }));
     const course = catalog.cursos.find(c => c.codigo === code);

@@ -14,8 +14,7 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0-MVP"
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/carpeta_docente_unt"
     DATABASE_SCHEMA: str | None = None
-    SEED_DEMO_DATA: bool = True
-    JWT_SECRET_KEY: str = DEMO_JWT_SECRET
+    JWT_SECRET_KEY: str = ""
     JWT_STORE_ID: UUID | None = None
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
@@ -32,8 +31,6 @@ class Settings(BaseSettings):
     @property
     def database_is_local(self) -> bool:
         url = urlparse(self.DATABASE_URL)
-        if url.scheme.startswith("sqlite"):
-            return True
         loopbacks = {"localhost", "127.0.0.1", "::1"}
         parametros = parse_qs(url.query, keep_blank_values=True)
         if "service" in parametros or os.environ.get("PGSERVICE"):
@@ -47,10 +44,6 @@ class Settings(BaseSettings):
             crudos.append(os.environ["PGHOSTADDR"])
         destinos = {parte.strip().lower() for valor in crudos for parte in valor.split(",")}
         return bool(destinos) and destinos <= loopbacks
-
-    @property
-    def demo_enabled(self) -> bool:
-        return self.SEED_DEMO_DATA and self.DATABASE_URL == "sqlite:///:memory:"
 
     @property
     def storage_path(self) -> Path:

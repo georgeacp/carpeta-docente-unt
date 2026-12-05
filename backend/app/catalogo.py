@@ -150,13 +150,7 @@ def secciones_vigentes(carpeta):
 
 def bloquear_escrituras_catalogo(db):
     """Coordina la selección de plantillas con la migración, hasta el fin de la transacción."""
-    dialecto = db.get_bind().dialect.name
-    if dialecto == "postgresql":
-        db.execute(text("SELECT pg_advisory_xact_lock(460052026)"))
-    elif dialecto == "sqlite":
-        conexion = db.connection()
-        if not conexion.connection.driver_connection.in_transaction:
-            conexion.exec_driver_sql("BEGIN IMMEDIATE")
+    db.execute(text("SELECT pg_advisory_xact_lock(460052026)"))
 
 
 def inicializar_catalogo(db):

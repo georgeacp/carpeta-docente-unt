@@ -1,26 +1,27 @@
+from contextlib import ExitStack
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
 
-from app.db.base import Base
+from postgres_test import postgres_schema
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Curso, Documento, HistorialAccion, PlantillaSeccion, Semestre, Usuario
 from app import ciclo
 
 
 class CicloTest(unittest.TestCase):
     def setUp(self):
-        self.engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-        event.listen(self.engine, "connect", lambda connection, _: connection.execute("PRAGMA foreign_keys=ON"))
-        Base.metadata.create_all(self.engine)
-        self.db = Session(self.engine)
-        self.files = TemporaryDirectory(prefix=".ciclo-", dir=Path(__file__).parent)
-        self.root = Path(self.files.name)
+        with ExitStack() as resources:
+            self.engine = resources.enter_context(postgres_schema())
+            self.db = resources.enter_context(Session(self.engine))
+            self.root = Path(resources.enter_context(TemporaryDirectory(prefix=".ciclo-", dir=Path(__file__).parent)))
+            self.preparar_datos()
+            self.resources = resources.pop_all()
+
+    def preparar_datos(self):
         self.docente = Usuario(nombre="Docente", email="d@example.test", password_hash="test", rol="docente", escuela="Sistemas")
         self.director = Usuario(nombre="Director", email="r@example.test", password_hash="test", rol="revisor", escuela="Sistemas")
         self.otro = Usuario(nombre="Otro", email="o@example.test", password_hash="test", rol="docente", escuela="Sistemas")
@@ -39,9 +40,7 @@ class CicloTest(unittest.TestCase):
         self.hitos = ciclo.consultar(self.db, self.carpeta)["hitos"]
 
     def tearDown(self):
-        self.db.close()
-        self.engine.dispose()
-        self.files.cleanup()
+        self.resources.close()
 
     def cargar(self, seccion, content=b"%PDF-1.4\nmock\n%%EOF"):
         return ciclo.cargar(self.db, seccion.id, self.docente, "evidencia.pdf", content, self.root)

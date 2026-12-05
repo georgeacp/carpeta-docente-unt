@@ -133,11 +133,6 @@ def otorgar_prorroga(
     if len(motivo_limpio) < 5 or len(motivo_limpio) > 1000:
         raise ErrorCiclo("Indique un motivo de prórroga entre 5 y 1000 caracteres.", 400)
 
-    # SQLite no admite FOR UPDATE; reserva la escritura antes de leer.
-    if db.get_bind().dialect.name == "sqlite":
-        conexion = db.connection()
-        if not conexion.connection.driver_connection.in_transaction:
-            conexion.exec_driver_sql("BEGIN IMMEDIATE")
     actor = bloquear_usuario(db, usuario.id)
     token_tv = getattr(usuario, "_auth_token_version", None)
     if actor is None or not actor.activo:
@@ -224,7 +219,7 @@ def otorgar_prorroga(
     fecha_lima_texto = nueva_utc.astimezone(LIMA).strftime("%d/%m/%Y %H:%M")
     alcance_texto = "carpeta" if carpeta_id is not None else "curso y semestre"
     for carpeta in carpetas_afectadas:
-        carpeta.ultima_actualizacion = ahora
+        carpeta.ultima_actualizacion = ahora.replace(tzinfo=None)
         nota_auto = (
             " Prórroga propia del Director."
             if actor.rol == "revisor" and carpeta.asignacion.docente_id == actor.id

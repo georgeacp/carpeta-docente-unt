@@ -28,6 +28,7 @@ Usar exclusivamente frontend 3000 y backend 8000. Comprobar primero si están ac
 Desde la raíz:
 
 ```powershell
+$env:TEST_DATABASE_URL = 'postgresql+psycopg://USUARIO_QA:CONTRASENA_QA@localhost:5432/carpeta_docente_test'
 npm run test:backend
 node tests/frontend-values.cjs
 node tests/e2e/impeccable.cjs
@@ -42,7 +43,7 @@ Para la inspección por roles y el ciclo completo, si el backend principal está
 .venv/Scripts/python.exe -m uvicorn visual_app:app --app-dir tests --host 127.0.0.1 --port 8000
 ```
 
-Este servidor utiliza SQLite en memoria y almacenamiento temporal dentro de `backend/tests/.ciclo-*`; no inicia el backend de producción ni utiliza sus registros. Cierra el proceso al terminar y comprueba que se retiró su almacenamiento temporal. No reemplazar un backend que el usuario ya tenga activo.
+Este servidor requiere `TEST_DATABASE_URL` y usa un esquema temporal en esa base de pruebas. Los documentos ficticios se guardan en `backend/tests/.ciclo-*`. Cierra el proceso al terminar y comprueba que se retiraron el esquema y los documentos temporales. No reemplazar un backend que el usuario ya tenga activo.
 
 Desde la raíz, con ese backend ficticio y el frontend principal:
 

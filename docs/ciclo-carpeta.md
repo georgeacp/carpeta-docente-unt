@@ -45,16 +45,17 @@ Los estados antiguos por ítem no se convierten en envíos históricos inexisten
 Desde la raíz, en Windows:
 
 ```powershell
+$env:TEST_DATABASE_URL = 'postgresql+psycopg://USUARIO_QA:CONTRASENA_QA@localhost:5432/carpeta_docente_test'
 npm run test:backend
 ```
 
-Las pruebas del backend usan `unittest`, una base SQLite en memoria y archivos temporales aislados; no requieren instalar dependencias. Las pruebas HTTP sustituyen las dependencias de identidad y base de datos.
+Las pruebas del backend usan `unittest`, esquemas temporales en una base PostgreSQL dedicada a pruebas y archivos temporales aislados. Las pruebas HTTP sustituyen las dependencias de identidad y base de datos.
 
-El recorrido de navegador está en `tests/e2e/ciclo.cjs` y utiliza únicamente la instancia principal: frontend 3000 y backend 8000. Antes de cualquier escritura exige la marca `fictitious-visual-qa` del backend de pruebas `backend/tests/visual_app.py`, con base en memoria y archivos ficticios temporales. No debe ejecutarse contra registros reales ni iniciar servicios en puertos alternativos. Las variables `CICLO_QA_BACKEND`, `CICLO_QA_FRONTEND` y `CICLO_QA_ARTIFACTS` identifican los servicios principales y la carpeta de capturas. La preparación y limpieza están documentadas en `docs/quality/impeccable.md`.
+El recorrido de navegador está en `tests/e2e/ciclo.cjs` y utiliza únicamente la instancia principal: frontend 3000 y backend 8000. Antes de cualquier escritura exige la marca `fictitious-visual-qa` del backend de pruebas `backend/tests/visual_app.py`, con un esquema temporal de PostgreSQL y archivos ficticios. No debe ejecutarse contra registros reales ni iniciar servicios en puertos alternativos. Las variables `CICLO_QA_BACKEND`, `CICLO_QA_FRONTEND` y `CICLO_QA_ARTIFACTS` identifican los servicios principales y la carpeta de capturas. La preparación y limpieza están documentadas en `docs/quality/impeccable.md`.
 
 Los recorridos `tests/e2e/impeccable.cjs` y `tests/e2e/impeccable-visual.cjs` comprueban recuperación, accesibilidad de campos, plazos, progreso, borradores y adaptación visual con API ficticia en el navegador. No modifican registros del backend. No se crean instancias adicionales para compilaciones o verificaciones.
 
-La concurrencia se verifica mediante conflictos de versión en SQLite. La ejecución concurrente sobre PostgreSQL debe comprobarse en el despliegue que utilice ese motor; las pruebas locales no certifican su comportamiento operativo.
+Las pruebas ejercitan conflictos de versión, bloqueos del catálogo y rotaciones de sesión concurrentes en PostgreSQL.
 
 ## Resultados del primer incremento
 

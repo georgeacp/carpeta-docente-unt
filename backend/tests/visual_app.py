@@ -3,21 +3,20 @@
 Run from backend: .venv/Scripts/python -m uvicorn visual_app:app --app-dir tests --host 127.0.0.1 --port 8000
 All database records and files are fictitious and removed on shutdown.
 """
-import os
 from contextlib import asynccontextmanager
-
-os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
+
+from test_ciclo import CicloTest
+
 from app import ciclo
 from app.core.config import settings
 from app.core.security import get_password_hash
 from app.db.database import get_db
 from app.db.models import Usuario
 from app.routers import admin, auth, carpetas, revision
-from test_ciclo import CicloTest
 
 
 VISUAL_QA_PASSWORD = "qa-visual-fixture-2026"

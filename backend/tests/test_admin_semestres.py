@@ -1,17 +1,16 @@
-import os
 import unittest
 from datetime import datetime, timezone
-
-os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+
+import test_ciclo as fixtures
+
 from app.core.security import get_current_user
 from app.db.database import get_db
 from app.db.models import Semestre
 from app.routers import admin
-import test_ciclo as fixtures
 
 
 class SemestreHttpTest(unittest.TestCase):

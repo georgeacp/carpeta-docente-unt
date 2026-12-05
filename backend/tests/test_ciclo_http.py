@@ -1,12 +1,10 @@
-import os
 import unittest
-
-# Nunca importar el arranque con las credenciales del entorno de desarrollo.
-os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
+
+import test_ciclo as fixtures
 
 from app import ciclo
 from app.core.config import settings
@@ -14,7 +12,6 @@ from app.core.security import get_current_user
 from app.db.database import get_db
 from app.db.models import Documento
 from app.routers import carpetas, revision
-import test_ciclo as fixtures
 
 
 class CicloHttpTest(unittest.TestCase):

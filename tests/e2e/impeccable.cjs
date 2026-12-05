@@ -67,7 +67,6 @@ const catalogo = {
 async function adminForms(browser) {
   const context = await browser.newContext(); await seed(context,{...user,rol:'admin'});
   const catalog = structuredClone(catalogo);
-  catalog.demo_enabled = false;
   await context.route('**/api/admin/catalogo', r => r.fulfill({json:catalog}));
   let requests = 0, fail = true;
   await context.route('**/api/admin/cursos', async r => {

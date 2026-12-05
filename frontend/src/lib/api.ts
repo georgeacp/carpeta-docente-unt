@@ -196,7 +196,6 @@ export interface ResumenRevisor {
 }
 
 export interface CatalogoAdmin {
-  demo_enabled?: boolean;
   semestres: Array<{
     id: number;
     nombre: string;
@@ -551,7 +550,7 @@ export async function apiCrearCurso(payload: {
 export async function apiCrearUsuario(payload: {
   nombre: string;
   email: string;
-  password?: string;
+  password: string;
   rol: string;
   escuela: string;
   categoria: string;
