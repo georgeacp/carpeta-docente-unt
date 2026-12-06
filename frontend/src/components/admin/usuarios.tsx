@@ -30,7 +30,6 @@ import {
   getCategoryLabelForRole,
   getCategoryOptionsForRole,
   getDefaultCategoryForRole,
-  isCategoryValidForRole,
 } from "@/lib/user-categories";
 import { toast } from "sonner";
 
@@ -211,10 +210,10 @@ function EditUsuarioDialog({
 
   const handleRolChange = (value: string) => {
     const nextRol = value as Usuario["rol"];
+    if (nextRol === rol) return;
+
     setRol(nextRol);
-    if (!isCategoryValidForRole(nextRol, categoria)) {
-      setCategoria(getDefaultCategoryForRole(nextRol));
-    }
+    setCategoria(getDefaultCategoryForRole(nextRol));
   };
 
   const legacyCategoria = rol === item.rol ? item.categoria?.trim() : undefined;
