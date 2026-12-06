@@ -1,3 +1,4 @@
+import { titulosCatalogo } from "@/lib/academic-labels";
 import React from "react";
 import {
   BarChart2, Book4, Calendar, Copy1, DashboardSquare1, Envelope1, FileText, FileTextMultiple,
@@ -34,23 +35,20 @@ export interface NavSectionData {
 
 export function getNavDataByRole(
   rol?: string | null,
-  t?: (key: string) => string,
 ): NavSectionData[] {
-  const tr = (key: string, fallback: string) => (t ? t(key) : fallback);
-
   if (rol === "docente") {
     return [
       {
-        label: tr("nav.teacherStation", "ESTACIÓN DOCENTE"),
+        label: "Docencia",
         items: [
           {
-            title: tr("nav.myFoldersAndCourses", "Mis Carpetas y Cursos"),
+            title: "Mis carpetas",
             url: "/docente",
             icon: <Folder1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
           {
-            title: tr("modules.formatos", "Formatos"),
+            title: "Formatos",
             url: "/formatos",
             icon: <FileText size={20} aria-hidden="true" focusable="false" />,
             items: [],
@@ -58,10 +56,10 @@ export function getNavDataByRole(
         ],
       },
       {
-        label: tr("nav.accreditationAndQuality", "ACREDITACIÓN & CALIDAD"),
+        label: "Cuenta",
         items: [
           {
-            title: tr("nav.myProfile", "Mi Perfil Institucional"),
+            title: "Mi perfil",
             url: "/profile",
             icon: <UserCircle1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
@@ -74,28 +72,28 @@ export function getNavDataByRole(
   if (rol === "revisor") {
     return [
       {
-        label: tr("nav.supervisionAndRuling", "SUPERVISIÓN Y DICTAMEN"),
+        label: "Dirección de Escuela",
         items: [
           {
-            title: tr("modules.inbox", "Entregas pendientes"),
+            title: "Entregas pendientes",
             url: "/revisor",
             icon: <Envelope1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
           {
-            title: tr("modules.tracking", "Seguimiento"),
+            title: "Seguimiento de carpetas",
             url: "/revisor/seguimiento",
             icon: <TrendUp2 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
           {
-            title: tr("modules.myFolders", "Mis carpetas"),
+            title: "Mis carpetas",
             url: "/docente",
             icon: <Folder1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
           {
-            title: tr("modules.formatos", "Formatos"),
+            title: "Formatos",
             url: "/formatos",
             icon: <FileText size={20} aria-hidden="true" focusable="false" />,
             items: [],
@@ -103,10 +101,10 @@ export function getNavDataByRole(
         ],
       },
       {
-        label: tr("nav.institutionalControl", "CONTROL INSTITUCIONAL"),
+        label: "Cuenta",
         items: [
           {
-            title: tr("nav.myProfile", "Mi Perfil Institucional"),
+            title: "Mi perfil",
             url: "/profile",
             icon: <UserCircle1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
@@ -119,16 +117,16 @@ export function getNavDataByRole(
   if (rol === "admin") {
     return [
       {
-        label: tr("nav.academicAdministration", "ADMINISTRACIÓN ACADÉMICA"),
+        label: "Gestión académica",
         items: [
           {
-            title: tr("nav.adminConsole", "Consola Administrativa"),
+            title: "Administración",
             url: "/admin",
             icon: <DashboardSquare1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
           },
           ...Object.entries(adminSections).map(([section, Icon]) => ({
-            title: tr(`modules.${section}`, section),
+            title: titulosCatalogo[section as keyof typeof adminSections],
             url: `/admin/${section}`,
             icon: <Icon size={20} aria-hidden="true" focusable="false" />,
             items: [],
@@ -136,10 +134,10 @@ export function getNavDataByRole(
         ],
       },
       {
-        label: tr("nav.systemSection", "SISTEMA"),
+        label: "Cuenta",
         items: [
           {
-            title: tr("nav.myProfile", "Mi Perfil Institucional"),
+            title: "Mi perfil",
             url: "/profile",
             icon: <UserCircle1 size={20} aria-hidden="true" focusable="false" />,
             items: [],
@@ -152,10 +150,10 @@ export function getNavDataByRole(
   // Invitado o sin sesión
   return [
     {
-      label: tr("nav.systemAccess", "ACCESO AL SISTEMA"),
+      label: "ACCESO AL SISTEMA",
       items: [
         {
-          title: tr("nav.login", "Iniciar Sesión"),
+          title: "Iniciar Sesión",
           url: "/login",
           icon: <Home size={20} aria-hidden="true" focusable="false" />,
           items: [],

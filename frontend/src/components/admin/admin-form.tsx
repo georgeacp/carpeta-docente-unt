@@ -2,7 +2,6 @@
 
 import { createContext, type FormEventHandler, type ReactNode, useContext, useLayoutEffect } from "react";
 import { Button } from "@/components/tailgrids/core/button";
-import { useI18n } from "@/context/i18n-context";
 
 export const adminInputClass =
   "min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:text-sm";
@@ -54,12 +53,10 @@ export function AdminCreateActions({
   onCancel: () => void;
   children: ReactNode;
 }) {
-  const { t } = useI18n();
-
   return (
     <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
       <Button type="button" size="xl" appearance="outline" onPress={onCancel}>
-        {t("common.cancel")}
+        Cancelar
       </Button>
       <Button type="submit" size="xl">{children}</Button>
     </div>

@@ -19,7 +19,6 @@ import {
   TableRoot,
   TableRow,
 } from "@/components/tailgrids/core/table";
-import { useI18n } from "@/context/i18n-context";
 import {
   useInstitutionalInvalidation,
   useInstitutionalQuery,
@@ -42,7 +41,6 @@ const dialogSurfaceClass =
   "max-h-[90vh] overflow-y-auto border-card-border bg-card-background p-4 shadow-xl [--input-background:var(--card-surface-area)] sm:p-6";
 
 export function AdminFormatos() {
-  const { t } = useI18n();
   const invalidate = useInstitutionalInvalidation();
 
   const {
@@ -77,7 +75,7 @@ export function AdminFormatos() {
       id: p.id,
       nombre: p.es_oficial
         ? p.nombre
-        : `${p.nombre}${t("formatos.legacyCatalogSuffix")}`,
+        : `${p.nombre} (catálogo anterior)`,
     }));
 
   const onMutated = () => {
@@ -89,10 +87,10 @@ export function AdminFormatos() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-text-primary">
-            {t("modules.formatos")}
+            Formatos
           </h1>
           <p className="mt-2 text-sm text-text-secondary">
-            {t("formatos.adminHint")}
+            Administra los formatos descargables disponibles para los docentes y su vínculo opcional con los ítems documentales.
           </p>
         </div>
         <Button
@@ -100,7 +98,7 @@ export function AdminFormatos() {
           onPress={reloadFormatos}
           isDisabled={formatosLoading}
         >
-          {t("modules.refresh")}
+          Actualizar
         </Button>
       </header>
 
@@ -119,37 +117,37 @@ export function AdminFormatos() {
         <Card>
           <CardHeader className="mb-4">
             <CardTitle>
-              {t("formatos.tableTitle")} ({formatos?.length ?? 0})
+              Catálogo de formatos descargables ({formatos?.length ?? 0})
             </CardTitle>
             <Button
               size="xl"
               className="w-full sm:w-auto"
               onPress={() => setCreando(true)}
             >
-              {t("formatos.new")}
+              Nuevo formato
             </Button>
           </CardHeader>
 
           {!formatos?.length ? (
             <p className="py-4 text-sm text-text-secondary">
-              {t("modules.emptyCatalog")}
+              Aún no hay registros. Use la acción de creación para agregar el primero.
             </p>
           ) : (
             <TableRoot>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("formatos.colTitle")}</TableHead>
+                  <TableHead>Formato</TableHead>
                   <TableHead className="hidden md:table-cell">
-                    {t("formatos.colItem")}
+                    Ítem asociado
                   </TableHead>
                   <TableHead className="hidden sm:table-cell">
-                    {t("formatos.colFile")}
+                    Archivo
                   </TableHead>
                   <TableHead className="hidden sm:table-cell">
-                    {t("formatos.colSize")}
+                    Tamaño
                   </TableHead>
                   <TableHead className="text-right">
-                    {t("formatos.colActions")}
+                    Acciones
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -167,7 +165,7 @@ export function AdminFormatos() {
                           </Badge>
                           {fmt.archivo_vacio && (
                             <Badge color="warning" size="sm">
-                              {t("formatos.blankBadge")}
+                              Archivo en blanco (0 B)
                             </Badge>
                           )}
                         </div>
@@ -182,7 +180,7 @@ export function AdminFormatos() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden text-sm font-normal text-text-secondary md:table-cell">
-                      {fmt.plantilla_nombre ?? t("formatos.generalItem")}
+                      {fmt.plantilla_nombre ?? "Formato general"}
                     </TableCell>
                     <TableCell className="hidden max-w-60 truncate text-xs font-normal text-text-secondary sm:table-cell">
                       {fmt.nombre_archivo}
@@ -205,7 +203,7 @@ export function AdminFormatos() {
                           className="min-h-11"
                           onPress={() => setEditando({ ...fmt })}
                         >
-                          {t("common.edit")}
+                          Editar
                         </Button>
                         <Button
                           size="xs"
@@ -214,7 +212,7 @@ export function AdminFormatos() {
                           className="min-h-11"
                           onPress={() => setEliminando({ ...fmt })}
                         >
-                          {t("common.delete")}
+                          Eliminar
                         </Button>
                       </div>
                     </TableCell>
@@ -279,7 +277,6 @@ function FormatoFormDialog({
   plantillaOptions: SelectOption[];
   onSaved: () => void;
 }) {
-  const { t } = useI18n();
   const state = useSubmission();
   const [titulo, setTitulo] = useState(initial?.titulo ?? "");
   const [descripcion, setDescripcion] = useState(initial?.descripcion ?? "");
@@ -294,7 +291,7 @@ function FormatoFormDialog({
     e.preventDefault();
     await state.run(async () => {
       if (!isEdit && !archivo) {
-        throw new Error(t("formatos.fileRequired"));
+        throw new Error("Selecciona un archivo para registrar el formato.");
       }
       const parsedPlantillaId = plantillaId ? Number(plantillaId) : null;
       if (isEdit && initial) {
@@ -304,7 +301,7 @@ function FormatoFormDialog({
           plantilla_id: parsedPlantillaId,
           archivo,
         });
-        toast.success(t("formatos.updated"));
+        toast.success("Formato actualizado.");
       } else if (archivo) {
         await apiCrearFormato({
           titulo,
@@ -312,7 +309,7 @@ function FormatoFormDialog({
           plantilla_id: parsedPlantillaId,
           archivo,
         });
-        toast.success(t("formatos.created"));
+        toast.success("Formato registrado.");
       }
       onSaved();
     });
@@ -329,7 +326,7 @@ function FormatoFormDialog({
     >
       <Dialog showCloseButton={!state.pending} className={dialogSurfaceClass}>
         <DialogTitle className="leading-6 text-text-primary">
-          {isEdit ? t("formatos.edit") : t("formatos.new")}
+          {isEdit ? "Editar formato" : "Nuevo formato"}
         </DialogTitle>
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
@@ -337,7 +334,7 @@ function FormatoFormDialog({
               htmlFor="formato-titulo"
               className="mb-1 block text-sm font-medium text-text-secondary"
             >
-              {t("formatos.fieldTitle")}
+              Título del formato
             </label>
             <input
               id="formato-titulo"
@@ -357,7 +354,7 @@ function FormatoFormDialog({
               htmlFor="formato-descripcion"
               className="mb-1 block text-sm font-medium text-text-secondary"
             >
-              {t("formatos.fieldDescription")}
+              Descripción (opcional)
             </label>
             <textarea
               id="formato-descripcion"
@@ -372,10 +369,10 @@ function FormatoFormDialog({
 
           <SelectField
             id="formato-plantilla"
-            label={t("formatos.fieldItem")}
+            label="Ítem documental asociado"
             value={plantillaId}
             onChange={setPlantillaId}
-            emptyLabel={t("formatos.emptyItemOption")}
+            emptyLabel="Sin ítem documental asociado (formato general)"
             options={plantillaOptions}
             disabled={state.pending}
           />
@@ -385,7 +382,7 @@ function FormatoFormDialog({
               htmlFor="formato-archivo"
               className="mb-1 block text-sm font-medium text-text-secondary"
             >
-              {isEdit ? t("formatos.fieldFileOptional") : t("formatos.fieldFile")}
+              {isEdit ? "Reemplazar archivo (opcional)" : "Archivo de plantilla"}
             </label>
             <input
               id="formato-archivo"
@@ -402,7 +399,7 @@ function FormatoFormDialog({
               </p>
             )}
             <p className="mt-1 text-xs text-text-tertiary">
-              {t("formatos.acceptedHint")}
+              Formatos permitidos: PDF, DOCX, XLSX, PPTX, DOC, XLS. Se permiten archivos en blanco (0 B).
             </p>
           </div>
 
@@ -420,7 +417,7 @@ function FormatoFormDialog({
               isDisabled={state.pending}
               onPress={() => onOpenChange(false)}
             >
-              {t("common.cancel")}
+              Cancelar
             </Button>
             <Button
               type="submit"
@@ -429,10 +426,10 @@ function FormatoFormDialog({
               isDisabled={state.pending}
             >
               {state.pending
-                ? t("modules.saving")
+                ? "Guardando…"
                 : isEdit
-                  ? t("common.saveChanges")
-                  : t("common.save")}
+                  ? "Guardar Cambios"
+                  : "Guardar"}
             </Button>
           </div>
         </form>
@@ -450,14 +447,13 @@ function DeleteFormatoDialog({
   onOpenChange: (open: boolean) => void;
   onDeleted: () => void;
 }) {
-  const { t } = useI18n();
   const state = useSubmission();
 
   const confirmar = async () => {
     if (!formato) return;
     await state.run(async () => {
       await apiEliminarFormato(formato.id);
-      toast.success(t("formatos.deleted"));
+      toast.success("Formato eliminado.");
       onDeleted();
     });
   };
@@ -473,14 +469,11 @@ function DeleteFormatoDialog({
     >
       <Dialog showCloseButton={!state.pending} className={dialogSurfaceClass}>
         <DialogTitle className="leading-6 text-text-primary">
-          {t("formatos.delete")}
+          Eliminar formato
         </DialogTitle>
         {formato && (
           <p className="mt-2 text-sm text-text-secondary">
-            {t("formatos.deleteConfirm", {
-              title: formato.titulo,
-              file: formato.nombre_archivo,
-            })}
+            {`Se eliminará el formato «${formato.titulo}» (${formato.nombre_archivo}) y su archivo almacenado. Esta acción no se puede deshacer.`}
           </p>
         )}
         {state.error && (
@@ -496,7 +489,7 @@ function DeleteFormatoDialog({
             isDisabled={state.pending}
             onPress={() => onOpenChange(false)}
           >
-            {t("common.cancel")}
+            Cancelar
           </Button>
           <Button
             type="button"
@@ -505,7 +498,7 @@ function DeleteFormatoDialog({
             isDisabled={state.pending}
             onPress={() => void confirmar()}
           >
-            {state.pending ? t("formatos.deleting") : t("formatos.confirmDelete")}
+            {state.pending ? "Eliminando…" : "Confirmar eliminación"}
           </Button>
         </div>
       </Dialog>

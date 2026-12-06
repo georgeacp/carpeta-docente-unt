@@ -1,13 +1,10 @@
 "use client";
 
 import { CarpetaDetail } from "@/lib/api";
-import { useI18n } from "@/context/i18n-context";
 import { formatAcademicDeadline } from "@/lib/academic-dates";
 import { DocumentoRevision } from "./documento-revision";
 
 export function FolderObservations({ carpeta }: { carpeta: CarpetaDetail }) {
-  const { t } = useI18n();
-
   const entregas = carpeta.ciclo.entregas.filter(
     (e) =>
       e.estado !== "pendiente" &&
@@ -19,12 +16,12 @@ export function FolderObservations({ carpeta }: { carpeta: CarpetaDetail }) {
   );
 
   return (
-    <section className="space-y-4" aria-label={t("modules.observaciones")}>
+    <section className="space-y-4" aria-label="Observaciones">
       <h2 className="text-lg font-semibold text-text-primary">
-        {t("modules.observaciones")}
+        Observaciones
       </h2>
       {!entregas.length && !antiguas.length && (
-        <p className="text-text-secondary">{t("modules.noObservations")}</p>
+        <p className="text-text-secondary">No hay observaciones registradas.</p>
       )}
       {entregas.map((e) => (
         <article
@@ -32,7 +29,7 @@ export function FolderObservations({ carpeta }: { carpeta: CarpetaDetail }) {
           className="rounded-xl border border-card-border p-4"
         >
           <h3 className="font-medium text-text-primary">
-            {e.hito} · {t("modules.attempt")} {e.numero}
+            {e.hito} · Intento {e.numero}
           </h3>
           <p className="mt-1 text-sm text-text-secondary">
             {e.director_nombre} ·{" "}
@@ -60,7 +57,7 @@ export function FolderObservations({ carpeta }: { carpeta: CarpetaDetail }) {
           <p>{o.texto}</p>
           <p>
             {o.revisor_nombre} · {formatAcademicDeadline(o.fecha)} ·{" "}
-            {t(o.resuelta ? "modules.resolved" : "modules.unresolved")}
+            {o.resuelta ? "Subsanada" : "Pendiente de subsanación"}
           </p>
         </article>
       ))}
@@ -69,15 +66,13 @@ export function FolderObservations({ carpeta }: { carpeta: CarpetaDetail }) {
 }
 
 export function FolderHistory({ carpeta }: { carpeta: CarpetaDetail }) {
-  const { t } = useI18n();
-
   return (
-    <section aria-label={t("modules.historial")} className="space-y-4">
+    <section aria-label="Historial" className="space-y-4">
       <h2 className="text-lg font-semibold text-text-primary">
-        {t("modules.historial")}
+        Historial
       </h2>
       {!carpeta.historial.length && (
-        <p className="text-text-secondary">{t("modules.noHistory")}</p>
+        <p className="text-text-secondary">No hay acciones registradas.</p>
       )}
       <ol className="divide-y divide-card-border">
         {carpeta.historial.map((h) => (

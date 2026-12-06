@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useI18n } from "@/context/i18n-context";
 import { useAuth } from "@/context/auth-context";
 import { adminInputClass as inputClass } from "./admin-form";
 import { SelectField } from "@/components/common/select-field";
@@ -40,7 +39,6 @@ export function Usuarios({
   catalogo: CatalogoAdmin;
   onUpdated: () => void;
 }) {
-  const { t } = useI18n();
   const { usuario: cuenta } = useAuth();
   const [editando, setEditando] = useState<Usuario | null>(null);
   const [reseteando, setReseteando] = useState<Usuario | null>(null);
@@ -80,7 +78,7 @@ export function Usuarios({
           <TableBody>
             {!catalogo.usuarios.length && (
               <TableRow>
-                <TableCell colSpan={5}>{t("modules.emptyCatalog")}</TableCell>
+                <TableCell colSpan={5}>Aún no hay registros. Use la acción de creación para agregar el primero.</TableCell>
               </TableRow>
             )}
             {catalogo?.usuarios.map((u) => {

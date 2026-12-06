@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useI18n } from "@/context/i18n-context";
 import { adminInputClass as inputClass } from "./admin-form";
 import { CatalogCreateAction } from "./catalog-create-action";
 import { useSubmission } from "@/hooks/use-submission";
@@ -40,7 +39,6 @@ export function Semestres({
   catalogo: CatalogoAdmin;
   onUpdated: () => void;
 }) {
-  const { t } = useI18n();
   const [editando, setEditando] = useState<SemestreItem | null>(null);
   const activarRapido = async (item: SemestreItem) => {
     try {
@@ -75,7 +73,7 @@ export function Semestres({
           <TableBody>
             {!catalogo.semestres.length && (
               <TableRow>
-                <TableCell colSpan={6}>{t("modules.emptyCatalog")}</TableCell>
+                <TableCell colSpan={6}>Aún no hay registros. Use la acción de creación para agregar el primero.</TableCell>
               </TableRow>
             )}
             {catalogo?.semestres.map((s) => (

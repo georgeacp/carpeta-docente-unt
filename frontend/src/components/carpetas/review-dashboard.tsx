@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback } from "react";
-import { useI18n } from "@/context/i18n-context";
 import { useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { useFolderFilters } from "@/hooks/use-folder-filters";
@@ -18,8 +17,6 @@ export function ReviewDashboard({
 }: {
   seguimiento?: boolean;
 }) {
-  const { t } = useI18n();
-
   const load = useCallback(
     (signal: AbortSignal) => apiFetchCarpetasRevisor("todos", signal),
     [],
@@ -42,14 +39,14 @@ export function ReviewDashboard({
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-text-primary">
-            {t(seguimiento ? "modules.tracking" : "modules.inbox")}
+            {seguimiento ? "Seguimiento de carpetas" : "Entregas pendientes"}
           </h1>
           <p className="mt-2 text-sm text-text-secondary">
-            {t(seguimiento ? "modules.trackingHint" : "modules.inboxHint")}
+            {seguimiento ? "Consulta el avance de carga, las presentaciones y los resultados de revisión." : "Revisa las versiones presentadas y concluye el dictamen de cada entrega."}
           </p>
         </div>
         <Button appearance="outline" onPress={reload} isDisabled={loading}>
-          {t("modules.refresh")}
+          Actualizar
         </Button>
       </header>
       {error && (
@@ -64,35 +61,35 @@ export function ReviewDashboard({
         loading={loading && !data}
         items={[
           {
-            label: t("modules.folders"),
+            label: "Carpetas",
             value: data ? todas.length : "—",
-            hint: t("modules.filtered"),
+            hint: "Según los filtros seleccionados",
           },
           {
-            label: t("modules.pendingReview"),
+            label: "Pendientes de revisión",
             value: data ? pendientes.length : "—",
-            hint: t("modules.formalSubmissions"),
+            hint: "Entregas formales presentadas",
           },
           {
-            label: t("modules.observada"),
+            label: "Observadas",
             value: data
               ? todas.filter((c) => c.estado_ciclo === "observada").length
               : "—",
-            hint: t("modules.corrections"),
+            hint: "Con dictamen observado",
           },
           {
-            label: t("modules.aprobada"),
+            label: "Aprobadas",
             value: data
               ? todas.filter((c) => c.estado_ciclo === "aprobada").length
               : "—",
-            hint: t("modules.finalApproval"),
+            hint: "Cierre integral aprobado",
           },
         ]}
       />
       {seguimiento && (
         <div className="flex flex-wrap gap-x-8 gap-y-3 text-sm text-text-secondary">
           <p>
-            {t("modules.overdue")}:{" "}
+            Hitos vencidos sin presentación:{" "}
             <strong className="text-text-primary">
               {!data
                 ? "—"
@@ -104,7 +101,7 @@ export function ReviewDashboard({
             </strong>
           </p>
           <p>
-            {t("modules.late")}:{" "}
+            Entregas fuera de plazo:{" "}
             <strong className="text-text-primary">
               {!data
                 ? "—"
@@ -120,7 +117,7 @@ export function ReviewDashboard({
         <FolderFilters carpetas={data?.carpetas ?? []} filters={filters} director />
       )}
       <section
-        aria-label={t(seguimiento ? "modules.tracking" : "modules.inbox")}
+        aria-label={seguimiento ? "Seguimiento de carpetas" : "Entregas pendientes"}
         aria-busy={loading}
         className="min-w-0 overflow-hidden rounded-xl border border-card-border"
       >
@@ -130,8 +127,8 @@ export function ReviewDashboard({
           <ReviewFolderTable carpetas={visibles} />
         ) : data ? (
           <FolderListState
-            title={t(filters.hasFilters ? "modules.noResults" : seguimiento ? "review.emptyTracking" : "review.emptyInbox")}
-            description={t(filters.hasFilters ? "modules.noResultsHint" : seguimiento ? "review.emptyTrackingHint" : "review.emptyInboxHint")}
+            title={filters.hasFilters ? "No hay carpetas para mostrar" : seguimiento ? "Aún no hay carpetas para seguir" : "No hay entregas pendientes de revisión"}
+            description={filters.hasFilters ? "Prueba otros filtros o consulta el seguimiento general." : seguimiento ? "Las carpetas aparecen al registrar una asignación." : "Las entregas aparecerán aquí cuando un docente las envíe."}
           />
         ) : null}
       </section>

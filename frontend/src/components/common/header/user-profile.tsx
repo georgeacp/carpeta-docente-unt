@@ -13,7 +13,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/tailgrids/core/dropdown";
 import { useAuth } from "@/context/auth-context";
-import { useI18n } from "@/context/i18n-context";
 import { AltArrowDownIcon } from "@/utils/icon";
 import Link from "@/components/common/guarded-link";
 
@@ -26,20 +25,24 @@ function getAvatarInitial(name: string): string {
   return token ? token.charAt(0).toLocaleUpperCase("es") : "U";
 }
 
+const etiquetasRol = {
+  docente: "Docente",
+  revisor: "Revisor",
+  admin: "Administrador",
+};
+
 export function UserProfileButton() {
   const { usuario, logout } = useAuth();
-  const { t } = useI18n();
-
-  const displayName = usuario?.nombre || t("common.institutionalUser");
+  const displayName = usuario?.nombre || "Usuario Institucional";
   const displayEmail = usuario?.email || "";
   const avatarInitial = getAvatarInitial(displayName);
 
-  const displayRole = usuario?.rol ? t("roles." + usuario.rol) : t("common.guest");
+  const displayRole = usuario?.rol ? etiquetasRol[usuario.rol] : "Invitado";
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={t("common.accountMenu")}
+        aria-label="Mi cuenta"
         className="group flex min-h-11 max-w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 px-2 py-1.5 text-left transition-colors duration-150 outline-none hover:bg-background-gray-secondary_alt data-hovered:bg-background-gray-secondary_alt aria-expanded:bg-background-gray-secondary_alt focus-visible:ring-4 focus-visible:ring-input-primary-focus-border/20 focus-visible:ring-offset-1 data-focus-visible:ring-4 data-focus-visible:ring-input-primary-focus-border/20 data-focus-visible:ring-offset-1"
       >
         <Avatar size="sm" className="size-9">
@@ -75,7 +78,7 @@ export function UserProfileButton() {
 
           <DropdownMenuItem
             href="/profile"
-            textValue={t("nav.myProfile")}
+            textValue="Mi perfil"
             className="m-1.5 min-h-11 w-auto cursor-pointer px-3 text-text-primary transition-colors duration-150 focus:text-text-primary data-focused:text-text-primary"
             render={(domProps) =>
               "href" in domProps ? (
@@ -88,14 +91,14 @@ export function UserProfileButton() {
             <span className="shrink-0 text-icon-secondary transition-colors group-hover:text-text-primary group-focus:text-text-primary group-data-focused:text-text-primary">
               <UserCircleIcon />
             </span>
-            <span className="leading-5 font-medium">{t("nav.myProfile")}</span>
+            <span className="leading-5 font-medium">Mi perfil</span>
           </DropdownMenuItem>
         </DropdownMenuSection>
 
         <DropdownMenuSeparator />
 
         <DropdownMenuItem
-          textValue={t("common.logout")}
+          textValue="Cerrar sesión"
           onAction={() => {
             logout();
           }}
@@ -104,7 +107,7 @@ export function UserProfileButton() {
           <span className="shrink-0 text-icon-secondary transition-colors group-hover:text-badge-error-text group-focus:text-badge-error-text group-data-focused:text-badge-error-text in-data-[theme=dark]:group-hover:text-badge-error-icon-color in-data-[theme=dark]:group-focus:text-badge-error-icon-color in-data-[theme=dark]:group-data-focused:text-badge-error-icon-color">
             <LogoutIcon />
           </span>
-          <span className="leading-5 font-medium">{t("common.logout")}</span>
+          <span className="leading-5 font-medium">Cerrar sesión</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useI18n } from "@/context/i18n-context";
 import { adminInputClass as inputClass } from "./admin-form";
 import { CatalogCreateAction } from "./catalog-create-action";
 import { TIPOS_DISPONIBLES } from "./crear-plantilla-form";
@@ -40,7 +39,6 @@ export function Plantillas({
   catalogo: CatalogoAdmin;
   onUpdated: () => void;
 }) {
-  const { t } = useI18n();
   const [editando, setEditando] = useState<PlantillaItem | null>(null);
 
   return (
@@ -65,7 +63,7 @@ export function Plantillas({
           <TableBody>
             {!catalogo.plantillas.length && (
               <TableRow>
-                <TableCell colSpan={5}>{t("modules.emptyCatalog")}</TableCell>
+                <TableCell colSpan={5}>Aún no hay registros. Use la acción de creación para agregar el primero.</TableCell>
               </TableRow>
             )}
             {catalogo.plantillas.map((p) => (

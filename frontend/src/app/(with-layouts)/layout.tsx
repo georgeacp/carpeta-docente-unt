@@ -9,14 +9,12 @@ import {
 } from "@/components/tailgrids/core/sheet";
 import { Spinner } from "@/components/tailgrids/core/spinner";
 import { useAuth } from "@/context/auth-context";
-import { useI18n } from "@/context/i18n-context";
 import { cn } from "@/utils/cn";
 import { useRouter } from "next/navigation";
 import { Fragment, ReactNode, useEffect, useState } from "react";
 
 export default function WithLayout({ children }: { children: ReactNode }) {
   const { usuario, cargando } = useAuth();
-  const { t } = useI18n();
   const router = useRouter();
 
   // XL+ sidebar expand/collapse state
@@ -36,7 +34,7 @@ export default function WithLayout({ children }: { children: ReactNode }) {
         <div className="flex flex-col items-center gap-3">
           <Spinner size="lg" />
           <p className="text-xs font-medium text-text-tertiary">
-            {t("common.verifyingSession")}
+            Verificando sesión institucional...
           </p>
         </div>
       </div>
@@ -72,7 +70,7 @@ export default function WithLayout({ children }: { children: ReactNode }) {
           showCloseButton={false}
           className="w-67.5! max-w-full! border-r border-card-border bg-card-surface-area p-0"
         >
-          <SheetTitle className="sr-only">{t("common.openMenu")}</SheetTitle>
+          <SheetTitle className="sr-only">Abrir menú</SheetTitle>
           <Sidebar
             isSidebarOpen={true}
             toggleSidebar={() => {

@@ -33,7 +33,7 @@ export default function RootLayout({
   return (
     <html
       suppressHydrationWarning
-      lang="es"
+      lang="es-PE"
       className={cn("h-full antialiased", geistInter.className)}
     >
       <body className="h-full overflow-x-hidden bg-background-gray-secondary_alt_2">

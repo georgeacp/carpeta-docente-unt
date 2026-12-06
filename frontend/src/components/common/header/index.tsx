@@ -5,10 +5,8 @@ import { MenuIcon } from "@/components/common/header/icons";
 import ThemeToggle from "@/components/common/header/theme-toggle";
 import { UserProfileButton } from "@/components/common/header/user-profile";
 import { ThreeDots } from "@/components/common/sidebar/icon";
-import { useI18n } from "@/context/i18n-context";
 import { cn } from "@/utils/cn";
 import { useState } from "react";
-import LanguageSwitcher from "./language-switcher";
 import { NotificationsButton } from "./notifications";
 import SearchBar from "./searchbar";
 
@@ -20,15 +18,13 @@ export default function Header({
   menuOpen: boolean;
 }) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const { t } = useI18n();
-
   return (
     <>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-lg focus:bg-card-background focus:px-5 focus:py-3 focus:text-text-primary"
       >
-        {t("common.skipContent")}
+        Ir al contenido
       </a>
       <header className="relative z-40 w-full shrink-0 border-b border-card-border bg-card-surface-area px-4 py-3 sm:px-7 lg:px-5">
         <div className="flex items-center justify-between gap-3 xl:hidden">
@@ -36,7 +32,7 @@ export default function Header({
             id="mobile-menu-toggle"
             type="button"
             onClick={onMenuClick}
-            aria-label={t("common.openMenu")}
+            aria-label="Abrir menú"
             aria-expanded={menuOpen}
             aria-haspopup="dialog"
             className="flex size-11 shrink-0 items-center justify-center rounded-lg text-icon-secondary transition-colors hover:bg-background-gray-primary"
@@ -48,7 +44,7 @@ export default function Header({
             id="mobile-info-toggle"
             type="button"
             onClick={() => setIsDrawerOpen(!isDrawerOpen)}
-            aria-label={t("common.quickAccess")}
+            aria-label="Accesos rápidos"
             aria-expanded={isDrawerOpen}
             aria-controls="mobile-quick-access"
             className={cn(
@@ -64,7 +60,6 @@ export default function Header({
             <SearchBar />
           </div>
           <div className="flex items-center gap-2">
-            <LanguageSwitcher />
             <ThemeToggle />
             <NotificationsButton />
             <div className="ml-2 border-l border-card-border pl-4">
@@ -87,7 +82,6 @@ export default function Header({
         <div className="min-h-0 overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-card-border bg-card-surface-area px-4 py-3">
             <div className="flex items-center gap-2">
-              <LanguageSwitcher />
               <ThemeToggle />
               <NotificationsButton />
             </div>

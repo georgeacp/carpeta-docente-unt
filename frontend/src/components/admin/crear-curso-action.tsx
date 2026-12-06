@@ -4,15 +4,13 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AdminCreateDialog } from "./admin-create-dialog";
 import { useAuth } from "@/context/auth-context";
-import { useI18n } from "@/context/i18n-context";
 import { useSubmission } from "@/hooks/use-submission";
 import { apiCrearCurso } from "@/lib/api";
 import { AdminCreateActions, AdminForm, adminInputClass as inputClass } from "./admin-form";
 
 export function CrearCursoAction({ onCreated }: { onCreated: () => void }) {
-  const { t } = useI18n();
   return (
-    <AdminCreateDialog title={t("catalogCreate.cursos")}>
+    <AdminCreateDialog title="Nuevo curso">
       {(close) => <CrearCursoForm onCancel={close} onCreated={() => {
         onCreated();
         close();

@@ -1,10 +1,11 @@
 "use client";
 
+import { titulosCatalogo } from "@/lib/academic-labels";
+
 import { RequestError } from "@/components/common/request-error";
 import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { apiFetchCatalogoAdmin } from "@/lib/api";
-import { useI18n } from "@/context/i18n-context";
 import { SummaryStrip } from "@/components/carpetas/summary-strip";
 import { Asignaciones } from "./asignaciones";
 import { Cursos } from "./cursos";
@@ -22,7 +23,6 @@ type CatalogSection =
   | "configuracion";
 
 export function CatalogPage({ section }: { section: CatalogSection }) {
-  const { t } = useI18n();
   const { data, error, loading, reload } = useInstitutionalQuery(["admin-catalog"], apiFetchCatalogoAdmin, 60_000);
 
   const invalidate = useInstitutionalInvalidation();
@@ -32,11 +32,11 @@ export function CatalogPage({ section }: { section: CatalogSection }) {
     <div className="space-y-6 px-4 py-7 sm:px-7 lg:p-6">
       <header>
         <h1 className="text-2xl font-semibold text-text-primary">
-          {t(`modules.${section}`)}
+          {titulosCatalogo[section]}
         </h1>
         {section === "resumen" && (
           <p className="mt-2 text-sm text-text-secondary">
-            {t("modules.adminHint")}
+            Organiza los cursos, responsables y requisitos documentales de la escuela.
           </p>
         )}
       </header>
@@ -58,29 +58,29 @@ export function CatalogPage({ section }: { section: CatalogSection }) {
               <SummaryStrip
                 items={[
                   {
-                    label: t("modules.usuarios"),
+                    label: "Usuarios",
                     value: data.usuarios.length,
-                    hint: t("modules.registered"),
+                    hint: "Registrados en el catálogo",
                   },
                   {
-                    label: t("modules.cursos"),
+                    label: "Cursos",
                     value: data.cursos.length,
-                    hint: t("modules.registered"),
+                    hint: "Registrados en el catálogo",
                   },
                   {
-                    label: t("modules.semestres"),
+                    label: "Semestres",
                     value: data.semestres.length,
-                    hint: t("modules.registered"),
+                    hint: "Registrados en el catálogo",
                   },
                   {
-                    label: t("modules.asignaciones"),
+                    label: "Asignaciones",
                     value: data.asignaciones.length,
-                    hint: t("modules.foldersCreated"),
+                    hint: "Con carpeta docente generada",
                   },
                 ]}
               />
               <p className="text-sm text-text-secondary">
-                {t("modules.configHint")}
+                Selecciona los requisitos y fechas de cada hito. La primera carga exitosa de documentos bloquea esta configuración para todo el curso y semestre.
               </p>
             </>
           )}

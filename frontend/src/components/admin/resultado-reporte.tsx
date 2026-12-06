@@ -1,9 +1,10 @@
 "use client";
 
+import { nombresReporte } from "@/lib/academic-labels";
+
 import { useCallback, useEffect, useState } from "react";
 import { RequestError } from "@/components/common/request-error";
 import { Button } from "@/components/tailgrids/core/button";
-import { useI18n } from "@/context/i18n-context";
 import { useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { useSubmission } from "@/hooks/use-submission";
@@ -12,9 +13,8 @@ import { apiDescargarReporte, apiVistaReporte, type FiltrosReporte, type VistaRe
 const foco = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
 
 function TablaReporte({ datos, titulo }: { datos: VistaReporte; titulo: string }) {
-  const { t } = useI18n();
   return (
-    <div role="region" aria-label={t("reportes.rows")} tabIndex={0}
+    <div role="region" aria-label="Filas del reporte" tabIndex={0}
       className="max-w-full overflow-x-auto rounded-lg border border-card-border focus-visible:outline-2 focus-visible:outline-brand-500">
       <table className="w-full border-collapse text-left text-sm">
         <caption className="sr-only">{titulo}</caption>
@@ -48,8 +48,7 @@ export function ResultadoReporte({
   filtros: FiltrosReporte;
   onStatus: (mensaje: string) => void;
 }) {
-  const { t } = useI18n();
-  const titulo = t(`reportes.${filtros.tipo}`);
+  const titulo = nombresReporte[filtros.tipo];
   const [pagina, setPagina] = useState(1);
   const cargar = useCallback(
     (signal: AbortSignal) => apiVistaReporte(filtros, pagina, signal),
@@ -60,11 +59,11 @@ export function ResultadoReporte({
   const datos = data;
 
   useEffect(() => {
-    if (loading && !datos) onStatus(t("reportes.loadingPreview"));
+    if (loading && !datos) onStatus("Generando vista previa…");
     else if (error) onStatus("");
-    else if (datos?.total) onStatus(t("reportes.results", { title: titulo, total: datos.total, page: datos.pagina }));
-    else if (datos) onStatus(t("reportes.noResults"));
-  }, [datos, error, loading, onStatus, t, titulo]);
+    else if (datos?.total) onStatus(`${titulo}. ${datos.total} resultados. Página ${datos.pagina}.`);
+    else if (datos) onStatus("No hay resultados para los filtros seleccionados.");
+  }, [datos, error, loading, onStatus, titulo]);
 
   if (!datos) {
     return error && !loading ? <RequestError error={error} onRetry={reload} />
@@ -82,12 +81,12 @@ export function ResultadoReporte({
           <div className="flex flex-wrap gap-2">
             <Button appearance="outline" isDisabled={descarga.pending} className={foco}
               onPress={() => void descarga.run(() => apiDescargarReporte(filtros, "xlsx"))}>
-              {t("reportes.downloadExcel")}
+              Descargar Excel
             </Button>
             {filtros.tipo === "docente" && (
               <Button appearance="outline" isDisabled={descarga.pending} className={foco}
                 onPress={() => void descarga.run(() => apiDescargarReporte(filtros, "pdf"))}>
-                {t("reportes.downloadPdf")}
+                Descargar PDF
               </Button>
             )}
           </div>
@@ -95,7 +94,7 @@ export function ResultadoReporte({
       </div>
       {error && <RequestError error={error} onRetry={reload} pending={loading} stale />}
       {descarga.error && <p role="alert" className="text-sm text-badge-warning-text">{descarga.error}</p>}
-      {descarga.pending && <p role="status" className="text-sm text-text-secondary">{t("reportes.preparingDownload")}</p>}
+      {descarga.pending && <p role="status" className="text-sm text-text-secondary">Preparando descarga…</p>}
       <dl className="flex flex-wrap gap-x-8 gap-y-4 border-y border-card-border py-4">
         {Object.entries(datos.resumen).map(([etiqueta, valor]) => (
           <div key={etiqueta}>
@@ -106,26 +105,26 @@ export function ResultadoReporte({
       </dl>
       {datos.filas.length ? (
         <>
-          <p className="text-sm text-text-secondary sm:hidden">{t("reportes.scrollTable")}</p>
+          <p className="text-sm text-text-secondary sm:hidden">Desliza la tabla para ver más columnas.</p>
           <TablaReporte datos={datos} titulo={titulo} />
         </>
       ) : (
         <p className="py-3 text-sm text-text-secondary">
-          {t(datos.total ? "reportes.emptyPage" : "reportes.noResults")}
+          {datos.total ? "Esta página ya no tiene resultados. Vuelve a la página anterior." : "No hay resultados para los filtros seleccionados."}
         </p>
       )}
       {(datos.pagina > 1 || pagina > 1 || datos.total > datos.por_pagina) && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p role="status" className="text-sm text-text-secondary">
             {datos.filas.length
-              ? t("reportes.rowRange", { first: inicio + 1, last: inicio + datos.filas.length, total: datos.total })
-              : t("reportes.page", { page: datos.pagina })}
+              ? `Filas ${inicio + 1} a ${inicio + datos.filas.length} de ${datos.total}`
+              : `Página ${datos.pagina}`}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button appearance="outline" aria-disabled={!anteriorDisponible} className={foco}
-              onPress={() => { if (anteriorDisponible) setPagina(pagina - 1); }}>{t("reportes.previous")}</Button>
+              onPress={() => { if (anteriorDisponible) setPagina(pagina - 1); }}>Anterior</Button>
             <Button appearance="outline" aria-disabled={!siguienteDisponible} className={foco}
-              onPress={() => { if (siguienteDisponible) setPagina(pagina + 1); }}>{t("reportes.next")}</Button>
+              onPress={() => { if (siguienteDisponible) setPagina(pagina + 1); }}>Siguiente</Button>
           </div>
         </div>
       )}

@@ -9,7 +9,6 @@ import {
     InputGroup,
     InputGroupAddon,
 } from '@/components/tailgrids/core/input-group';
-import { useI18n } from '@/context/i18n-context';
 import { Command } from 'cmdk';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -24,7 +23,6 @@ interface SearchItem {
 }
 
 export default function SearchBar() {
-    const { t } = useI18n();
     const { usuario } = useAuth();
     const [open, setOpen] = useState(false);
     const router = useRouter();
@@ -48,8 +46,8 @@ export default function SearchBar() {
     const { itemsBySection } = useMemo(() => {
         const sectionsMap: Record<string, SearchItem[]> = {};
 
-        getNavDataByRole(usuario?.rol, t).forEach((section) => {
-            const sectionLabel = section.label || 'PAGES';
+        getNavDataByRole(usuario?.rol).forEach((section) => {
+            const sectionLabel = section.label;
 
             section.items.forEach((item) => {
                 if (item.url) {
@@ -88,7 +86,7 @@ export default function SearchBar() {
         });
 
         return { itemsBySection: sectionsMap };
-    }, [usuario?.rol, t]);
+    }, [usuario?.rol]);
 
     const handleSelect = (url: string) => {
         setOpen(false);
@@ -101,7 +99,7 @@ export default function SearchBar() {
             <button
                 onClick={() => setOpen(true)}
                 className='flex size-10 items-center justify-center rounded-lg border border-card-border bg-card-background text-icon-primary shadow-xs transition-colors outline-none hover:bg-background-gray-primary focus-visible:border-input-primary-focus-border focus-visible:ring-4 focus-visible:ring-input-primary-focus-border/20 xl:hidden'
-                aria-label={t('common.searchPlaceholder')}
+                aria-label="Buscar páginas o módulos..."
                 aria-haspopup='dialog'
                 aria-expanded={open}
             >
@@ -113,7 +111,7 @@ export default function SearchBar() {
                 <button
                     onClick={() => setOpen(true)}
                     className='w-full rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500'
-                    aria-label={t('common.searchPlaceholder')}
+                    aria-label="Buscar páginas o módulos..."
                     aria-haspopup='dialog'
                     aria-expanded={open}
                     type='button'
@@ -122,7 +120,7 @@ export default function SearchBar() {
                         <InputGroupAddon align='inline-start' className='pr-0 text-icon-tertiary'>
                             <SearchIcon />
                         </InputGroupAddon>
-                        <span className='min-w-0 flex-1 truncate pl-2 text-sm text-text-secondary'>{t('common.searchPlaceholder')}</span>
+                        <span className='min-w-0 flex-1 truncate pl-2 text-sm text-text-secondary'>Buscar páginas o módulos...</span>
                         <InputGroupAddon align='inline-end'>
                             <div className='rounded-md border border-card-border bg-background-gray-primary/50 px-2 py-0.75 text-xs text-text-tertiary'>
                                 <span className='font-medium'>⌘</span> K
@@ -136,7 +134,7 @@ export default function SearchBar() {
             <Command.Dialog
                 open={open}
                 onOpenChange={setOpen}
-                label={t('common.search')}
+                label="Buscar"
                 overlayClassName='fixed inset-0 z-50 bg-black/50 backdrop-blur-xs transition-opacity duration-200'
                 contentClassName='fixed top-1/2 left-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 rounded-xl border border-card-border bg-card-background text-text-primary shadow-2xl overflow-hidden outline-none max-sm:max-w-[calc(100%-2rem)]'
             >
@@ -147,8 +145,8 @@ export default function SearchBar() {
                             <SearchIcon />
                         </InputGroupAddon>
                         <Command.Input
-                            aria-label={t('common.search')}
-                            placeholder={t('common.searchPlaceholder')}
+                            aria-label="Buscar"
+                            placeholder="Buscar páginas o módulos..."
                             className='w-full min-w-0 flex-1 border-none bg-transparent pl-2 text-sm text-text-primary outline-none placeholder:text-text-tertiary focus:ring-0 focus:outline-none'
                         />
                         <InputGroupAddon align='inline-end'>
@@ -162,7 +160,7 @@ export default function SearchBar() {
                 {/* Results List */}
                 <Command.List className='scrollbar-thin max-h-96 overflow-y-auto p-2'>
                     <Command.Empty className='py-8 text-center text-sm text-text-tertiary'>
-                        {t('common.noResults')}
+                        No se encontraron resultados para su búsqueda.
                     </Command.Empty>
 
                     {Object.entries(itemsBySection).map(([sectionLabel, sectionItems]) => {
@@ -220,20 +218,20 @@ export default function SearchBar() {
                             <kbd className='rounded border border-card-border bg-card-background px-1 py-0.5 font-mono text-[10px] shadow-xs'>
                                 ↓
                             </kbd>
-                            <span>Navigate</span>
+                            <span>Navegar</span>
                         </span>
                         <span className='flex items-center gap-1'>
                             <kbd className='rounded border border-card-border bg-card-background px-1.5 py-0.5 font-mono text-[10px] shadow-xs'>
                                 ↵
                             </kbd>
-                            <span>Select</span>
+                            <span>Seleccionar</span>
                         </span>
                     </div>
                     <div className='flex items-center gap-1'>
                         <kbd className='rounded border border-card-border bg-card-background px-1.5 py-0.5 font-mono text-[10px] shadow-xs'>
                             ESC
                         </kbd>
-                        <span>Close</span>
+                            <span>Cerrar</span>
                     </div>
                 </div>
             </Command.Dialog>

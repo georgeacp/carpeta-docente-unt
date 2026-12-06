@@ -4,20 +4,17 @@ import { BellIcon } from "@/components/common/header/icons";
 import { Button } from "@/components/tailgrids/core/button";
 import { OverlayWrapper } from "@/components/tailgrids/core/overlay";
 import { Popover } from "@/components/tailgrids/core/popover";
-import { useI18n } from "@/context/i18n-context";
 import { useState } from "react";
 import { Dialog, Heading } from "react-aria-components";
 
 export function NotificationsButton() {
   const [isOpen, setIsOpen] = useState(false);
-  const { t } = useI18n();
-
   return (
     <OverlayWrapper isOpen={isOpen} onOpenChange={setIsOpen}>
       <Button
         iconOnly
         appearance="outline"
-        aria-label={t("common.notifications")}
+        aria-label="Notificaciones"
         className="size-10 rounded-lg border-card-border bg-card-background text-icon-secondary shadow-none"
       >
         <BellIcon />
@@ -31,14 +28,14 @@ export function NotificationsButton() {
             slot="title"
             className="text-sm font-semibold text-text-primary"
           >
-            {t("common.notifications")}
+            Notificaciones
           </Heading>
           <div className="py-7 text-center">
             <p className="text-sm font-medium text-text-primary">
-              {t("notifications.emptyTitle")}
+              Sin notificaciones
             </p>
             <p className="mt-2 text-sm leading-6 text-text-secondary">
-              {t("notifications.emptyHint")}
+              Puede consultar las observaciones y entregas desde sus carpetas.
             </p>
           </div>
         </Dialog>

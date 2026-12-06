@@ -7,7 +7,6 @@ import { Button } from "@/components/tailgrids/core/button";
 import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
 import { Backdrop } from "@/components/tailgrids/core/overlay";
 import { Spinner } from "@/components/tailgrids/core/spinner";
-import { useI18n } from "@/context/i18n-context";
 import {
   apiDescargarDocumento,
   apiDescargarFormato,
@@ -42,7 +41,6 @@ export function VisorDocumentoInline({
   onAmpliar,
   altura = "inline",
 }: VisorDocumentoInlineProps) {
-  const { t } = useI18n();
   const [retryCount, setRetryCount] = useState(0);
   const [descargando, setDescargando] = useState(false);
   const [vistaState, setVistaState] = useState<{
@@ -107,7 +105,7 @@ export function VisorDocumentoInline({
   const rawError =
     puedePrevisualizar && vistaState.key === requestKey ? vistaState.error : null;
   const errorText =
-    rawError === DEFAULT_LOAD_ERROR ? t("visor.loadError") : rawError;
+    rawError === DEFAULT_LOAD_ERROR ? "No se pudo cargar la vista previa del archivo." : rawError;
 
   const ejecutarDescarga = async () => {
     setDescargando(true);
@@ -115,7 +113,7 @@ export function VisorDocumentoInline({
       await onDescargar();
     } catch (err) {
       toast.error(
-        err instanceof Error && err.message ? err.message : t("visor.downloadError"),
+        err instanceof Error && err.message ? err.message : "No se pudo descargar el documento.",
       );
     } finally {
       setDescargando(false);
@@ -142,7 +140,7 @@ export function VisorDocumentoInline({
               className="min-h-11"
               onPress={abrirEnPestana}
             >
-              {t("visor.openTab")}
+              Abrir en pestaña
             </Button>
           )}
           {onAmpliar && puedePrevisualizar && (
@@ -154,7 +152,7 @@ export function VisorDocumentoInline({
               onPress={onAmpliar}
             >
               <ExpandSquare4 size={16} aria-hidden="true" focusable="false" />
-              {t("visor.expand")}
+              Ampliar
             </Button>
           )}
           <Button
@@ -164,10 +162,10 @@ export function VisorDocumentoInline({
             className="min-h-11"
             isDisabled={descargando}
             onPress={ejecutarDescarga}
-            aria-label={`${t("visor.download")} ${nombre}`}
+            aria-label={`Descargar ${nombre}`}
           >
             <Download1 size={16} aria-hidden="true" focusable="false" />
-            {descargando ? t("visor.downloading") : t("visor.download")}
+            {descargando ? "Descargando…" : "Descargar"}
           </Button>
         </div>
       </div>
@@ -177,11 +175,11 @@ export function VisorDocumentoInline({
           role="status"
           className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-badge-warning-background p-4 text-sm text-badge-warning-text"
         >
-          <p className="min-w-0 flex-1">{t("visor.blankNotice")}</p>
+          <p className="min-w-0 flex-1">Este archivo está en blanco (0 B). Puedes descargarlo como referencia o reemplazarlo desde Administración.</p>
         </div>
       ) : tipo === null ? (
         <div className="rounded-lg bg-background-gray-primary p-4 text-sm text-text-secondary">
-          <p>{t("visor.unsupportedNotice")}</p>
+          <p>Este formato no admite vista previa integrada. Usa Descargar para abrirlo en tu equipo.</p>
         </div>
       ) : loading ? (
         <div
@@ -189,7 +187,7 @@ export function VisorDocumentoInline({
           className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg bg-background-gray-primary p-6 text-sm text-text-secondary"
         >
           <Spinner size="md" />
-          <span>{t("visor.loading")}</span>
+          <span>Cargando vista previa…</span>
         </div>
       ) : errorText ? (
         <div
@@ -205,14 +203,14 @@ export function VisorDocumentoInline({
               onPress={() => setRetryCount((c) => c + 1)}
             >
               <RefreshCircle1Clockwise size={16} aria-hidden="true" focusable="false" />
-              {t("visor.retry")}
+              Reintentar
             </Button>
           </div>
         </div>
       ) : activeObjectUrl && tipo === "pdf" ? (
         <iframe
           src={activeObjectUrl}
-          title={t("visor.iframeTitle", { name: nombre })}
+          title={`Vista previa de ${nombre}`}
           className={cn(
             "w-full rounded-lg border border-card-border bg-white",
             altura === "modal" ? "h-[72vh]" : "h-[460px]",
@@ -290,7 +288,6 @@ export function AccionesDocumento({
   previsualizable,
   onDescargar,
 }: AccionesDocumentoProps) {
-  const { t } = useI18n();
   const [modalOpen, setModalOpen] = useState(false);
   const [descargando, setDescargando] = useState(false);
 
@@ -309,7 +306,7 @@ export function AccionesDocumento({
       }
     } catch (err) {
       toast.error(
-        err instanceof Error && err.message ? err.message : t("visor.downloadError"),
+        err instanceof Error && err.message ? err.message : "No se pudo descargar el documento.",
       );
     } finally {
       setDescargando(false);
@@ -326,10 +323,10 @@ export function AccionesDocumento({
             appearance="outline"
             className="min-h-11"
             onPress={() => setModalOpen(true)}
-            aria-label={`${t("visor.view")} ${nombre}`}
+            aria-label={`Ver ${nombre}`}
           >
             <Eye size={16} aria-hidden="true" focusable="false" />
-            {t("visor.view")}
+            Ver
           </Button>
         )}
         <Button
@@ -339,10 +336,10 @@ export function AccionesDocumento({
           className="min-h-11"
           isDisabled={descargando}
           onPress={ejecutarDescarga}
-          aria-label={`${t("visor.download")} ${nombre}`}
+          aria-label={`Descargar ${nombre}`}
         >
           <Download1 size={16} aria-hidden="true" focusable="false" />
-          {descargando ? t("visor.downloading") : t("visor.download")}
+          {descargando ? "Descargando…" : "Descargar"}
         </Button>
       </div>
 

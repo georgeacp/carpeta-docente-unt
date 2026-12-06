@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useI18n } from "@/context/i18n-context";
 import { adminInputClass as inputClass } from "./admin-form";
 import { SelectField } from "@/components/common/select-field";
 import { CatalogCreateAction } from "./catalog-create-action";
@@ -43,7 +42,6 @@ export function Asignaciones({
   catalogo: CatalogoAdmin;
   onUpdated: () => void;
 }) {
-  const { t } = useI18n();
   const [editando, setEditando] = useState<CarpetaSummary | null>(null);
   const [anulando, setAnulando] = useState<CarpetaSummary | null>(null);
   const prorrogaRequest = useRef(0);
@@ -110,7 +108,7 @@ export function Asignaciones({
           <TableBody>
             {!catalogo.asignaciones.length && (
               <TableRow>
-                <TableCell colSpan={6}>{t("modules.emptyCatalog")}</TableCell>
+                <TableCell colSpan={6}>Aún no hay registros. Use la acción de creación para agregar el primero.</TableCell>
               </TableRow>
             )}
             {catalogo?.asignaciones.map((a) => {

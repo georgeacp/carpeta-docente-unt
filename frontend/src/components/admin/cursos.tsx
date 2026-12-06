@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useI18n } from "@/context/i18n-context";
 import { adminInputClass as inputClass } from "./admin-form";
 import { CrearCursoAction } from "./crear-curso-action";
 import { useSubmission } from "@/hooks/use-submission";
@@ -29,7 +28,6 @@ export function Cursos({
   catalogo: CatalogoAdmin;
   onUpdated: () => void;
 }) {
-  const { t } = useI18n();
   const [editando, setEditando] = useState<CursoItem | null>(null);
 
   return (
@@ -62,7 +60,7 @@ export function Cursos({
                   <TableCell className="break-words px-3 font-medium text-text-primary sm:px-5">
                     {c.nombre}
                     <p className="mt-1 text-xs font-normal text-text-secondary sm:hidden">
-                      {c.codigo} · {t("catalogCreate.cycle", { cycle: String(c.ciclo) })}
+                      {c.codigo} · {`Ciclo ${String(c.ciclo)}`}
                     </p>
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">{c.ciclo}°</TableCell>
@@ -81,7 +79,7 @@ export function Cursos({
             </TableBody>
           </TableRoot>
         ) : (
-          <p className="py-4 text-sm text-text-secondary">{t("modules.emptyCatalog")}</p>
+          <p className="py-4 text-sm text-text-secondary">Aún no hay registros. Use la acción de creación para agregar el primero.</p>
         )}
       </Card>
 

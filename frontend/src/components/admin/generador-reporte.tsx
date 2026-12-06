@@ -1,10 +1,11 @@
 "use client";
 
+import { nombresHito, nombresReporte } from "@/lib/academic-labels";
+
 import { useState } from "react";
 import { FiltroReporte } from "./filtro-reporte";
 import { ResultadoReporte } from "./resultado-reporte";
 import { Button } from "@/components/tailgrids/core/button";
-import { useI18n } from "@/context/i18n-context";
 import type { FiltrosReporte, OpcionesReporte } from "@/lib/api";
 
 const tipos = ["avance", "docente", "pendientes"] as const;
@@ -15,7 +16,6 @@ interface GeneradorReporteProps {
 }
 
 export function GeneradorReporte({ opciones }: GeneradorReporteProps) {
-  const { t } = useI18n();
   const [filtros, setFiltros] = useState<FiltrosReporte>({
     tipo: "avance",
     semestre_id: String(opciones.semestres.find((s) => s.activo)?.id ?? ""),
@@ -27,7 +27,7 @@ export function GeneradorReporte({ opciones }: GeneradorReporteProps) {
 
   function actualizar(cambios: Partial<FiltrosReporte>) {
     setFiltros((actuales) => ({ ...actuales, ...cambios }));
-    if (generado) setAnuncio(t("reportes.filtersUpdated"));
+    if (generado) setAnuncio("Filtros actualizados. Genera un reporte para ver los resultados.");
     setGenerado(null);
   }
 
@@ -42,31 +42,31 @@ export function GeneradorReporte({ opciones }: GeneradorReporteProps) {
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <FiltroReporte etiqueta={t("reportes.type")} valor={filtros.tipo}
-            opciones={tipos.map((id) => ({ id, nombre: t(`reportes.${id}`) }))}
+          <FiltroReporte etiqueta="Tipo de reporte" valor={filtros.tipo}
+            opciones={tipos.map((id) => ({ id, nombre: nombresReporte[id] }))}
             cambiar={(tipo) => actualizar({ tipo: tipo as FiltrosReporte["tipo"], hito: "" })} />
-          <FiltroReporte etiqueta={t("modules.semester")} valor={filtros.semestre_id} opciones={opciones.semestres} vacio={t("reportes.allSemesters")}
+          <FiltroReporte etiqueta="Semestre" valor={filtros.semestre_id} opciones={opciones.semestres} vacio="Todos los semestres"
             cambiar={(semestre_id) => actualizar({ semestre_id })} />
-          <FiltroReporte etiqueta={t("modules.teacher")} valor={filtros.docente_id} opciones={opciones.docentes}
-            vacio={t(filtros.tipo === "docente" ? "reportes.selectTeacher" : "reportes.allTeachers")}
+          <FiltroReporte etiqueta="Docente" valor={filtros.docente_id} opciones={opciones.docentes}
+            vacio={filtros.tipo === "docente" ? "Selecciona un docente" : "Todos los docentes"}
             cambiar={(docente_id) => actualizar({ docente_id })} />
-          <FiltroReporte etiqueta={t("modules.course")} valor={filtros.curso_id} opciones={opciones.cursos} vacio={t("reportes.allCourses")}
+          <FiltroReporte etiqueta="Curso" valor={filtros.curso_id} opciones={opciones.cursos} vacio="Todos los cursos"
             cambiar={(curso_id) => actualizar({ curso_id })} />
-          <FiltroReporte etiqueta={t("reportes.section")} valor={filtros.seccion} vacio={t("reportes.allSections")}
+          <FiltroReporte etiqueta="Sección" valor={filtros.seccion} vacio="Todas las secciones"
             opciones={opciones.secciones.map((seccion) => ({ id: seccion, nombre: seccion }))}
             cambiar={(seccion) => actualizar({ seccion })} />
           {filtros.tipo === "pendientes" && (
-            <FiltroReporte etiqueta={t("reportes.milestone")} valor={filtros.hito} vacio={t("reportes.allMilestones")}
-              opciones={hitos.map((id) => ({ id, nombre: t(`modules.${id}`) }))}
+            <FiltroReporte etiqueta="Hito" valor={filtros.hito} vacio="Todos los hitos"
+              opciones={hitos.map((id) => ({ id, nombre: nombresHito[id] }))}
               cambiar={(hito) => actualizar({ hito })} />
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" isDisabled={necesitaDocente}
             className="focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
-            {t("reportes.generate")}
+            Generar reporte
           </Button>
-          {necesitaDocente && <p className="text-sm text-text-secondary">{t("reportes.teacherRequired")}</p>}
+          {necesitaDocente && <p className="text-sm text-text-secondary">Selecciona un docente para generar su ficha.</p>}
         </div>
       </form>
       {generado && (

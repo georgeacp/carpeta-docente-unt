@@ -1,17 +1,14 @@
 "use client";
 
 import { Skeleton } from "@/components/tailgrids/core/skeleton";
-import { useI18n } from "@/context/i18n-context";
 
 type Layout = "table" | "summary" | "form" | "folders" | "detail";
 const shape = "rounded-md bg-card-border motion-reduce:animate-none";
 
 export function ContentSkeleton({ layout = "table" }: { layout?: Layout }) {
-  const { t } = useI18n();
-
   return (
     <div role="status" data-loading-layout={layout}>
-      <span className="sr-only">{t("common.loading")}</span>
+      <span className="sr-only">Cargando...</span>
       <div aria-hidden="true" className={layout === "folders" ? undefined : "rounded-xl border border-card-border bg-card-background"}>
         {layout === "summary" ? (
           <div className="grid grid-cols-2 divide-x divide-card-border lg:grid-cols-4">

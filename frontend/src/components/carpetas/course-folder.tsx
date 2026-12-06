@@ -2,12 +2,10 @@
 
 import { FolderStatus } from "@/components/carpetas/folder-status";
 import { Progress } from "@/components/tailgrids/core/progress";
-import { useI18n } from "@/context/i18n-context";
 import type { CarpetaSummary } from "@/lib/api";
 import Link from "next/link";
 
 export function CourseFolder({ carpeta }: { carpeta: CarpetaSummary }) {
-  const { t } = useI18n();
   const { curso, metricas } = carpeta;
   const observed = carpeta.estado_ciclo === "observada";
 
@@ -29,17 +27,14 @@ export function CourseFolder({ carpeta }: { carpeta: CarpetaSummary }) {
           </Link>
         </h3>
         <p className="mt-1 text-sm text-text-tertiary">
-          {t("docente.section")} {carpeta.seccion} · {t("docente.cycle")}{" "}
+          Sección {carpeta.seccion} · Ciclo{" "}
           {curso.ciclo} · {carpeta.semestre.nombre}
         </p>
       </div>
       <div>
         <div className="mb-2 flex items-baseline justify-between gap-3 text-sm">
           <span className="text-text-secondary">
-            {t("docente.documentsCount", {
-              done: metricas.completadas_obligatorias,
-              total: metricas.total_obligatorias,
-            })}
+            {`${metricas.completadas_obligatorias} de ${metricas.total_obligatorias} documentos`}
           </span>
           <span className="font-medium tabular-nums text-text-primary">
             {metricas.porcentaje_avance}%
@@ -50,22 +45,19 @@ export function CourseFolder({ carpeta }: { carpeta: CarpetaSummary }) {
           className="max-w-full"
         />
         <p className="mt-2 text-xs leading-5 text-text-tertiary">
-          {t("docente.reviewBreakdown", {
-            approved: metricas.aprobadas,
-            review: metricas.entregadas,
-          })}
+          {`${metricas.aprobadas} aprobados · ${metricas.entregadas} cargados sin dictamen`}
         </p>
         <p className="text-xs leading-5 text-text-tertiary">
           {metricas.observadas > 0
-            ? t("docente.observedCount", { count: metricas.observadas })
-            : t("docente.pendingCount", { count: metricas.pendientes })}
+            ? `${metricas.observadas} con observaciones`
+            : `${metricas.pendientes} pendientes de cargar`}
         </p>
       </div>
       <Link
         href={`/docente/carpeta/${carpeta.id}`}
         className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-button-primary-outline-stroke px-4 py-2.5 text-sm font-medium whitespace-nowrap text-text-primary transition-colors duration-150 hover:border-brand-500 hover:bg-brand-100 hover:text-brand-600 xl:min-w-40"
       >
-        {observed ? t("docente.btnResolve") : t("docente.btnOpen")}
+        {observed ? "Revisar observaciones" : "Abrir carpeta"}
       </Link>
     </article>
   );
