@@ -11,7 +11,7 @@ export function ReportesAdmin() {
   const { t } = useI18n();
   const { data, error, loading, reload } = useInstitutionalQuery(["report-options"], apiOpcionesReporte, 60_000);
   return (
-    <div className="min-w-0 space-y-6 px-4 py-7 sm:px-7 lg:px-10 lg:py-9">
+    <div className="min-w-0 space-y-6 px-4 py-7 sm:px-7 lg:p-6">
       <header>
         <h1 className="text-2xl font-semibold text-text-primary">{t("modules.reportes")}</h1>
         <p className="mt-2 text-sm text-text-secondary">

@@ -14,7 +14,7 @@ export default function ProfileLayout({ children }: { children: ReactNode }) {
   ];
 
   return (
-    <div className="space-y-6 px-4 py-7 sm:px-7 lg:px-10">
+    <div className="space-y-6 px-4 py-7 sm:px-7 lg:p-6">
       <h1 className="text-2xl font-semibold text-text-primary">
         {t("profile.institutionalTitle")}
       </h1>

@@ -38,7 +38,7 @@ export function ReviewDashboard({
   const visibles = seguimiento ? todas : pendientes;
 
   return (
-    <div className="space-y-6 px-4 py-7 sm:px-7 lg:px-10 lg:py-9">
+    <div className="space-y-6 px-4 py-7 sm:px-7 lg:p-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-text-primary">

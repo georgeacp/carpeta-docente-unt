@@ -32,7 +32,7 @@ export function CatalogCreatePage({ section }: { section: CatalogCreationSection
   };
 
   return (
-    <div className="space-y-5 px-4 py-7 sm:px-7 lg:px-10 lg:py-9">
+    <div className="space-y-5 px-4 py-7 sm:px-7 lg:p-6">
       <header className="space-y-2">
         <Link
           href={listHref}

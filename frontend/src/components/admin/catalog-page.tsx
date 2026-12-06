@@ -29,7 +29,7 @@ export function CatalogPage({ section }: { section: CatalogSection }) {
   const onUpdated = () => invalidate("admin-catalog", "admin-config", "admin-extensions", "report-options", "report-preview");
 
   return (
-    <div className="space-y-6 px-4 py-7 sm:px-7 lg:px-10 lg:py-9">
+    <div className="space-y-6 px-4 py-7 sm:px-7 lg:p-6">
       <header>
         <h1 className="text-2xl font-semibold text-text-primary">
           {t(`modules.${section}`)}

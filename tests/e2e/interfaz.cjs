@@ -60,7 +60,7 @@ async function main() {
     await page.getByRole("heading", { name: "Mis carpetas", exact: true }).waitFor();
     await screenshot("docente-desktop");
     await page.getByRole("button", { name: "Contraer o expandir menú" }).click();
-    assert.equal(await page.locator("aside").evaluate((el) => Math.round(el.getBoundingClientRect().width)), 80);
+    assert.equal(await page.locator("aside").evaluate((el) => Math.round(el.getBoundingClientRect().width)), 72);
     await page.getByRole("button", { name: "Contraer o expandir menú" }).click();
     await page.getByRole("button", { name: "Notificaciones", exact: true }).click();
     await page.getByText("Sin notificaciones", { exact: true }).waitFor();

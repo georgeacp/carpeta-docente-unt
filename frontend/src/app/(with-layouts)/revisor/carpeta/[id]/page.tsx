@@ -77,14 +77,14 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
 
   if (loading && !carpeta) {
     return (
-      <div className="px-4 py-7 sm:px-7 lg:px-10">
+      <div className="px-4 py-7 sm:px-7 lg:p-6">
         <ContentSkeleton layout="detail" />
       </div>
     );
   }
 
   if (!carpeta) {
-    return <div className="px-4 py-7 sm:px-7 lg:px-10"><RequestError error={error || new Error("Sin respuesta")} onRetry={reload} backHref="/revisor" /></div>;
+    return <div className="px-4 py-7 sm:px-7 lg:p-6"><RequestError error={error || new Error("Sin respuesta")} onRetry={reload} backHref="/revisor" /></div>;
   }
 
   const { curso, docente, semestre, metricas, secciones, historial } = carpeta;
@@ -106,7 +106,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   };
 
   return (
-    <div className="space-y-6 px-4 py-7 sm:px-7 lg:px-10 lg:py-9">
+    <div className="space-y-6 px-4 py-7 sm:px-7 lg:p-6">
       {error && <RequestError error={error} onRetry={reload} stale pending={loading} backHref="/revisor" />}
       <Button appearance="outline" isDisabled={loading} onPress={() => navigate(reload)}>{loading ? "Consultando…" : "Actualizar carpeta"}</Button>
       {/* Cabecera Superior del Dictaminador */}
