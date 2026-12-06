@@ -86,9 +86,16 @@ export function FormatosCatalogo() {
         </Button>
       </header>
 
-      {error && data === undefined ? (
-        <RequestError error={error} onRetry={reload} pending={loading} />
-      ) : loading && data === undefined ? (
+      {error && (
+        <RequestError
+          error={error}
+          onRetry={reload}
+          pending={loading}
+          stale={data !== undefined}
+        />
+      )}
+
+      {error && data === undefined ? null : loading && data === undefined ? (
         <ContentSkeleton layout="table" />
       ) : (
         <Card className="space-y-4">
