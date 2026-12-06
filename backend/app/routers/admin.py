@@ -38,6 +38,44 @@ from app.db.serializers import serialize_carpeta_summary
 router = APIRouter(prefix="/api/admin", tags=["Administración Académica"])
 LIMA = ZoneInfo("America/Lima")
 TIPOS_ARCHIVO_PERMITIDOS = ("pdf", "docx", "xlsx", "png", "jpg")
+CATEGORIAS_POR_ROL: dict[str, tuple[str, ...]] = {
+    "docente": (
+        "Docente Principal",
+        "Docente Asociado",
+        "Docente Auxiliar",
+        "Docente Contratado",
+        "Jefe de Práctica",
+    ),
+    "revisor": (
+        "Director de Escuela",
+        "Director de Departamento Académico",
+        "Comité de Calidad",
+    ),
+    "admin": (
+        "Administrador del Sistema",
+        "Secretaría Académica",
+    ),
+}
+
+
+def _resolver_categoria_usuario(
+    rol: str,
+    categoria: str | None,
+    actual_rol: str | None = None,
+    actual_categoria: str | None = None,
+) -> str:
+    valor = (categoria or "").strip()
+    permitidas = CATEGORIAS_POR_ROL[rol]
+    if not valor:
+        return permitidas[0]
+    if valor in permitidas:
+        return valor
+    if actual_rol == rol and valor == (actual_categoria or "").strip():
+        return valor
+    raise HTTPException(
+        status_code=400,
+        detail="La categoría seleccionada no corresponde al rol indicado.",
+    )
 
 
 def sumar_meses(fecha: date, meses: int = 4) -> date:
@@ -121,7 +159,7 @@ class CrearUsuarioRequest(SolicitudAdmin):
     password: Annotated[str, StringConstraints(strip_whitespace=False)] = ""
     rol: Literal["docente", "revisor", "admin"] = "docente"
     escuela: str = "Ingeniería de Sistemas"
-    categoria: str = "Docente Ordinario"
+    categoria: str | None = Field(default=None, max_length=80)
 
 
 class ActualizarUsuarioRequest(SolicitudAdmin):
@@ -129,7 +167,7 @@ class ActualizarUsuarioRequest(SolicitudAdmin):
     email: str = Field(max_length=150, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
     rol: Literal["docente", "revisor", "admin"]
     escuela: str = Field(min_length=1, max_length=120)
-    categoria: str = Field(default="Docente Ordinario", max_length=80)
+    categoria: str | None = Field(default=None, max_length=80)
     activo: bool = True
 
 
@@ -409,13 +447,14 @@ def crear_usuario(
         raise HTTPException(status_code=400, detail="El correo institucional ya se encuentra registrado.")
 
     validar_politica_contrasena(payload.password)
+    categoria_clean = _resolver_categoria_usuario(payload.rol, payload.categoria)
     nuevo = Usuario(
         nombre=payload.nombre.strip(),
         email=email_clean,
         password_hash=get_password_hash(payload.password),
         rol=payload.rol,
         escuela=payload.escuela,
-        categoria=payload.categoria,
+        categoria=categoria_clean,
         activo=True,
     )
     db.add(nuevo)
@@ -496,6 +535,12 @@ def actualizar_usuario(
             detail="No puede cambiar la escuela de un usuario con asignaciones vigentes.",
         )
 
+    categoria_clean = _resolver_categoria_usuario(
+        payload.rol,
+        payload.categoria,
+        actual_rol=usuario.rol,
+        actual_categoria=usuario.categoria,
+    )
     requiere_rotacion = (
         email_clean != usuario.email
         or payload.rol != usuario.rol
@@ -506,7 +551,7 @@ def actualizar_usuario(
     usuario.email = email_clean
     usuario.rol = payload.rol
     usuario.escuela = escuela_clean
-    usuario.categoria = payload.categoria.strip()
+    usuario.categoria = categoria_clean
     usuario.activo = payload.activo
     if requiere_rotacion:
         rotar_sesion_usuario(db, usuario.id)

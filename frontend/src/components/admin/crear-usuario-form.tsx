@@ -9,7 +9,13 @@ import { useAuth } from "@/context/auth-context";
 import { FieldError, FieldLabel } from "@/components/tailgrids/core/field";
 import { Input } from "@/components/tailgrids/core/input";
 import { TextField } from "@/components/tailgrids/core/text-field";
-import { apiCrearUsuario } from "@/lib/api";
+import { apiCrearUsuario, type Usuario } from "@/lib/api";
+import {
+  getCategoryLabelForRole,
+  getCategoryOptionsForRole,
+  getDefaultCategoryForRole,
+  isCategoryValidForRole,
+} from "@/lib/user-categories";
 
 export function CrearUsuarioForm({
   onCreated,
@@ -22,11 +28,19 @@ export function CrearUsuarioForm({
   const { usuario: cuenta } = useAuth();
   const [usrNombre, setUsrNombre] = useState("");
   const [usrEmail, setUsrEmail] = useState("");
-  const [usrRol, setUsrRol] = useState("docente");
+  const [usrRol, setUsrRol] = useState<Usuario["rol"]>("docente");
   const [password, setPassword] = useState("");
   const [usrCategoria, setUsrCategoria] = useState(
-    "Docente Ordinario - Auxiliar TC",
+    getDefaultCategoryForRole("docente"),
   );
+
+  const handleRolChange = (value: string) => {
+    const nextRol = value as Usuario["rol"];
+    setUsrRol(nextRol);
+    if (!isCategoryValidForRole(nextRol, usrCategoria)) {
+      setUsrCategoria(getDefaultCategoryForRole(nextRol));
+    }
+  };
 
   const handleCrearUsuario = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -93,7 +107,7 @@ export function CrearUsuarioForm({
             aria-describedby="usuario-feedback"
             label="Rol"
             value={usrRol}
-            onChange={setUsrRol}
+            onChange={handleRolChange}
             options={[
               { id: "docente", nombre: "Docente" },
               { id: "revisor", nombre: "Revisor" },
@@ -103,19 +117,14 @@ export function CrearUsuarioForm({
         </div>
       </div>
       <div>
-        <label
-          htmlFor="admin-usrCategoria"
-          className="mb-1 block text-sm font-medium text-text-secondary"
-        >
-          Categoría Docente
-        </label>
-        <input
+        <SelectField
           id="admin-usrCategoria"
           aria-describedby="usuario-feedback"
-          type="text"
+          label={getCategoryLabelForRole(usrRol)}
           value={usrCategoria}
-          onChange={(e) => setUsrCategoria(e.target.value)}
-          className={inputClass}
+          onChange={setUsrCategoria}
+          options={getCategoryOptionsForRole(usrRol)}
+          required
         />
       </div>
       <TextField
