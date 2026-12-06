@@ -125,7 +125,7 @@ export function Asignaciones({
               return (
                 <TableRow key={a.id}>
                   <TableCell>
-                    <Badge color="primary" size="sm" className="px-2.5">
+                    <Badge color="primary" size="sm" wrap className="px-2.5">
                       {a.semestre.nombre}
                     </Badge>
                   </TableCell>

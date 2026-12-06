@@ -2,8 +2,12 @@ import { cn } from "@/utils/cn";
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 
-const badgeStyles = cva("inline-flex items-center gap-2 whitespace-nowrap rounded-full font-medium [&>svg]:size-3", {
+const badgeStyles = cva("inline-flex items-center gap-2 rounded-full font-medium [&>svg]:size-3", {
   variants: {
+    wrap: {
+      true: "min-w-0 max-w-full whitespace-normal wrap-anywhere [&>svg]:shrink-0",
+      false: "whitespace-nowrap",
+    },
     size: {
       sm: "py-0.5 text-xs",
       md: "py-0.5 text-sm",
@@ -110,6 +114,7 @@ const badgeStyles = cva("inline-flex items-center gap-2 whitespace-nowrap rounde
   defaultVariants: {
     size: "sm",
     color: "primary",
+    wrap: false,
   },
 });
 
@@ -122,6 +127,7 @@ type PropsType = ComponentProps<"span"> &
 export function Badge({
   color,
   size,
+  wrap,
   className,
   prefixIcon,
   suffixIcon,
@@ -134,6 +140,7 @@ export function Badge({
         badgeStyles({
           color,
           size,
+          wrap,
           prefixIcon: Boolean(prefixIcon),
           suffixIcon: Boolean(suffixIcon),
         }),

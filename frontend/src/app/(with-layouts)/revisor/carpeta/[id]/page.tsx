@@ -126,7 +126,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
               <Badge color="primary" size="sm">
                 {curso.codigo}
               </Badge>
-              <Badge color="warning" size="sm">
+              <Badge color="warning" size="sm" wrap>
                 Docente: {docente.nombre}
               </Badge>
             </div>

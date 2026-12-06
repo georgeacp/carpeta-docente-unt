@@ -23,11 +23,11 @@ export function TableActionGroup({
 }
 
 const toneClasses = {
-  default: "text-icon-tertiary hover:bg-brand-100 hover:text-brand-600",
+  default: "hover:bg-brand-100 hover:text-brand-600",
   danger:
-    "text-icon-tertiary hover:bg-badge-error-background hover:text-badge-error-text",
+    "hover:bg-badge-error-background hover:text-badge-error-text",
   success:
-    "text-icon-tertiary hover:bg-badge-success-background hover:text-badge-success-text",
+    "hover:bg-badge-success-background hover:text-badge-success-text",
 } as const;
 
 export interface TableIconActionProps {
@@ -56,13 +56,19 @@ export function TableIconAction({
   const button = (
     <button
       type="button"
-      disabled={disabled}
-      onClick={onClick}
+      aria-disabled={disabled || undefined}
+      onClick={(event) => {
+        if (disabled) {
+          event.stopPropagation();
+          return;
+        }
+        onClick();
+      }}
       aria-label={ariaLabel ?? label}
       title={tooltipText}
       className={cn(
-        "inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:pointer-events-none disabled:opacity-40",
-        toneClasses[tone],
+        "inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-icon-tertiary transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 aria-disabled:cursor-not-allowed aria-disabled:text-icon-tertiary/40",
+        !disabled && toneClasses[tone],
         className,
       )}
     >
@@ -73,13 +79,9 @@ export function TableIconAction({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {disabled ? (
-          <span className="inline-flex cursor-not-allowed">{button}</span>
-        ) : (
-          button
-        )}
+        {button}
       </TooltipTrigger>
-      <TooltipContent>
+      <TooltipContent style={disabled && disabledReason ? { display: "block" } : undefined}>
         <p>{tooltipText}</p>
       </TooltipContent>
     </Tooltip>
