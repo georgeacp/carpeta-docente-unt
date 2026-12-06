@@ -5,6 +5,15 @@ import { nombresReporte } from "@/lib/academic-labels";
 import { useCallback, useEffect, useState } from "react";
 import { RequestError } from "@/components/common/request-error";
 import { Button } from "@/components/tailgrids/core/button";
+import { Card } from "@/components/tailgrids/core/card";
+import {
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRoot,
+  TableRow,
+} from "@/components/tailgrids/core/table";
 import { useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { useSubmission } from "@/hooks/use-submission";
@@ -14,30 +23,42 @@ const foco = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:
 
 function TablaReporte({ datos, titulo }: { datos: VistaReporte; titulo: string }) {
   return (
-    <div role="region" aria-label="Filas del reporte" tabIndex={0}
-      className="max-w-full overflow-x-auto rounded-lg border border-card-border focus-visible:outline-2 focus-visible:outline-brand-500">
-      <table className="w-full border-collapse text-left text-sm">
+    <Card className="p-4 sm:p-5">
+      <TableRoot
+        containerProps={{
+          role: "region",
+          "aria-label": "Filas del reporte",
+          tabIndex: 0,
+        }}
+        containerClassName="max-w-full focus-visible:outline-2 focus-visible:outline-brand-500"
+        className="w-full"
+      >
         <caption className="sr-only">{titulo}</caption>
-        <thead className="bg-background-gray-primary text-text-primary">
-          <tr>
-            {datos.columnas.map(([clave, titulo]) => (
-              <th key={clave} scope="col" className="px-3 py-3 font-semibold">{titulo}</th>
+        <TableHeader>
+          <TableRow>
+            {datos.columnas.map(([clave, tituloColumna]) => (
+              <TableHead key={clave} scope="col">
+                {tituloColumna}
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-card-border">
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {datos.filas.map((fila, indice) => (
-            <tr key={indice} className="align-top text-text-secondary">
+            <TableRow key={indice}>
               {datos.columnas.map(([clave]) => (
-                <td key={clave} className="min-w-24 max-w-64 whitespace-pre-line break-words px-3 py-3 tabular-nums">
+                <TableCell
+                  key={clave}
+                  className="min-w-24 max-w-64 align-top whitespace-pre-line break-words tabular-nums text-text-secondary"
+                >
                   {fila[clave] === "" ? "—" : fila[clave]}
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </TableBody>
+      </TableRoot>
+    </Card>
   );
 }
 

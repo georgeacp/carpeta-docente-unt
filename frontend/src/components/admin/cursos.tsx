@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { adminInputClass as inputClass } from "./admin-form";
 import { CrearCursoAction } from "./crear-curso-action";
+import { TableActionGroup, TableIconAction } from "@/components/common/table-actions";
+import { PenToSquare } from "@tailgrids/icons";
 import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -33,7 +35,7 @@ export function Cursos({
   return (
     <>
       <Card>
-        <CardHeader className="mb-3">
+        <CardHeader className="mb-4">
           <CardTitle>
             Catálogo de Cursos ({catalogo?.cursos.length || 0})
           </CardTitle>
@@ -44,35 +46,37 @@ export function Cursos({
             <TableHeader>
               <TableRow>
                 <TableHead className="hidden sm:table-cell">Código</TableHead>
-                <TableHead className="px-3 sm:px-5">Asignatura</TableHead>
+                <TableHead>Asignatura</TableHead>
                 <TableHead className="hidden sm:table-cell">Ciclo</TableHead>
-                <TableHead className="w-22 px-3 text-right sm:w-auto sm:px-5">Acciones</TableHead>
+                <TableHead className="w-20 text-right sm:w-auto">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {catalogo.cursos.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="hidden sm:table-cell">
-                    <Badge color="primary" size="sm">
+                    <Badge color="primary" size="sm" className="px-2.5 tabular-nums">
                       {c.codigo}
                     </Badge>
                   </TableCell>
-                  <TableCell className="break-words px-3 font-medium text-text-primary sm:px-5">
+                  <TableCell className="break-words font-medium text-text-primary">
                     {c.nombre}
-                    <p className="mt-1 text-xs font-normal text-text-secondary sm:hidden">
+                    <p className="mt-0.5 text-xs font-normal text-text-tertiary sm:hidden">
                       {c.codigo} · {`Ciclo ${String(c.ciclo)}`}
                     </p>
                   </TableCell>
-                  <TableCell className="hidden sm:table-cell">{c.ciclo}°</TableCell>
-                  <TableCell className="px-3 text-right sm:px-5">
-                    <Button
-                      size="xs"
-                      appearance="outline"
-                      className="ml-auto min-h-11"
-                      onPress={() => setEditando(c)}
-                    >
-                      Editar
-                    </Button>
+                  <TableCell className="hidden tabular-nums text-text-secondary sm:table-cell">
+                    {c.ciclo}°
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <TableActionGroup>
+                      <TableIconAction
+                        label="Editar curso"
+                        ariaLabel={`Editar curso ${c.codigo}`}
+                        icon={<PenToSquare size={18} aria-hidden="true" focusable="false" />}
+                        onClick={() => setEditando(c)}
+                      />
+                    </TableActionGroup>
                   </TableCell>
                 </TableRow>
               ))}

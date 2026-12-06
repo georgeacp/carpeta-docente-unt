@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { adminInputClass as inputClass } from "./admin-form";
 import { CatalogCreateAction } from "./catalog-create-action";
+import { TableActionGroup, TableIconAction } from "@/components/common/table-actions";
+import { PenToSquare } from "@tailgrids/icons";
 import { TIPOS_DISPONIBLES } from "./crear-plantilla-form";
 import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
@@ -62,8 +64,10 @@ export function Plantillas({
           </TableHeader>
           <TableBody>
             {!catalogo.plantillas.length && (
-              <TableRow>
-                <TableCell colSpan={5}>Aún no hay registros. Use la acción de creación para agregar el primero.</TableCell>
+              <TableRow data-empty="true">
+                <TableCell colSpan={5} className="py-6 text-center text-text-secondary">
+                  Aún no hay registros. Use la acción de creación para agregar el primero.
+                </TableCell>
               </TableRow>
             )}
             {catalogo.plantillas.map((p) => (
@@ -74,33 +78,33 @@ export function Plantillas({
                 <TableCell>
                   <div className="font-medium text-text-primary">{p.nombre}</div>
                   {p.descripcion && (
-                    <div className="text-xs text-text-tertiary">{p.descripcion}</div>
+                    <div className="mt-0.5 text-xs text-text-tertiary">{p.descripcion}</div>
                   )}
                   {p.es_oficial && (
-                    <div className="mt-1">
-                      <Badge color="primary" size="sm">
+                    <div className="mt-1.5">
+                      <Badge color="primary" size="sm" className="px-2.5">
                         Formato oficial 2026-II
                       </Badge>
                     </div>
                   )}
                 </TableCell>
                 <TableCell>
-                  <Badge color={p.obligatoria ? "warning" : "gray"} size="sm">
+                  <Badge color={p.obligatoria ? "warning" : "gray"} size="sm" className="px-2.5">
                     {p.obligatoria ? "Obligatorio" : "Opcional"}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-xs uppercase text-text-secondary">
+                <TableCell className="text-xs font-medium uppercase tracking-wide text-text-secondary">
                   {p.tipos_permitidos}
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button
-                    size="xs"
-                    appearance="outline"
-                    className="min-h-11"
-                    onPress={() => setEditando({ ...p })}
-                  >
-                    Editar
-                  </Button>
+                  <TableActionGroup>
+                    <TableIconAction
+                      label="Editar ítem documental"
+                      ariaLabel={`Editar ítem ${p.nombre}`}
+                      icon={<PenToSquare size={18} aria-hidden="true" focusable="false" />}
+                      onClick={() => setEditando({ ...p })}
+                    />
+                  </TableActionGroup>
                 </TableCell>
               </TableRow>
             ))}

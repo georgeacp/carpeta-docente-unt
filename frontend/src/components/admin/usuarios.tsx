@@ -5,6 +5,8 @@ import { useAuth } from "@/context/auth-context";
 import { adminInputClass as inputClass } from "./admin-form";
 import { SelectField } from "@/components/common/select-field";
 import { CatalogCreateAction } from "./catalog-create-action";
+import { TableActionGroup, TableIconAction } from "@/components/common/table-actions";
+import { CheckCircle1, Locked3, PenToSquare, XmarkCircle } from "@tailgrids/icons";
 import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -59,7 +61,7 @@ export function Usuarios({
   return (
     <>
       <Card>
-        <CardHeader className="mb-3">
+        <CardHeader className="mb-4">
           <CardTitle>
             Usuarios Institucionales ({catalogo?.usuarios.length || 0})
           </CardTitle>
@@ -77,63 +79,71 @@ export function Usuarios({
           </TableHeader>
           <TableBody>
             {!catalogo.usuarios.length && (
-              <TableRow>
-                <TableCell colSpan={5}>Aún no hay registros. Use la acción de creación para agregar el primero.</TableCell>
+              <TableRow data-empty="true">
+                <TableCell colSpan={5} className="py-6 text-center text-text-secondary">
+                  Aún no hay registros. Use la acción de creación para agregar el primero.
+                </TableCell>
               </TableRow>
             )}
             {catalogo?.usuarios.map((u) => {
               const activo = u.activo ?? true;
               const esCuentaPropia = cuenta?.id === u.id;
+              const rolLabel = u.rol.charAt(0).toUpperCase() + u.rol.slice(1);
               return (
                 <TableRow key={u.id}>
-                  <TableCell className="font-medium text-text-primary">
-                    <div>{u.nombre}</div>
+                  <TableCell>
+                    <div className="font-medium text-text-primary">{u.nombre}</div>
                     {u.categoria && (
-                      <div className="text-xs text-text-tertiary">{u.categoria}</div>
+                      <div className="mt-0.5 text-xs text-text-tertiary">{u.categoria}</div>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs text-text-secondary">
+                  <TableCell className="text-text-secondary">
                     {u.email}
                   </TableCell>
                   <TableCell>
-                    <Badge color="gray" size="sm">
-                      {u.rol.toUpperCase()}
+                    <Badge color="gray" size="sm" className="px-2.5">
+                      {rolLabel}
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge color={activo ? "success" : "warning"} size="sm">
+                    <Badge color={activo ? "success" : "error"} size="sm" className="px-2.5">
                       {activo ? "Activo" : "Inactivo"}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <div className="inline-flex flex-wrap justify-end gap-2">
-                      <Button
-                        size="xs"
-                        appearance="outline"
-                        className="min-h-11"
-                        onPress={() => setEditando(u)}
-                      >
-                        Editar
-                      </Button>
-                      <Button
-                        size="xs"
-                        appearance="outline"
-                        className="min-h-11"
-                        onPress={() => setReseteando(u)}
-                      >
-                        Clave
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant={activo ? "danger" : "primary"}
-                        appearance="outline"
-                        className="min-h-11"
-                        isDisabled={esCuentaPropia && activo}
-                        onPress={() => void cambiarEstadoUsuario(u)}
-                      >
-                        {activo ? "Desactivar" : "Activar"}
-                      </Button>
-                    </div>
+                    <TableActionGroup>
+                      <TableIconAction
+                        label="Editar usuario"
+                        ariaLabel={`Editar usuario ${u.nombre}`}
+                        icon={<PenToSquare size={18} aria-hidden="true" focusable="false" />}
+                        onClick={() => setEditando(u)}
+                      />
+                      <TableIconAction
+                        label="Restablecer contraseña"
+                        ariaLabel={`Restablecer contraseña de ${u.nombre}`}
+                        icon={<Locked3 size={18} aria-hidden="true" focusable="false" />}
+                        onClick={() => setReseteando(u)}
+                      />
+                      <TableIconAction
+                        label={activo ? "Desactivar cuenta" : "Activar cuenta"}
+                        ariaLabel={
+                          activo
+                            ? `Desactivar cuenta de ${u.nombre}`
+                            : `Activar cuenta de ${u.nombre}`
+                        }
+                        icon={
+                          activo ? (
+                            <XmarkCircle size={18} aria-hidden="true" focusable="false" />
+                          ) : (
+                            <CheckCircle1 size={18} aria-hidden="true" focusable="false" />
+                          )
+                        }
+                        tone={activo ? "danger" : "success"}
+                        disabled={esCuentaPropia && activo}
+                        disabledReason="No puedes desactivar tu propia cuenta"
+                        onClick={() => void cambiarEstadoUsuario(u)}
+                      />
+                    </TableActionGroup>
                   </TableCell>
                 </TableRow>
               );

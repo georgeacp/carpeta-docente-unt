@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { AccionesDocumento } from "@/components/carpetas/visor-documento";
+import { TableActionGroup, TableIconAction } from "@/components/common/table-actions";
+import { PenToSquare, Trash1 } from "@tailgrids/icons";
 import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { RequestError } from "@/components/common/request-error";
 import { SelectField, SelectOption } from "@/components/common/select-field";
@@ -160,11 +162,11 @@ export function AdminFormatos() {
                           <span className="font-medium text-text-primary">
                             {fmt.titulo}
                           </span>
-                          <Badge color="gray" size="sm">
+                          <Badge color="gray" size="sm" className="px-2.5">
                             {fmt.extension.toUpperCase()}
                           </Badge>
                           {fmt.archivo_vacio && (
-                            <Badge color="warning" size="sm">
+                            <Badge color="warning" size="sm" className="px-2.5">
                               Archivo en blanco (0 B)
                             </Badge>
                           )}
@@ -179,42 +181,39 @@ export function AdminFormatos() {
                         </p>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden text-sm font-normal text-text-secondary md:table-cell">
+                    <TableCell className="hidden text-text-secondary md:table-cell">
                       {fmt.plantilla_nombre ?? "Formato general"}
                     </TableCell>
-                    <TableCell className="hidden max-w-60 truncate text-xs font-normal text-text-secondary sm:table-cell">
+                    <TableCell className="hidden max-w-60 truncate text-xs text-text-secondary sm:table-cell">
                       {fmt.nombre_archivo}
                     </TableCell>
-                    <TableCell className="hidden text-xs font-normal text-text-secondary sm:table-cell">
+                    <TableCell className="hidden text-xs tabular-nums text-text-secondary sm:table-cell">
                       {formatFileSize(fmt.tamano_mb)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                      <TableActionGroup>
                         <AccionesDocumento
                           nombre={fmt.nombre_archivo}
                           origen={{ tipo: "formato", id: fmt.id }}
                           revision={fmt.fecha_actualizacion}
                           archivoVacio={fmt.archivo_vacio}
                           previsualizable={fmt.previsualizable}
+                          compact
                         />
-                        <Button
-                          size="xs"
-                          appearance="outline"
-                          className="min-h-11"
-                          onPress={() => setEditando({ ...fmt })}
-                        >
-                          Editar
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant="danger"
-                          appearance="outline"
-                          className="min-h-11"
-                          onPress={() => setEliminando({ ...fmt })}
-                        >
-                          Eliminar
-                        </Button>
-                      </div>
+                        <TableIconAction
+                          label="Editar formato"
+                          ariaLabel={`Editar formato ${fmt.titulo}`}
+                          icon={<PenToSquare size={18} aria-hidden="true" focusable="false" />}
+                          onClick={() => setEditando({ ...fmt })}
+                        />
+                        <TableIconAction
+                          label="Eliminar formato"
+                          ariaLabel={`Eliminar formato ${fmt.titulo}`}
+                          icon={<Trash1 size={18} aria-hidden="true" focusable="false" />}
+                          tone="danger"
+                          onClick={() => setEliminando({ ...fmt })}
+                        />
+                      </TableActionGroup>
                     </TableCell>
                   </TableRow>
                 ))}

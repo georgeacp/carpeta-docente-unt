@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { adminInputClass as inputClass } from "./admin-form";
 import { SelectField } from "@/components/common/select-field";
 import { CatalogCreateAction } from "./catalog-create-action";
+import { TableActionGroup, TableIconAction } from "@/components/common/table-actions";
+import { CalendarTime, PenToSquare, Trash1 } from "@tailgrids/icons";
 import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -107,8 +109,10 @@ export function Asignaciones({
           </TableHeader>
           <TableBody>
             {!catalogo.asignaciones.length && (
-              <TableRow>
-                <TableCell colSpan={6}>Aún no hay registros. Use la acción de creación para agregar el primero.</TableCell>
+              <TableRow data-empty="true">
+                <TableCell colSpan={6} className="py-6 text-center text-text-secondary">
+                  Aún no hay registros. Use la acción de creación para agregar el primero.
+                </TableCell>
               </TableRow>
             )}
             {catalogo?.asignaciones.map((a) => {
@@ -121,60 +125,62 @@ export function Asignaciones({
               return (
                 <TableRow key={a.id}>
                   <TableCell>
-                    <Badge color="primary" size="sm">
+                    <Badge color="primary" size="sm" wrap className="px-2.5">
                       {a.semestre.nombre}
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <div className="font-semibold text-text-primary">
+                    <div className="font-medium text-text-primary">
                       {a.curso.codigo} · {a.curso.nombre}
                     </div>
-                    <div className="text-xs text-text-tertiary">
+                    <div className="mt-0.5 text-xs text-text-tertiary">
                       Sección {a.seccion} · Ciclo {a.curso.ciclo}°
                     </div>
                   </TableCell>
-                  <TableCell className="text-text-primary">
-                    {a.docente.nombre}
+                  <TableCell>
+                    <div className="font-medium text-text-primary">
+                      {a.docente.nombre}
+                    </div>
+                    <div className="mt-0.5 text-xs text-text-tertiary">
+                      {a.docente.email}
+                    </div>
                   </TableCell>
                   <TableCell className="text-center">
-                    <Badge color="gray" size="sm">
+                    <Badge color="gray" size="sm" className="px-2.5 tabular-nums">
                       {a.metricas.total_secciones} ítems documentales
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums text-text-primary">
+                  <TableCell className="text-right font-medium tabular-nums text-text-primary">
                     {a.metricas.porcentaje_avance}%
                   </TableCell>
                   <TableCell className="text-right">
-                    <div className="inline-flex flex-wrap justify-end gap-2">
-                      <Button
-                        size="xs"
-                        appearance="outline"
-                        className="min-h-11"
-                        isDisabled={a.bloqueada}
-                        onPress={() => setEditando({ ...a })}
-                      >
-                        Editar
-                      </Button>
-                      <Button
-                        size="xs"
-                        appearance="outline"
-                        className="min-h-11"
-                        isDisabled={a.estado_ciclo === "aprobada"}
-                        onPress={() => void abrirProrroga(a)}
-                      >
-                        Prórroga
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="danger"
-                        appearance="outline"
-                        className="min-h-11"
-                        isDisabled={a.bloqueada || tieneEvidencia}
-                        onPress={() => setAnulando({ ...a })}
-                      >
-                        Anular
-                      </Button>
-                    </div>
+                    <TableActionGroup>
+                      <TableIconAction
+                        label="Editar asignación"
+                        ariaLabel={`Editar asignación de ${a.curso.codigo}`}
+                        icon={<PenToSquare size={18} aria-hidden="true" focusable="false" />}
+                        disabled={a.bloqueada}
+                        disabledReason="Carpeta bloqueada"
+                        onClick={() => setEditando({ ...a })}
+                      />
+                      <TableIconAction
+                        label="Otorgar prórroga"
+                        ariaLabel={`Otorgar prórroga a ${a.curso.codigo}`}
+                        icon={<CalendarTime size={18} aria-hidden="true" focusable="false" />}
+                        disabled={a.estado_ciclo === "aprobada"}
+                        disabledReason="Carpeta aprobada definitivamente"
+                        onClick={() => void abrirProrroga(a)}
+                      />
+                      <TableIconAction
+                        label="Anular asignación"
+                        ariaLabel={`Anular asignación de ${a.curso.codigo}`}
+                        icon={<Trash1 size={18} aria-hidden="true" focusable="false" />}
+                        tone="danger"
+                        disabled={a.bloqueada || tieneEvidencia}
+                        disabledReason="No se puede anular una carpeta con evidencia o bloqueada"
+                        onClick={() => setAnulando({ ...a })}
+                      />
+                    </TableActionGroup>
                   </TableCell>
                 </TableRow>
               );

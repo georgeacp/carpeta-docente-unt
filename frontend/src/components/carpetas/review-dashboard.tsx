@@ -6,6 +6,7 @@ import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { useFolderFilters } from "@/hooks/use-folder-filters";
 import { apiFetchCarpetasRevisor } from "@/lib/api";
 import { RequestError } from "@/components/common/request-error";
+import { cn } from "@/utils/cn";
 import { Button } from "@/components/tailgrids/core/button";
 import { FolderFilters } from "./folder-filters";
 import { FolderListState } from "./folder-list-state";
@@ -119,7 +120,10 @@ export function ReviewDashboard({
       <section
         aria-label={seguimiento ? "Seguimiento de carpetas" : "Entregas pendientes"}
         aria-busy={loading}
-        className="min-w-0 overflow-hidden rounded-xl border border-card-border"
+        className={cn(
+          "min-w-0 overflow-hidden rounded-xl border-[0.5px] border-card-border bg-card-background",
+          !(loading && !data) && visibles.length > 0 && "p-4 sm:p-5",
+        )}
       >
         {loading && !data ? (
           <ContentSkeleton layout="folders" />

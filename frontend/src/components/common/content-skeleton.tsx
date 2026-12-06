@@ -33,20 +33,25 @@ export function ContentSkeleton({ layout = "table" }: { layout?: Layout }) {
         ) : (
           <>
             {layout !== "folders" && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-card-border p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-5 pb-4">
                 <Skeleton className={shape + " h-5 w-36"} />
                 <Skeleton className={shape + " h-10 w-28"} />
               </div>
             )}
-            <div className="divide-y divide-card-border px-5">
-              {[0, 1, 2].map((item) => (
-                <div key={item} className={layout === "table" ? "grid grid-cols-2 gap-5 py-5 sm:grid-cols-4" : "space-y-3 py-5"}>
-                  <Skeleton className={shape + " w-4/5"} />
-                  <Skeleton className={shape + " w-3/5"} />
-                  <Skeleton className={shape + (layout === "table" ? " hidden w-3/5 sm:block" : " w-2/5")} />
-                  {layout === "table" && <Skeleton className={shape + " hidden w-3/5 sm:block"} />}
-                </div>
-              ))}
+            <div className={layout === "table" ? "px-5 pb-5" : "divide-y divide-card-border px-5"}>
+              {layout === "table" && (
+                <div className="mb-1 h-9 rounded-sm bg-background-gray-secondary_alt" />
+              )}
+              <div className={layout === "table" ? "divide-y divide-card-border" : undefined}>
+                {[0, 1, 2].map((item) => (
+                  <div key={item} className={layout === "table" ? "grid grid-cols-2 gap-5 px-2 py-4 sm:grid-cols-4" : "space-y-3 py-5"}>
+                    <Skeleton className={shape + " w-4/5"} />
+                    <Skeleton className={shape + " w-3/5"} />
+                    <Skeleton className={shape + (layout === "table" ? " hidden w-3/5 sm:block" : " w-2/5")} />
+                    {layout === "table" && <Skeleton className={shape + " hidden w-3/5 sm:block"} />}
+                  </div>
+                ))}
+              </div>
             </div>
           </>
         )}

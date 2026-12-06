@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Download1, ExpandSquare4, Eye, RefreshCircle1Clockwise } from "@tailgrids/icons";
+import { TableActionGroup, TableIconAction } from "@/components/common/table-actions";
 import { Button } from "@/components/tailgrids/core/button";
 import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
 import { Backdrop } from "@/components/tailgrids/core/overlay";
@@ -277,6 +278,7 @@ export interface AccionesDocumentoProps {
   revision?: string | null;
   archivoVacio?: boolean;
   previsualizable?: boolean;
+  compact?: boolean;
   onDescargar?: () => Promise<void> | void;
 }
 
@@ -286,6 +288,7 @@ export function AccionesDocumento({
   revision,
   archivoVacio = false,
   previsualizable,
+  compact = false,
   onDescargar,
 }: AccionesDocumentoProps) {
   const [modalOpen, setModalOpen] = useState(false);
@@ -315,33 +318,53 @@ export function AccionesDocumento({
 
   return (
     <>
-      <div className="inline-flex flex-wrap items-center justify-end gap-2">
-        {puedeVer && (
+      {compact ? (
+        <TableActionGroup>
+          {puedeVer && (
+            <TableIconAction
+              label="Ver vista previa"
+              ariaLabel={`Ver ${nombre}`}
+              icon={<Eye size={18} aria-hidden="true" focusable="false" />}
+              onClick={() => setModalOpen(true)}
+            />
+          )}
+          <TableIconAction
+            label={descargando ? "Descargando…" : "Descargar"}
+            ariaLabel={`Descargar ${nombre}`}
+            icon={<Download1 size={18} aria-hidden="true" focusable="false" />}
+            disabled={descargando}
+            onClick={() => void ejecutarDescarga()}
+          />
+        </TableActionGroup>
+      ) : (
+        <div className="inline-flex flex-wrap items-center justify-end gap-2">
+          {puedeVer && (
+            <Button
+              size="xs"
+              variant="ghost"
+              appearance="outline"
+              className="min-h-11"
+              onPress={() => setModalOpen(true)}
+              aria-label={`Ver ${nombre}`}
+            >
+              <Eye size={16} aria-hidden="true" focusable="false" />
+              Ver
+            </Button>
+          )}
           <Button
             size="xs"
             variant="ghost"
             appearance="outline"
             className="min-h-11"
-            onPress={() => setModalOpen(true)}
-            aria-label={`Ver ${nombre}`}
+            isDisabled={descargando}
+            onPress={ejecutarDescarga}
+            aria-label={`Descargar ${nombre}`}
           >
-            <Eye size={16} aria-hidden="true" focusable="false" />
-            Ver
+            <Download1 size={16} aria-hidden="true" focusable="false" />
+            {descargando ? "Descargando…" : "Descargar"}
           </Button>
-        )}
-        <Button
-          size="xs"
-          variant="ghost"
-          appearance="outline"
-          className="min-h-11"
-          isDisabled={descargando}
-          onPress={ejecutarDescarga}
-          aria-label={`Descargar ${nombre}`}
-        >
-          <Download1 size={16} aria-hidden="true" focusable="false" />
-          {descargando ? "Descargando…" : "Descargar"}
-        </Button>
-      </div>
+        </div>
+      )}
 
       {puedeVer && (
         <VisorDocumentoModal

@@ -183,11 +183,11 @@ export function FormatosCatalogo() {
                           <span className="font-medium text-text-primary">
                             {fmt.titulo}
                           </span>
-                          <Badge color="gray" size="sm">
+                          <Badge color="gray" size="sm" className="px-2.5">
                             {fmt.extension.toUpperCase()}
                           </Badge>
                           {fmt.archivo_vacio && (
-                            <Badge color="warning" size="sm">
+                            <Badge color="warning" size="sm" className="px-2.5">
                               Archivo en blanco (0 B)
                             </Badge>
                           )}
@@ -202,13 +202,13 @@ export function FormatosCatalogo() {
                         </p>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden text-sm font-normal text-text-secondary md:table-cell">
+                    <TableCell className="hidden text-text-secondary md:table-cell">
                       {fmt.plantilla_nombre ?? "Formato general"}
                     </TableCell>
-                    <TableCell className="hidden max-w-60 truncate text-xs font-normal text-text-secondary sm:table-cell">
+                    <TableCell className="hidden max-w-60 truncate text-xs text-text-secondary sm:table-cell">
                       {fmt.nombre_archivo}
                     </TableCell>
-                    <TableCell className="hidden text-xs font-normal text-text-secondary sm:table-cell">
+                    <TableCell className="hidden text-xs tabular-nums text-text-secondary sm:table-cell">
                       {formatFileSize(fmt.tamano_mb)}
                     </TableCell>
                     <TableCell className="text-right">
@@ -218,6 +218,7 @@ export function FormatosCatalogo() {
                         revision={fmt.fecha_actualizacion}
                         archivoVacio={fmt.archivo_vacio}
                         previsualizable={fmt.previsualizable}
+                        compact
                       />
                     </TableCell>
                   </TableRow>

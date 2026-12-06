@@ -58,7 +58,7 @@ async function main() {
           await page.getByRole('button',{name:createLabel,exact:true}).click();
           const dialog = page.getByRole('dialog',{name:createLabel,exact:true});
           const color = await dialog.evaluate(el=>getComputedStyle(el).backgroundColor);
-          assert.equal(color,'rgb(25, 35, 48)');
+          assert.equal(color,'rgb(23, 23, 24)');
           await page.screenshot({path:path.join(output,captureName+'-dialog-dark.png')});
           await page.keyboard.press('Escape');
           await dialog.waitFor({state:'hidden'});
