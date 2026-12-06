@@ -6,10 +6,11 @@ Aplicación de trabajo académico para docentes, Directores de Escuela y adminis
 
 ## Lenguaje visual
 
-- Azul institucional para selección, foco y acciones. Colores semánticos reservados para resultados y observaciones.
-- Fondos claros y neutros; tema oscuro con la misma jerarquía. Tokens compartidos en `frontend/src/app/globals.css`.
+- Acento primario índigo (`#5750f1` / `#3c35d8` en claro; texto de acento `#a5b4fc` sobre superficies oscuras) para selección, foco y acciones; colores semánticos translúcidos reservados para resultados, estados y observaciones.
+- Superficies neutras zinc/grafito en modo claro (`#ffffff` / `#f4f4f5`) y oscuro (`#09090b` / `#171718` / `#27272a`) con la misma jerarquía; tokens compartidos en `frontend/src/app/globals.css`, `frontend/src/app/css/default.css` y `frontend/src/app/css/dark.css`.
 - Una familia sans, títulos de 24–28 px, texto de interfaz de 14–16 px y datos con cifras tabulares.
 - Resúmenes sin tarjetas individuales. Cursos en filas con estado, avance y acceso. Contenedores solo para agrupar una tarea o colección.
+- Tablas unificadas dentro de tarjeta con barra de cabecera sombreada (`bg-background-gray-secondary_alt`), divisores horizontales finos entre filas, jerarquía de dos líneas en la columna principal, píldoras de estado y acciones compactas con tooltip a la derecha.
 - Escudo existente y nombres reales de la institución. Sin retratos de ejemplo, avisos ficticios de pagos, ornamentos geométricos ni afirmaciones de oficialidad del prototipo.
 
 ## Interacción

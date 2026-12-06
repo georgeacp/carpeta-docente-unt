@@ -316,6 +316,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                             <Badge
                               color={idx === 0 ? "primary" : "gray"}
                               size="sm"
+                              className="px-2.5 whitespace-nowrap tabular-nums"
                             >
                               v{d.version}
                               {idx === 0 ? " · ÚLTIMA" : ""}
@@ -324,16 +325,17 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                           <TableCell className="font-medium text-text-primary">
                             {d.nombre}
                           </TableCell>
-                          <TableCell className="text-text-secondary">
+                          <TableCell className="tabular-nums text-text-secondary">
                             {formatFileSize(d.tamano_mb)}
                           </TableCell>
-                          <TableCell className="text-text-secondary">
+                          <TableCell className="tabular-nums text-text-secondary">
                             {formatAcademicDeadline(d.fecha) + " (Perú)"}
                           </TableCell>
                           <TableCell className="text-right">
                             <AccionesDocumento
                               nombre={d.nombre}
                               origen={{ tipo: "documento", id: d.id }}
+                              compact
                             />
                           </TableCell>
                         </TableRow>

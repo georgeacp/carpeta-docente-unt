@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { adminInputClass as inputClass } from "./admin-form";
 import { CatalogCreateAction } from "./catalog-create-action";
+import { TableActionGroup, TableIconAction } from "@/components/common/table-actions";
+import { CheckCircle1, PenToSquare } from "@tailgrids/icons";
 import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -72,47 +74,49 @@ export function Semestres({
           </TableHeader>
           <TableBody>
             {!catalogo.semestres.length && (
-              <TableRow>
-                <TableCell colSpan={6}>Aún no hay registros. Use la acción de creación para agregar el primero.</TableCell>
+              <TableRow data-empty="true">
+                <TableCell colSpan={6} className="py-6 text-center text-text-secondary">
+                  Aún no hay registros. Use la acción de creación para agregar el primero.
+                </TableCell>
               </TableRow>
             )}
             {catalogo?.semestres.map((s) => (
               <TableRow key={s.id}>
-                <TableCell className="font-semibold text-text-primary">
+                <TableCell className="font-medium text-text-primary">
                   {s.nombre}
                 </TableCell>
-                <TableCell>{s.inicio}</TableCell>
-                <TableCell>{s.fin}</TableCell>
-                <TableCell>
+                <TableCell className="tabular-nums text-text-secondary">
+                  {s.inicio}
+                </TableCell>
+                <TableCell className="tabular-nums text-text-secondary">
+                  {s.fin}
+                </TableCell>
+                <TableCell className="tabular-nums text-text-secondary">
                   {formatAcademicDeadline(s.fecha_limite) + " (Perú)"}
                 </TableCell>
                 <TableCell>
-                  <Badge color={s.activo ? "success" : "gray"} size="sm">
-                    {s.activo ? "VIGENTE" : "CERRADO"}
+                  <Badge color={s.activo ? "success" : "gray"} size="sm" className="px-2.5">
+                    {s.activo ? "Vigente" : "Cerrado"}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right">
-                  <div className="inline-flex items-center gap-2">
-                    <Button
-                      size="xs"
-                      appearance="outline"
-                      className="min-h-11"
-                      onPress={() => setEditando(s)}
-                    >
-                      Editar
-                    </Button>
+                  <TableActionGroup>
+                    <TableIconAction
+                      label="Editar semestre"
+                      ariaLabel={`Editar semestre ${s.nombre}`}
+                      icon={<PenToSquare size={18} aria-hidden="true" focusable="false" />}
+                      onClick={() => setEditando(s)}
+                    />
                     {!s.activo && (
-                      <Button
-                        size="xs"
-                        variant="primary"
-                        appearance="outline"
-                        className="min-h-11"
-                        onPress={() => void activarRapido(s)}
-                      >
-                        Activar
-                      </Button>
+                      <TableIconAction
+                        label="Activar semestre"
+                        ariaLabel={`Activar semestre ${s.nombre}`}
+                        icon={<CheckCircle1 size={18} aria-hidden="true" focusable="false" />}
+                        tone="success"
+                        onClick={() => void activarRapido(s)}
+                      />
                     )}
-                  </div>
+                  </TableActionGroup>
                 </TableCell>
               </TableRow>
             ))}

@@ -655,63 +655,29 @@
   }
 }
 
-/* Institutional palette shared by the application and access screen. */
+/* Paleta base del sistema (claro y oscuro) sobre los tokens de default.css y dark.css. */
 :root {
   color-scheme: light;
-  --primary-50: #eef4fa;
-  --brand-100: #e8eff7;
-  --brand-200: #cdddee;
-  --brand-300: #a4bedc;
-  --brand-400: #769bc5;
-  --brand-500: #244e7b;
-  --brand-600: #193c63;
-  --button-primary-background: var(--brand-500);
-  --button-primary-hover-background: var(--brand-600);
-  --button-primary-focus-ring: #244e7b26;
-  --input-primary-focus-border: var(--brand-500);
-  --badge-primary-background: var(--brand-100);
-  --badge-primary-text: var(--brand-600);
-  --badge-primary-icon-color: var(--brand-500);
-  --sidebar-nav-active-background: var(--brand-100);
-  --sidebar-nav-focused-background: var(--brand-100);
-  --sidebar-navigation-nav-item-nav-hover-background: var(--brand-100);
-  --background-gray-secondary_alt_2: #f3f5f7;
-  --background-gray-primary: #f7f8fa;
-  --card-surface-area: #ffffff;
-  --card-border: #dfe4e9;
-  --card-surface-border: var(--card-border);
-  --text-primary: #202d3d;
-  --text-secondary: #4e5c6c;
-  --text-tertiary: #647183;
-  --input-placeholder-text-color: var(--text-tertiary);
-  --background-gray-secondary_alt: #eef2f6;
-  --border-secondary-alt: var(--card-border);
+  --primary-50: #eef2ff;
+  --badge-primary-background: #eef2ff;
+  --badge-primary-text: #4338ca;
+  --badge-primary-icon-color: #5750f1;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --brand-100: #1b2e45;
-  --brand-200: #284260;
-  --brand-300: #7da5cf;
-  --brand-400: #a4c5e7;
-  --brand-500: #8ab4df;
-  --brand-600: #b0ceed;
-  --button-primary-background: #315e8b;
-  --button-primary-hover-background: #3c70a3;
-  --badge-primary-background: var(--brand-100);
-  --badge-primary-text: var(--brand-600);
-  --background-gray-secondary_alt_2: #121a24;
-  --background-gray-primary: #192330;
-  --card-surface-area: #151f2b;
-  --card-background: #192330;
-  --card-border: #2d3b4b;
-  --text-primary: #e6edf5;
-  --text-secondary: #bbc8d7;
-  --text-tertiary: #9eafc2;
-  --input-placeholder-text-color: var(--text-tertiary);
-  --input-border: #536477;
-  --background-gray-secondary_alt: #223143;
-  --border-secondary-alt: var(--card-border);
+  --brand-100: rgba(87, 80, 241, 0.16);
+  --brand-200: rgba(87, 80, 241, 0.28);
+  --brand-600: #a5b4fc;
+  --input-border: #3f3f46;
+  --button-error-outline-text: #f87171;
+  --sidebar-nav-active-text: #a5b4fc;
+  --badge-primary-background: rgba(87, 80, 241, 0.18);
+  --badge-primary-text: #a5b4fc;
+  --badge-primary-icon-color: #a5b4fc;
+  --badge-neutral-background: rgba(161, 161, 170, 0.16);
+  --badge-neutral-text: #d4d4d8;
+  --badge-neutral-icon-color: #d4d4d8;
 }
 
 @layer base {
