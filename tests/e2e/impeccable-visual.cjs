@@ -16,6 +16,7 @@ async function main() {
       await context.route('**/api/auth/me',r=>r.fulfill({json:{...user,rol:role,nombre:'QA Nombre institucional extenso para comprobar adaptación de contenidos'}}));
       await context.route('**/api/admin/catalogo',r=>r.fulfill({json:catalogo}));
       await context.route('**/api/carpetas/*',r=>r.fulfill({json:data}));
+      await context.route('**/api/formatos',r=>r.fulfill({json:[]}));
       const page=await context.newPage();page.setDefaultNavigationTimeout(120000);page.on('pageerror',e=>errors.push(e.message));
       const createLabels = {
         '/admin/cursos':'Nuevo curso',

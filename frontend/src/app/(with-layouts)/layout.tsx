@@ -54,8 +54,8 @@ export default function WithLayout({ children }: { children: ReactNode }) {
       {/*  Desktop sidebar (xl+) — always in DOM, toggles width  */}
       <aside
         className={cn(
-          "hidden shrink-0 overflow-hidden border-r border-card-border xl:block",
-          isSidebarOpen ? "w-64" : "w-20",
+          "hidden shrink-0 overflow-hidden xl:block",
+          isSidebarOpen ? "w-67.5" : "w-18",
         )}
       >
         <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
@@ -87,8 +87,8 @@ export default function WithLayout({ children }: { children: ReactNode }) {
       </SheetOverlay>
 
       {/*  Main content column  */}
-      <div className="min-w-0 flex-1">
-        <div className="flex h-full flex-col overflow-hidden bg-card-surface-area">
+      <div className="min-w-0 flex-1 lg:p-4">
+        <div className="relative flex h-full flex-col overflow-hidden bg-card-surface-area lg:rounded-2xl lg:border lg:border-card-surface-border">
           <Header
             menuOpen={isMobileSheetOpen}
             onMenuClick={() => setIsMobileSheetOpen(true)}
@@ -97,7 +97,7 @@ export default function WithLayout({ children }: { children: ReactNode }) {
           <main
             id="main-content"
             tabIndex={-1}
-            className="min-h-0 flex-1 overflow-y-auto"
+            className="scrollbar-thin min-h-0 flex-1 overflow-y-auto"
           >
             <div className="mx-auto w-full max-w-384 pb-5">
               <Fragment key={JSON.stringify([usuario.id, usuario.rol, usuario.escuela])}>

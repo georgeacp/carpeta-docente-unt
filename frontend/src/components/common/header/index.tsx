@@ -30,7 +30,7 @@ export default function Header({
       >
         {t("common.skipContent")}
       </a>
-      <header className="relative z-40 w-full shrink-0 border-b border-card-border bg-card-surface-area px-4 py-3 sm:px-7 lg:px-10">
+      <header className="relative z-40 w-full shrink-0 border-b border-card-border bg-card-surface-area px-4 py-3 sm:px-7 lg:px-5">
         <div className="flex items-center justify-between gap-3 xl:hidden">
           <button
             id="mobile-menu-toggle"

@@ -53,7 +53,7 @@ function DocenteDashboard() {
       : 0;
 
   return (
-    <div className="space-y-8 px-4 py-7 sm:px-7 lg:px-10 lg:py-9">
+    <div className="space-y-8 px-4 py-7 sm:px-7 lg:p-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-text-primary sm:text-[28px]">
           {t("docente.title")}
