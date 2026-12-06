@@ -6,10 +6,10 @@ import re
 from sqlalchemy import select
 
 from app import ciclo
-from app.catalogo import bloquear_escrituras_catalogo, inicializar_catalogo
+from app.catalogo import inicializar_catalogo
 from app.core.security import get_password_hash, usa_contrasena_demo
 from app.db.database import ACTIVE_DB_ENGINE, SessionLocal, inicializar_esquema
-from app.db.models import FormatoDescargable, Usuario
+from app.db.models import Usuario
 from app.formatos import importar_formatos_locales
 
 
@@ -42,11 +42,7 @@ def main():
             db.add(Usuario(nombre="Administración académica", email=email, rol="admin", password_hash=password_hash))
             db.flush()
         ciclo.inicializar(db)
-        bloquear_escrituras_catalogo(db)
-        if db.scalar(select(FormatoDescargable.id).limit(1)) is None:
-            importar_formatos_locales(db)
-        else:
-            db.commit()
+        importar_formatos_locales(db, inicial=True)
     print(f"Esquema y catálogo inicializados en {ACTIVE_DB_ENGINE}.")
 
 

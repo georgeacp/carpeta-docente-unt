@@ -24,6 +24,7 @@ export type OrigenDocumento =
 export interface VisorDocumentoInlineProps {
   nombre: string;
   origen: OrigenDocumento;
+  revision?: string | null;
   archivoVacio?: boolean;
   onDescargar: () => Promise<void> | void;
   onAmpliar?: () => void;
@@ -35,6 +36,7 @@ const DEFAULT_LOAD_ERROR = "__DEFAULT_LOAD_ERROR__";
 export function VisorDocumentoInline({
   nombre,
   origen,
+  revision,
   archivoVacio = false,
   onDescargar,
   onAmpliar,
@@ -54,7 +56,7 @@ export function VisorDocumentoInline({
   const esVacio = Boolean(archivoVacio);
   const tipo = tipoVistaPrevia(nombre);
   const puedePrevisualizar = !esVacio && tipo !== null;
-  const requestKey = `${origenTipo}:${origenId}:${esVacio}:${tipo ?? "none"}:${retryCount}`;
+  const requestKey = `${origenTipo}:${origenId}:${esVacio}:${tipo ?? "none"}:${retryCount}:${revision ?? ""}`;
 
   useEffect(() => {
     if (!puedePrevisualizar) {
@@ -64,7 +66,7 @@ export function VisorDocumentoInline({
     const controller = new AbortController();
     let activeUrl: string | null = null;
     let cancelled = false;
-    const key = `${origenTipo}:${origenId}:${esVacio}:${tipo ?? "none"}:${retryCount}`;
+    const key = requestKey;
 
     const cargar =
       origenTipo === "documento"
@@ -97,7 +99,7 @@ export function VisorDocumentoInline({
         prev.key === key ? { key: "", objectUrl: null, error: null } : prev,
       );
     };
-  }, [origenTipo, origenId, esVacio, tipo, puedePrevisualizar, retryCount]);
+  }, [origenTipo, origenId, puedePrevisualizar, requestKey]);
 
   const loading = puedePrevisualizar && vistaState.key !== requestKey;
   const activeObjectUrl =
@@ -238,6 +240,7 @@ export interface VisorDocumentoModalProps {
   onOpenChange: (open: boolean) => void;
   nombre: string;
   origen: OrigenDocumento;
+  revision?: string | null;
   archivoVacio?: boolean;
   onDescargar: () => Promise<void> | void;
 }
@@ -247,6 +250,7 @@ export function VisorDocumentoModal({
   onOpenChange,
   nombre,
   origen,
+  revision,
   archivoVacio = false,
   onDescargar,
 }: VisorDocumentoModalProps) {
@@ -259,6 +263,7 @@ export function VisorDocumentoModal({
         <VisorDocumentoInline
           nombre={nombre}
           origen={origen}
+          revision={revision}
           archivoVacio={archivoVacio}
           onDescargar={onDescargar}
           altura="modal"
@@ -271,6 +276,7 @@ export function VisorDocumentoModal({
 export interface AccionesDocumentoProps {
   nombre: string;
   origen: OrigenDocumento;
+  revision?: string | null;
   archivoVacio?: boolean;
   previsualizable?: boolean;
   onDescargar?: () => Promise<void> | void;
@@ -279,6 +285,7 @@ export interface AccionesDocumentoProps {
 export function AccionesDocumento({
   nombre,
   origen,
+  revision,
   archivoVacio = false,
   previsualizable,
   onDescargar,
@@ -345,6 +352,7 @@ export function AccionesDocumento({
           onOpenChange={setModalOpen}
           nombre={nombre}
           origen={origen}
+          revision={revision}
           archivoVacio={archivoVacio}
           onDescargar={ejecutarDescarga}
         />

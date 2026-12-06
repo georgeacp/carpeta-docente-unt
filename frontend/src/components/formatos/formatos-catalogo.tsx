@@ -86,16 +86,9 @@ export function FormatosCatalogo() {
         </Button>
       </header>
 
-      {error && (
-        <RequestError
-          error={error}
-          onRetry={reload}
-          stale={!!data}
-          pending={loading}
-        />
-      )}
-
-      {loading && !data ? (
+      {error && data === undefined ? (
+        <RequestError error={error} onRetry={reload} pending={loading} />
+      ) : loading && data === undefined ? (
         <ContentSkeleton layout="table" />
       ) : (
         <Card className="space-y-4">
@@ -217,6 +210,7 @@ export function FormatosCatalogo() {
                       <AccionesDocumento
                         nombre={fmt.nombre_archivo}
                         origen={{ tipo: "formato", id: fmt.id }}
+                        revision={fmt.fecha_actualizacion}
                         archivoVacio={fmt.archivo_vacio}
                         previsualizable={fmt.previsualizable}
                       />

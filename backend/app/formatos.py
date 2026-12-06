@@ -7,13 +7,15 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.catalogo import bloquear_escrituras_catalogo
 from app.core.config import settings
-from app.db.models import FormatoDescargable, FormatoOficial, PlantillaSeccion, Usuario
+from app.db.models import FormatoDescargable, FormatoOficial, Inicializacion, PlantillaSeccion, Usuario
 from app.db.serializers import iso_utc
 
 EXTENSIONES_PERMITIDAS = {"pdf", "docx", "xlsx", "pptx", "doc", "xls"}
 MIME_PREVISUALIZABLE = {"pdf": "application/pdf"}
 SUBDIR_FORMATOS = "formatos"
+IMPORTACION_INICIAL_FORMATOS = "formatos_locales"
 DEFAULT_LOCAL_FORMATOS_DIR = Path(__file__).resolve().parents[2] / "docs" / "local" / "formatos"
 DESCRIPCION_ARCHIVO_VACIO = "Plantilla en blanco (0 B) disponible para descarga o reemplazo."
 
@@ -131,7 +133,8 @@ def guardar_archivo_formato(
             detail="El nombre del archivo contiene caracteres no válidos.",
         )
 
-    extension = Path(nombre_limpio).suffix.lower().lstrip(".")
+    sufijo = Path(nombre_limpio).suffix
+    extension = sufijo.lower().lstrip(".")
     if extension not in EXTENSIONES_PERMITIDAS:
         raise HTTPException(
             status_code=400,
@@ -167,7 +170,9 @@ def guardar_archivo_formato(
         raise
 
     tamano_mb = len(contenido) / (1024 * 1024)
-    return nombre_limpio[:255], f"{SUBDIR_FORMATOS}/{nombre_interno}", extension, tamano_mb
+    if len(nombre_limpio) > 255:
+        nombre_limpio = nombre_limpio[:255 - len(sufijo)] + sufijo
+    return nombre_limpio, f"{SUBDIR_FORMATOS}/{nombre_interno}", extension, tamano_mb
 
 
 def eliminar_archivo_formato(ruta: str, storage: Path) -> None:
@@ -227,14 +232,32 @@ def importar_formatos_locales(
     origen: Path | None = None,
     storage: Path | None = None,
     subido_por: int | None = None,
+    *,
+    inicial: bool = False,
 ) -> dict:
+    sin_importar = {"importados": 0, "omitidos": 0, "vacios": 0}
+    if inicial:
+        bloquear_escrituras_catalogo(db)
+        if db.get(Inicializacion, IMPORTACION_INICIAL_FORMATOS) is not None:
+            db.commit()
+            return sin_importar
+        # Una instalación anterior con formatos ya tiene un catálogo propio.
+        if db.scalar(select(FormatoDescargable.id).limit(1)) is not None:
+            db.add(Inicializacion(clave=IMPORTACION_INICIAL_FORMATOS))
+            db.commit()
+            return sin_importar
+
     carpeta_origen = Path(origen) if origen is not None else DEFAULT_LOCAL_FORMATOS_DIR
     if not carpeta_origen.exists() or not carpeta_origen.is_dir():
-        return {"importados": 0, "omitidos": 0, "vacios": 0}
+        if inicial:
+            db.commit()
+        return sin_importar
 
     autor_id = _resolver_autor_seed(db, subido_por)
     if autor_id is None:
-        return {"importados": 0, "omitidos": 0, "vacios": 0}
+        if inicial:
+            db.commit()
+        return sin_importar
 
     destino_storage = Path(storage) if storage is not None else settings.storage_path
     oficiales_por_codigo = dict(
@@ -298,7 +321,9 @@ def importar_formatos_locales(
             if archivo_vacio:
                 vacios += 1
 
-        if importados > 0:
+        if inicial:
+            db.add(Inicializacion(clave=IMPORTACION_INICIAL_FORMATOS))
+        if inicial or importados > 0:
             db.commit()
     except Exception:
         db.rollback()

@@ -195,6 +195,7 @@ export function AdminFormatos() {
                         <AccionesDocumento
                           nombre={fmt.nombre_archivo}
                           origen={{ tipo: "formato", id: fmt.id }}
+                          revision={fmt.fecha_actualizacion}
                           archivoVacio={fmt.archivo_vacio}
                           previsualizable={fmt.previsualizable}
                         />

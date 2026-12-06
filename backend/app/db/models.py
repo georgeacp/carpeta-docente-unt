@@ -188,6 +188,12 @@ class HistorialAccion(Base):
     usuario = relationship("Usuario")
 
 
+class Inicializacion(Base):
+    __tablename__ = "inicializaciones"
+
+    clave = Column(String(64), primary_key=True)
+
+
 class FormatoDescargable(Base):
     __tablename__ = "formatos_descargables"
 

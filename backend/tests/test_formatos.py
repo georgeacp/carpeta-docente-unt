@@ -6,6 +6,7 @@ from unittest.mock import patch
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
 
 import test_ciclo as fixtures
 
@@ -13,10 +14,12 @@ from app import ciclo
 from app.catalogo import inicializar_catalogo
 from app.core.config import settings
 from app.core.security import get_current_user, get_password_hash
+from app.db import inicializar
 from app.db.database import get_db
 from app.db.models import FormatoDescargable, FormatoOficial, PlantillaSeccion, Usuario
 from app.formatos import DEFAULT_LOCAL_FORMATOS_DIR, guardar_archivo_formato, importar_formatos_locales
 from app.routers import formatos as formatos_router
+import main as backend_main
 
 
 class FormatosTest(unittest.TestCase):
@@ -365,6 +368,40 @@ class FormatosTest(unittest.TestCase):
         (self.fixture.root / row_pdf.ruta).unlink()
         self.assertEqual(self.client.get(f"/api/formatos/{fmt_pdf['id']}/descargar").status_code, 404)
         self.assertEqual(self.client.get(f"/api/formatos/{fmt_pdf['id']}/ver").status_code, 404)
+
+    def test_nombre_publico_conserva_sufijo_y_respeta_limite(self):
+        for longitud in (254, 255, 256, 300):
+            with self.subTest(longitud=longitud):
+                nombre = "á" * (longitud - 4) + ".PDF"
+                publico, _, extension, _ = guardar_archivo_formato(
+                    nombre, b"%PDF", self.fixture.root
+                )
+                self.assertEqual(publico, "á" * (min(longitud, 255) - 4) + ".PDF")
+                self.assertEqual(extension, "pdf")
+
+    def test_reinicio_no_reimporta_formatos_eliminados_tras_inicializar(self):
+        sesiones = sessionmaker(bind=self.fixture.engine, autoflush=False)
+        with TemporaryDirectory(dir=self.fixture.root) as tmp:
+            origen = Path(tmp)
+            (origen / "plantilla.pdf").write_bytes(b"%PDF")
+
+            with (
+                patch("app.formatos.DEFAULT_LOCAL_FORMATOS_DIR", origen),
+                patch.object(inicializar, "SessionLocal", sesiones),
+                patch.object(inicializar, "inicializar_esquema"),
+                patch.object(backend_main, "SessionLocal", sesiones),
+                patch.object(backend_main, "inicializar_esquema"),
+                patch("sys.argv", ["inicializar"]),
+            ):
+                inicializar.main()
+                formato = self.db.query(FormatoDescargable).one()
+                respuesta = self.client.delete(f"/api/admin/formatos/{formato.id}")
+                self.assertEqual(respuesta.status_code, 200, respuesta.text)
+
+                with TestClient(backend_main.app) as cliente:
+                    self.assertEqual(cliente.get("/api/health").status_code, 200)
+                self.assertEqual(self.db.query(FormatoDescargable).count(), 0)
+                self.assertEqual(self._stored_files(), [])
 
     def test_importar_formatos_locales_idempotent_skips_noise_and_rolls_back(self):
         inicializar_catalogo(self.db)

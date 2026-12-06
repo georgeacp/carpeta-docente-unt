@@ -98,11 +98,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
 
   const { data: formatos } = useInstitutionalQuery<FormatoDescargable[]>(
     ["formatos"],
-    (signal) =>
-      apiFetchFormatos(undefined, signal).catch((cause) => {
-        if (signal?.aborted) throw cause;
-        return [] as FormatoDescargable[];
-      }),
+    (signal) => apiFetchFormatos(undefined, signal),
     60_000,
   );
 
@@ -502,6 +498,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                           <AccionesDocumento
                             nombre={fmt.nombre_archivo}
                             origen={{ tipo: "formato", id: fmt.id }}
+                            revision={fmt.fecha_actualizacion}
                             archivoVacio={fmt.archivo_vacio}
                             previsualizable={fmt.previsualizable}
                           />
