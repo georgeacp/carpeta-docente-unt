@@ -28,7 +28,7 @@ class Usuario(Base):
     password_hash = Column(String(255), nullable=False)
     rol = Column(String(30), nullable=False, default="docente")  # docente | revisor | admin
     escuela = Column(String(120), nullable=True, default="Ingeniería de Sistemas")
-    categoria = Column(String(80), nullable=True, default="Docente Ordinario - Principal")
+    categoria = Column(String(80), nullable=True, default="Docente Principal")
     activo = Column(Boolean, default=True)
     fecha_creacion = Column(DateTime, default=utc_now)
 

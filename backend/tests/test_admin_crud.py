@@ -80,7 +80,7 @@ class AdminCrudTest(unittest.TestCase):
                 "email": self.admin.email,
                 "rol": "admin",
                 "escuela": "Sistemas",
-                "categoria": "Admin",
+                "categoria": "Administrador del Sistema",
                 "activo": False,
             },
         )
@@ -94,7 +94,7 @@ class AdminCrudTest(unittest.TestCase):
                 "email": self.fixture.docente.email,
                 "rol": "docente",
                 "escuela": "Industrial",
-                "categoria": "Ordinario",
+                "categoria": "Docente Principal",
                 "activo": True,
             },
         )
@@ -250,7 +250,7 @@ class AdminCrudTest(unittest.TestCase):
                 "email": self.fixture.director.email,
                 "rol": "revisor",
                 "escuela": "Industrial",
-                "categoria": "Principal",
+                "categoria": "Director de Escuela",
                 "activo": True,
             },
         )
@@ -357,3 +357,104 @@ class AdminCrudTest(unittest.TestCase):
         del_blocked = self.client.delete(f"/api/admin/asignaciones/{asignacion_id}")
         self.assertEqual(del_blocked.status_code, 409, del_blocked.text)
         self.assertIsNotNone(self.db.get(Asignacion, asignacion_id))
+
+    def test_usuario_categoria_validation_and_legacy_compatibility(self):
+        # Creación válida por rol y valor por defecto cuando se omite o viene en blanco
+        casos_validos = [
+            ("docente-valid@example.test", "docente", "Docente Contratado", "Docente Contratado"),
+            ("docente-default@example.test", "docente", None, "Docente Principal"),
+            ("revisor-valid@example.test", "revisor", "Comité de Calidad", "Comité de Calidad"),
+            ("revisor-default@example.test", "revisor", "   ", "Director de Escuela"),
+            ("admin-valid@example.test", "admin", "Secretaría Académica", "Secretaría Académica"),
+            ("admin-default@example.test", "admin", None, "Administrador del Sistema"),
+        ]
+        for email, rol, categoria_enviada, categoria_esperada in casos_validos:
+            payload = {
+                "nombre": f"Usuario {rol}",
+                "email": email,
+                "password": "clave-institucional-2026",
+                "rol": rol,
+                "escuela": "Sistemas",
+            }
+            if categoria_enviada is not None:
+                payload["categoria"] = categoria_enviada
+            creado = self.client.post("/api/admin/usuarios", json=payload)
+            self.assertEqual(creado.status_code, 200, creado.text)
+            guardado = self.db.query(Usuario).filter_by(email=email).one()
+            self.assertEqual(guardado.categoria, categoria_esperada)
+
+        # Rechazo al crear con categoría de otro rol o texto libre inválido
+        for rol, categoria_invalida in [
+            ("docente", "Director de Escuela"),
+            ("revisor", "Docente Principal"),
+            ("admin", "Categoría Inventada"),
+        ]:
+            invalido = self.client.post(
+                "/api/admin/usuarios",
+                json={
+                    "nombre": "Usuario Inválido",
+                    "email": f"bad-{rol}@example.test",
+                    "password": "clave-institucional-2026",
+                    "rol": rol,
+                    "escuela": "Sistemas",
+                    "categoria": categoria_invalida,
+                },
+            )
+            self.assertEqual(invalido.status_code, 400, invalido.text)
+
+        # Compatibilidad heredada al editar un usuario existente con texto antiguo
+        heredado = Usuario(
+            nombre="Docente Heredado",
+            email="heredado@example.test",
+            password_hash=get_password_hash("clave-institucional-2026"),
+            rol="docente",
+            escuela="Sistemas",
+            categoria="Docente Ordinario - Principal",
+            activo=True,
+        )
+        self.db.add(heredado)
+        self.db.commit()
+        self.db.refresh(heredado)
+
+        # Mantener rol y categoría heredada al editar otros datos debe funcionar
+        ok_legacy = self.client.put(
+            f"/api/admin/usuarios/{heredado.id}",
+            json={
+                "nombre": "Docente Heredado Actualizado",
+                "email": heredado.email,
+                "rol": "docente",
+                "escuela": "Sistemas",
+                "categoria": "Docente Ordinario - Principal",
+                "activo": True,
+            },
+        )
+        self.assertEqual(ok_legacy.status_code, 200, ok_legacy.text)
+        self.assertEqual(ok_legacy.json()["categoria"], "Docente Ordinario - Principal")
+
+        # Cambiar a otra categoría inválida manteniendo rol falla 400
+        bad_new_cat = self.client.put(
+            f"/api/admin/usuarios/{heredado.id}",
+            json={
+                "nombre": "Docente Heredado Actualizado",
+                "email": heredado.email,
+                "rol": "docente",
+                "escuela": "Sistemas",
+                "categoria": "Otra Inventada",
+                "activo": True,
+            },
+        )
+        self.assertEqual(bad_new_cat.status_code, 400)
+
+        # Cambiar de rol enviando la categoría del rol anterior falla 400
+        bad_role_switch = self.client.put(
+            f"/api/admin/usuarios/{heredado.id}",
+            json={
+                "nombre": "Docente Heredado Actualizado",
+                "email": heredado.email,
+                "rol": "revisor",
+                "escuela": "Sistemas",
+                "categoria": "Docente Ordinario - Principal",
+                "activo": True,
+            },
+        )
+        self.assertEqual(bad_role_switch.status_code, 400)

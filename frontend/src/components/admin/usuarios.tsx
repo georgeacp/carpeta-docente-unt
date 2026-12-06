@@ -26,6 +26,11 @@ import {
   apiActualizarUsuario,
   apiRestablecerContrasenaUsuario,
 } from "@/lib/api";
+import {
+  getCategoryLabelForRole,
+  getCategoryOptionsForRole,
+  getDefaultCategoryForRole,
+} from "@/lib/user-categories";
 import { toast } from "sonner";
 
 export function Usuarios({
@@ -197,9 +202,21 @@ function EditUsuarioDialog({
   const [email, setEmail] = useState(item.email);
   const [rol, setRol] = useState<Usuario["rol"]>(item.rol);
   const [escuela, setEscuela] = useState(item.escuela || "Ingeniería de Sistemas");
-  const [categoria, setCategoria] = useState(item.categoria ?? "Docente Ordinario");
+  const [categoria, setCategoria] = useState(
+    item.categoria?.trim() || getDefaultCategoryForRole(item.rol),
+  );
   const [activo, setActivo] = useState(item.activo ?? true);
   const state = useSubmission();
+
+  const handleRolChange = (value: string) => {
+    const nextRol = value as Usuario["rol"];
+    if (nextRol === rol) return;
+
+    setRol(nextRol);
+    setCategoria(getDefaultCategoryForRole(nextRol));
+  };
+
+  const legacyCategoria = rol === item.rol ? item.categoria?.trim() : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -254,7 +271,7 @@ function EditUsuarioDialog({
               label="Rol"
               value={rol}
               disabled={esCuentaPropia}
-              onChange={(v) => setRol(v as Usuario["rol"])}
+              onChange={handleRolChange}
               options={[
                 { id: "docente", nombre: "Docente" },
                 { id: "revisor", nombre: "Revisor" },
@@ -278,15 +295,13 @@ function EditUsuarioDialog({
             />
           </div>
           <div>
-            <label htmlFor="edit-usr-categoria" className="mb-1 block text-sm font-medium text-text-secondary">
-              Categoría
-            </label>
-            <input
+            <SelectField
               id="edit-usr-categoria"
-              type="text"
+              label={getCategoryLabelForRole(rol)}
               value={categoria}
-              onChange={(e) => setCategoria(e.target.value)}
-              className={inputClass}
+              onChange={setCategoria}
+              options={getCategoryOptionsForRole(rol, legacyCategoria)}
+              required
             />
           </div>
         </div>
