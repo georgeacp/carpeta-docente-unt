@@ -39,7 +39,6 @@ async function main() {
     await page.evaluate(session => {
       localStorage.setItem("unt_jwt_token", session.access_token);
       localStorage.setItem("unt_user", JSON.stringify(session.usuario));
-      localStorage.setItem("unt_locale", "es");
     }, sessions[rol]);
     await page.goto(`${frontend}/${rol}`);
   };

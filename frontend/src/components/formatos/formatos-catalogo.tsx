@@ -16,7 +16,6 @@ import {
   TableRoot,
   TableRow,
 } from "@/components/tailgrids/core/table";
-import { useI18n } from "@/context/i18n-context";
 import { useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { apiFetchFormatos, FormatoDescargable } from "@/lib/api";
 import { formatFileSize } from "@/utils/format-file-size";
@@ -25,7 +24,6 @@ const searchInputClass =
   "min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 sm:text-sm";
 
 export function FormatosCatalogo() {
-  const { t } = useI18n();
   const [busqueda, setBusqueda] = useState("");
   const [filtroItem, setFiltroItem] = useState<string>("all");
 
@@ -75,14 +73,14 @@ export function FormatosCatalogo() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-text-primary">
-            {t("modules.formatos")}
+            Formatos
           </h1>
           <p className="mt-2 text-sm text-text-secondary">
-            {t("formatos.catalogHint")}
+            Consulta y descarga los formatos oficiales de referencia para tu carpeta docente.
           </p>
         </div>
         <Button appearance="outline" onPress={reload} isDisabled={loading}>
-          {t("modules.refresh")}
+          Actualizar
         </Button>
       </header>
 
@@ -101,32 +99,32 @@ export function FormatosCatalogo() {
         <Card className="space-y-4">
           <CardHeader>
             <CardTitle>
-              {t("formatos.tableTitle")} ({visibles.length})
+              Catálogo de formatos descargables ({visibles.length})
             </CardTitle>
           </CardHeader>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <label className="min-w-0 space-y-1 text-sm text-text-secondary">
-              {t("modules.search")}
+              Buscar
               <input
                 type="search"
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                placeholder={t("formatos.searchPlaceholder")}
+                placeholder="Buscar por título, archivo o ítem…"
                 className={searchInputClass}
               />
             </label>
 
             <SelectField
               id="filtro-formato-item"
-              label={t("formatos.filterLabel")}
+              label="Ítem documental"
               value={filtroItem}
               onChange={setFiltroItem}
               labelClassName="font-normal text-text-secondary"
               options={[
-                { id: "all", nombre: t("formatos.filterAll") },
+                { id: "all", nombre: "Todos los ítems" },
                 ...(tieneGenerales
-                  ? [{ id: "general", nombre: t("formatos.filterGeneral") }]
+                  ? [{ id: "general", nombre: "Formatos generales (sin ítem)" }]
                   : []),
                 ...plantillasDisponibles.map(([id, nombre]) => ({
                   id: String(id),
@@ -145,7 +143,7 @@ export function FormatosCatalogo() {
                     setFiltroItem("all");
                   }}
                 >
-                  {t("modules.clear")}
+                  Limpiar filtros
                 </Button>
               </div>
             )}
@@ -154,25 +152,25 @@ export function FormatosCatalogo() {
           {visibles.length === 0 ? (
             <div className="rounded-xl border border-card-border bg-background-gray-primary p-6 text-center text-sm text-text-secondary">
               {formatos.length === 0
-                ? t("formatos.emptyCatalog")
-                : t("formatos.emptyFiltered")}
+                ? "No hay formatos registrados."
+                : "No hay formatos que coincidan con los filtros."}
             </div>
           ) : (
             <TableRoot>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("formatos.colTitle")}</TableHead>
+                  <TableHead>Formato</TableHead>
                   <TableHead className="hidden md:table-cell">
-                    {t("formatos.colItem")}
+                    Ítem asociado
                   </TableHead>
                   <TableHead className="hidden sm:table-cell">
-                    {t("formatos.colFile")}
+                    Archivo
                   </TableHead>
                   <TableHead className="hidden sm:table-cell">
-                    {t("formatos.colSize")}
+                    Tamaño
                   </TableHead>
                   <TableHead className="text-right">
-                    {t("formatos.colActions")}
+                    Acciones
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -190,7 +188,7 @@ export function FormatosCatalogo() {
                           </Badge>
                           {fmt.archivo_vacio && (
                             <Badge color="warning" size="sm">
-                              {t("formatos.blankBadge")}
+                              Archivo en blanco (0 B)
                             </Badge>
                           )}
                         </div>
@@ -205,7 +203,7 @@ export function FormatosCatalogo() {
                       </div>
                     </TableCell>
                     <TableCell className="hidden text-sm font-normal text-text-secondary md:table-cell">
-                      {fmt.plantilla_nombre ?? t("formatos.generalItem")}
+                      {fmt.plantilla_nombre ?? "Formato general"}
                     </TableCell>
                     <TableCell className="hidden max-w-60 truncate text-xs font-normal text-text-secondary sm:table-cell">
                       {fmt.nombre_archivo}

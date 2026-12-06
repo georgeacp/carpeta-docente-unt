@@ -1,6 +1,5 @@
 "use client";
 
-import { useI18n } from "@/context/i18n-context";
 import type { CatalogoAdmin } from "@/lib/api";
 import { AdminCreateDialog } from "./admin-create-dialog";
 import { CrearAsignacionForm } from "./crear-asignacion-form";
@@ -15,6 +14,13 @@ export const catalogCreateForms = {
   usuarios: CrearUsuarioForm,
 };
 
+export const titulosCreacion = {
+  usuarios: "Nuevo usuario",
+  semestres: "Nuevo semestre",
+  asignaciones: "Nueva asignación",
+  plantillas: "Nuevo ítem documental",
+};
+
 export type CatalogCreationSection = keyof typeof catalogCreateForms;
 
 export function CatalogCreateAction({
@@ -24,11 +30,10 @@ export function CatalogCreateAction({
   catalogo: CatalogoAdmin;
   onCreated: () => void;
 }) {
-  const { t } = useI18n();
   const Form = catalogCreateForms[section];
 
   return (
-    <AdminCreateDialog title={t("catalogCreate." + section)}>
+    <AdminCreateDialog title={titulosCreacion[section]}>
       {(close) => (
         <Form catalogo={catalogo} onCancel={close} onCreated={() => {
           onCreated();

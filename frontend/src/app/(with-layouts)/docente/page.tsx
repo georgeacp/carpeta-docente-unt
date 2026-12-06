@@ -3,7 +3,6 @@
 import { CourseFolder } from "@/components/carpetas/course-folder";
 import { FolderListState } from "@/components/carpetas/folder-list-state";
 import { SummaryStrip } from "@/components/carpetas/summary-strip";
-import { useI18n } from "@/context/i18n-context";
 import { apiFetchMisCarpetas } from "@/lib/api";
 import { Suspense } from "react";
 import { FolderFilters } from "@/components/carpetas/folder-filters";
@@ -22,7 +21,6 @@ export default function DocenteDashboardPage() {
 }
 
 function DocenteDashboard() {
-  const { t } = useI18n();
   const { data, loading, error, reload } = useInstitutionalQuery(["my-folders"], apiFetchMisCarpetas);
   const carpetas = data ?? [];
 
@@ -56,10 +54,10 @@ function DocenteDashboard() {
     <div className="space-y-8 px-4 py-7 sm:px-7 lg:p-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-text-primary sm:text-[28px]">
-          {t("docente.title")}
+          Mis carpetas
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">
-          {t("docente.desc")}
+          Organice los documentos de sus cursos y revise las observaciones del Director de Escuela.
         </p>
       </div>
 
@@ -67,27 +65,27 @@ function DocenteDashboard() {
         loading={loading && !data}
         items={[
           {
-            label: t("docente.kpiFolders"),
+            label: "Carpetas asignadas",
             value: !data ? "—" : carpetas.length,
-            hint: t("docente.kpiTeachingLoad"),
+            hint: "Carga lectiva activa",
           },
           {
-            label: t("docente.kpiProgress"),
+            label: "Avance documental",
             value: !data ? "—" : `${promedioAvance}%`,
-            hint: t("docente.kpiRequired"),
+            hint: "Promedio de documentos obligatorios",
           },
           {
-            label: t("docente.kpiApproved"),
+            label: "Documentos aprobados",
             value: !data ? "—" : totalAprobadas,
-            hint: t("docente.kpiInReview", { count: totalEntregadas }),
+            hint: `${totalEntregadas} documentos cargados sin dictamen`,
           },
           {
-            label: t("docente.kpiObs"),
+            label: "Observaciones pendientes",
             value: !data ? "—" : totalObservadas,
             hint:
               totalObservadas > 0
-                ? t("docente.kpiNewVersion")
-                : t("docente.kpiNoObs"),
+                ? "Revise los comentarios del Director"
+                : "Sin observaciones pendientes",
             attention: totalObservadas > 0,
           },
         ]}
@@ -99,9 +97,9 @@ function DocenteDashboard() {
           className="flex flex-col gap-1 rounded-xl bg-badge-warning-background px-5 py-4 text-badge-warning-text"
         >
           <p className="text-sm font-medium">
-            {t("docente.alertObs", { count: totalObservadas })}
+            {`Ítems documentales con observaciones: ${totalObservadas}.`}
           </p>
-          <p className="text-sm leading-6">{t("docente.alertHint")}</p>
+          <p className="text-sm leading-6">Abra la carpeta correspondiente para revisar los comentarios y preparar una nueva versión.</p>
         </div>
       )}
 
@@ -112,11 +110,11 @@ function DocenteDashboard() {
             id="course-list-title"
             className="text-base font-semibold text-text-primary"
           >
-            {t("docente.coursesTitle")}
+            Carpetas por curso
           </h2>
           {!!data && (
             <span className="text-sm tabular-nums text-text-tertiary">
-              {t("docente.foldersCount", { count: visibles.length })}
+              {visibles.length === 1 ? `${visibles.length} carpeta` : `${visibles.length} carpetas`}
             </span>
           )}
         </div>
@@ -133,12 +131,12 @@ function DocenteDashboard() {
             error instanceof ApiError && (error.status === 401 || error.status === 403) ? (
               <div className="p-6"><RequestError error={error} onRetry={reload} /></div>
             ) : (
-              <FolderListState title={t("folders.errorTitle")} description={t("folders.errorHint")} retryLabel={t("common.retry")} onRetry={reload} />
+              <FolderListState title="No pudimos cargar las carpetas" description="Compruebe su conexión y vuelva a intentarlo." retryLabel="Volver a intentar" onRetry={reload} />
             )
           ) : visibles.length === 0 ? (
             <FolderListState
-              title={t(filters.hasFilters ? "modules.noResults" : "docente.emptyTitle")}
-              description={t(filters.hasFilters ? "modules.noResultsHint" : "docente.emptyHint")}
+              title={filters.hasFilters ? "No hay carpetas para mostrar" : "Aún no tiene carpetas asignadas"}
+              description={filters.hasFilters ? "Prueba otros filtros o consulta el seguimiento general." : "Sus cursos aparecerán aquí cuando se registre su carga lectiva. Puede consultar con el administrador académico."}
             />
           ) : (
             visibles.map((carpeta) => (

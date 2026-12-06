@@ -2,7 +2,7 @@
 
 import { NavigationGuardProvider } from "@/context/navigation-guard";
 import { AuthProvider } from "@/context/auth-context";
-import { I18nProvider } from "@/context/i18n-context";
+import { I18nProvider } from "react-aria-components";
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api-error";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -29,7 +29,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <I18nProvider>
+      <I18nProvider locale="es-PE">
         <NavigationGuardProvider><AuthProvider>{children}</AuthProvider></NavigationGuardProvider>
       </I18nProvider>
       <ReactQueryDevtools initialIsOpen={false} />

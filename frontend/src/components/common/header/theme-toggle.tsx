@@ -2,16 +2,14 @@
 
 import { MoonIcon, SunIcon } from "@/components/common/header/icons";
 import { Button } from "@/components/tailgrids/core/button";
-import { useI18n } from "@/context/i18n-context";
 import { useTheme } from "next-themes";
 
 export default function ThemeToggle() {
-  const { t } = useI18n();
   const { resolvedTheme, setTheme } = useTheme();
 
   return (
     <Button
-      aria-label={t("common.theme")}
+      aria-label="Tema"
       iconOnly
       appearance="outline"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}

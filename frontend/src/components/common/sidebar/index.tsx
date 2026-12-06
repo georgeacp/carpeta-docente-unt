@@ -3,7 +3,6 @@
 import { Brand } from "@/components/common/brand";
 import { CollapsibleGroup } from "@/components/tailgrids/core/collapsible";
 import { useAuth } from "@/context/auth-context";
-import { useI18n } from "@/context/i18n-context";
 import { cn } from "@/utils/cn";
 import Link from "@/components/common/guarded-link";
 import { usePathname } from "next/navigation";
@@ -27,12 +26,10 @@ export default function Sidebar({
 }) {
   const pathname = usePathname();
   const { usuario } = useAuth();
-  const { t } = useI18n();
-
-  // Compute navigation data dynamically based on the active role and language
+  // El menú depende del rol activo.
   const navData = useMemo(
-    () => getNavDataByRole(usuario?.rol, t),
-    [usuario?.rol, t],
+    () => getNavDataByRole(usuario?.rol),
+    [usuario?.rol],
   );
 
   // Compute which group should be open based on the current route
@@ -66,9 +63,7 @@ export default function Sidebar({
               ? "rounded-lg text-icon-tertiary hover:bg-background-gray-primary hover:text-text-primary"
               : "text-icon-tertiary hover:text-text-secondary",
           )}
-          aria-label={t(
-            isMobileSheet ? "common.closeMenu" : "common.toggleSidebar",
-          )}
+          aria-label={isMobileSheet ? "Cerrar menú" : "Contraer o expandir menú"}
           aria-expanded={isSidebarOpen}
         >
           {isMobileSheet ? <CloseIcon /> : <SidebarExpandedIcon />}
@@ -77,7 +72,7 @@ export default function Sidebar({
 
       {/* Navigation */}
       <nav
-        aria-label={t("common.mainNavigation")}
+        aria-label="Navegación principal"
         className={cn(
           "scrollbar-thin flex-1 overflow-y-auto",
           isSidebarOpen ? "mt-3 space-y-6 px-3" : "mt-5 px-2",

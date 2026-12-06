@@ -42,8 +42,14 @@ import {
   FolderObservations,
   FolderHistory,
 } from "@/components/carpetas/folder-record";
-import { useI18n } from "@/context/i18n-context";
 import { toast } from "sonner";
+
+const apartadosCarpeta = {
+  documentacion: "Documentación",
+  entregas: "Entregas",
+  observaciones: "Observaciones",
+  historial: "Historial",
+};
 
 export default function DocenteCarpetaDetallePage() {
   const params = useParams();
@@ -59,8 +65,6 @@ export default function DocenteCarpetaDetallePage() {
 function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   const router = useRouter();
   const search = useSearchParams();
-  const { t } = useI18n();
-
   const apartado = [
     "documentacion",
     "entregas",
@@ -276,8 +280,8 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
         </div>
       </div>
 
-      <nav aria-label={t("modules.folderNav")} className="flex flex-wrap gap-2">
-        {["documentacion", "entregas", "observaciones", "historial"].map(
+      <nav aria-label="Apartados de la carpeta" className="flex flex-wrap gap-2">
+        {(["documentacion", "entregas", "observaciones", "historial"] as const).map(
           (vista) => (
             <Button
               key={vista}
@@ -288,7 +292,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
               }
               onPress={() => setApartado(vista)}
             >
-              {t(`modules.${vista}`)}
+              {apartadosCarpeta[vista]}
             </Button>
           ),
         )}
@@ -383,7 +387,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           <Badge color={getEstadoColor(sec.estado)} size="sm">
                             {sec.estado === "entregado"
-                              ? t("modules.uploaded")
+                              ? "Cargado"
                               : sec.estado.charAt(0).toUpperCase() +
                                 sec.estado.slice(1)}
                           </Badge>
@@ -415,7 +419,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                   </span>
                   <Badge color={getEstadoColor(seccionActiva.estado)} size="sm">
                     {seccionActiva.estado === "entregado"
-                      ? t("modules.uploaded")
+                      ? "Cargado"
                       : seccionActiva.estado.charAt(0).toUpperCase() +
                         seccionActiva.estado.slice(1)}
                   </Badge>
@@ -460,10 +464,10 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                   <div className="space-y-2.5 rounded-xl border border-card-border bg-background-gray-primary p-4">
                     <div>
                       <h3 className="text-sm font-semibold text-text-primary">
-                        {t("formatos.referenceTitle")}
+                        Formatos de referencia
                       </h3>
                       <p className="text-xs text-text-secondary">
-                        {t("formatos.referenceHint")}
+                        Descarga la plantilla oficial asociada a este ítem documental antes de subir tu archivo.
                       </p>
                     </div>
                     <ul className="divide-y divide-card-border">
@@ -482,7 +486,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                               </Badge>
                               {fmt.archivo_vacio && (
                                 <Badge color="warning" size="sm">
-                                  {t("formatos.blankBadge")}
+                                  Archivo en blanco (0 B)
                                 </Badge>
                               )}
                             </div>
@@ -491,7 +495,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                             </p>
                             {fmt.archivo_vacio && (
                               <p className="text-xs text-badge-warning-text">
-                                {t("formatos.blankHint")}
+                                Plantilla en blanco (0 B) disponible para descarga o reemplazo.
                               </p>
                             )}
                           </div>
@@ -613,7 +617,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
             ) : (
               <Card className="py-8 text-center">
                 <p role="status" className="text-sm text-text-secondary">
-                  {t("modules.noFilteredSections")}
+                  No hay ítems para el filtro seleccionado.
                 </p>
               </Card>
             )}

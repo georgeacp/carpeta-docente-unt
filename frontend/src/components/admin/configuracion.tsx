@@ -1,8 +1,9 @@
 "use client";
 
+import { nombresHito } from "@/lib/academic-labels";
+
 import { toast } from "sonner";
 import { useCallback, useState } from "react";
-import { useI18n } from "@/context/i18n-context";
 import { RequestError } from "@/components/common/request-error";
 import { SelectField } from "@/components/common/select-field";
 import { Button } from "@/components/tailgrids/core/button";
@@ -25,7 +26,6 @@ const input =
   "min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-brand-500 sm:text-sm";
 
 export function Configuracion({ catalogo }: { catalogo: CatalogoAdmin }) {
-  const { t } = useI18n();
   const [curso, setCurso] = useState(catalogo.cursos[0]?.id ?? 0);
 
   const [semestre, setSemestre] = useState(
@@ -37,11 +37,11 @@ export function Configuracion({ catalogo }: { catalogo: CatalogoAdmin }) {
   return (
     <section className="space-y-6">
       <p className="max-w-3xl text-sm leading-6 text-text-secondary">
-        {t("modules.configHint")}
+        Selecciona los requisitos y fechas de cada hito. La primera carga exitosa de documentos bloquea esta configuración para todo el curso y semestre.
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField
-          label={t("modules.course")}
+          label="Curso"
           value={curso}
           onChange={(v) => setCurso(Number(v))}
           options={catalogo.cursos.map((c) => ({
@@ -52,7 +52,7 @@ export function Configuracion({ catalogo }: { catalogo: CatalogoAdmin }) {
           labelClassName="font-normal text-text-secondary"
         />
         <SelectField
-          label={t("modules.semester")}
+          label="Semestre"
           value={semestre}
           onChange={(v) => setSemestre(Number(v))}
           options={catalogo.semestres.map((s) => ({
@@ -71,7 +71,7 @@ export function Configuracion({ catalogo }: { catalogo: CatalogoAdmin }) {
           catalogo={catalogo}
         />
       ) : (
-        <p className="text-text-secondary">{t("modules.needCatalog")}</p>
+        <p className="text-text-secondary">Registra un curso y un semestre para configurar sus hitos.</p>
       )}
     </section>
   );
@@ -86,7 +86,6 @@ function ConfigurationLoader({
   semestre: number;
   catalogo: CatalogoAdmin;
 }) {
-  const { t } = useI18n();
   const [editorRevision, setEditorRevision] = useState(0);
   const [saving, setSaving] = useState(false);
 
@@ -118,7 +117,7 @@ function ConfigurationLoader({
   return (
     <div className="space-y-6">
       <Button appearance="outline" isDisabled={loading || saving} onPress={refresh}>
-        {t("modules.refresh")}
+        Actualizar
       </Button>
       {error && (
         <RequestError
@@ -144,7 +143,7 @@ function ConfigurationLoader({
                   setData(await apiGuardarConfiguracion(draft));
                   invalidate("admin-catalog", "report-preview");
                   setEditorRevision((revision) => revision + 1);
-                  toast.success(t("modules.saved"));
+                  toast.success("Configuración guardada.");
                 } finally {
                   setSaving(false);
                 }
@@ -186,7 +185,6 @@ function ConfigurationEditor({
   refreshing: boolean;
   onSave: (value: ConfiguracionCurso) => Promise<void>;
 }) {
-  const { t } = useI18n();
   const [draft, setDraft] = useState<{ baseline: ConfiguracionCurso; hitos: ConfiguracionCurso["hitos"] } | null>(null);
   const baseline = draft?.baseline ?? initial;
   const hitos = draft?.hitos ?? initial.hitos;
@@ -216,27 +214,27 @@ function ConfigurationEditor({
       }}
     >
       <p role="status" className="text-sm font-medium text-text-secondary">
-        {initial.bloqueada ? t("modules.locked") : t("modules.editable")}
+        {initial.bloqueada ? "Configuración bloqueada: ya existen documentos o entregas en este curso y semestre." : "Configuración editable hasta la primera carga de documentos."}
       </p>
       <fieldset
         disabled={disabled}
         className="min-w-0 space-y-6"
       >
-        <legend className="sr-only">{t("modules.configuracion")}</legend>
+        <legend className="sr-only">Hitos y plazos</legend>
         {hitos.map((hito, index) => (
           <fieldset
             key={hito.codigo}
             className="min-w-0 space-y-4 rounded-xl border border-card-border p-4 sm:p-5"
           >
             <legend className="px-2 text-base font-semibold text-text-primary">
-              {t(`modules.${hito.codigo}`)}
+              {nombresHito[hito.codigo]}
             </legend>
             <label className="block max-w-sm space-y-2 text-sm text-text-secondary">
-              {t("modules.deadline")}
+              Fecha límite (hora de Perú)
               <input
                 type="datetime-local"
                 required
-                aria-label={`${t(`modules.${hito.codigo}`)} · ${t("modules.deadline")}`}
+                aria-label={`${nombresHito[hito.codigo]} · Fecha límite (hora de Perú)`}
                 className={input}
                 value={limaInput(hito.fecha_limite)}
                 onChange={(e) => {
@@ -281,11 +279,7 @@ function ConfigurationEditor({
                     {item.nombre}
                     {!vigentes.has(item.id) && " (catálogo anterior)"}
                     <span className="block text-xs text-text-tertiary">
-                      {t(
-                        item.obligatoria
-                          ? "modules.required"
-                          : "modules.optional",
-                      )}{" "}
+                      {item.obligatoria ? "Obligatorio" : "Opcional"}{" "}
                       · {item.tipos_permitidos.toUpperCase()}
                     </span>
                   </span>
@@ -295,7 +289,7 @@ function ConfigurationEditor({
           </fieldset>
         ))}
         <Button type="submit" isDisabled={disabled}>
-          {state.pending ? t("modules.saving") : t("modules.saveConfig")}
+          {state.pending ? "Guardando…" : "Guardar configuración"}
         </Button>
       </fieldset>
       <div
@@ -308,8 +302,8 @@ function ConfigurationEditor({
             {state.error}
           </p>
         )}
-        {(draft || conflict) && <p>{t("modules.refreshDiscardsDraft")}</p>}
-        {state.completed && t("modules.saved")}
+        {(draft || conflict) && <p>Pulsa Actualizar para cargar la configuración vigente y descartar el borrador.</p>}
+        {state.completed && "Configuración guardada."}
       </div>
     </form>
   );

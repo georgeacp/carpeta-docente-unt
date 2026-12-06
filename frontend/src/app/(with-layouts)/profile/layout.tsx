@@ -2,23 +2,21 @@
 
 import Link from "@/components/common/guarded-link";
 import { usePathname } from "next/navigation";
-import { useI18n } from "@/context/i18n-context";
 import { ReactNode } from "react";
 
 export default function ProfileLayout({ children }: { children: ReactNode }) {
-  const { t } = useI18n();
   const pathname = usePathname();
   const tabs = [
-    { href: "/profile/account", label: t("profile.accountTab") },
-    { href: "/profile/security", label: t("profile.securityTab") },
+    { href: "/profile/account", label: "Datos institucionales" },
+    { href: "/profile/security", label: "Seguridad y contraseña" },
   ];
 
   return (
     <div className="space-y-6 px-4 py-7 sm:px-7 lg:p-6">
       <h1 className="text-2xl font-semibold text-text-primary">
-        {t("profile.institutionalTitle")}
+        Perfil institucional
       </h1>
-      <nav aria-label={t("profile.navigation")} className="flex flex-wrap gap-2">
+      <nav aria-label="Secciones del perfil" className="flex flex-wrap gap-2">
         {tabs.map((tab) => {
           const active = pathname === tab.href;
           return (

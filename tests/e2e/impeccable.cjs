@@ -7,7 +7,6 @@ async function seed(context, usuario = user) {
   await context.addInitScript((u) => {
     localStorage.setItem('unt_jwt_token', 'qa-token');
     localStorage.setItem('unt_user', JSON.stringify({...u, nombre: 'Dato anterior'}));
-    localStorage.setItem('unt_locale', 'es');
   }, usuario);
 }
 async function profile(browser) {
@@ -203,6 +202,7 @@ const folder = require('./fixtures/folder.json');
 async function recovery(browser) {
   for (const role of ['docente','revisor']) {
     const context = await browser.newContext();await seed(context,{...user,rol:role});
+    await context.route('**/api/formatos', r => r.fulfill({json:[]}));
     let code=500;
     await context.route('**/api/carpetas/*',r => code === 0 ? r.abort('failed') : r.fulfill({status:code,json:code===200?folder:{detail:'QA fallo'}}));
     const page=await context.newPage();page.setDefaultNavigationTimeout(120000);

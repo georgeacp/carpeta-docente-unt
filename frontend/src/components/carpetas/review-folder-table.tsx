@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useI18n } from "@/context/i18n-context";
 import { CarpetaSummary } from "@/lib/api";
 import { FolderStatus } from "./folder-status";
 import { Progress } from "@/components/tailgrids/core/progress";
@@ -19,18 +18,16 @@ export function ReviewFolderTable({
 }: {
   carpetas: CarpetaSummary[];
 }) {
-  const { t } = useI18n();
-
   return (
     <TableRoot className="min-w-220">
       <TableHeader>
         <TableRow>
-          <TableHead>{t("revisor.colCourse")}</TableHead>
-          <TableHead>{t("revisor.colTeacher")}</TableHead>
-          <TableHead>{t("revisor.colProgress")}</TableHead>
-          <TableHead>{t("revisor.colStatus")}</TableHead>
+          <TableHead>Curso</TableHead>
+          <TableHead>Docente responsable</TableHead>
+          <TableHead>Avance documental</TableHead>
+          <TableHead>Estado</TableHead>
           <TableHead className="text-right">
-            {t("revisor.colActions")}
+            Acciones
           </TableHead>
         </TableRow>
       </TableHeader>
@@ -45,7 +42,7 @@ export function ReviewFolderTable({
                 {c.curso.nombre}
               </p>
               <p className="mt-1 text-xs leading-5 text-text-tertiary">
-                {c.curso.codigo} · {t("docente.section")} {c.seccion} ·{" "}
+                {c.curso.codigo} · Sección {c.seccion} ·{" "}
                 {c.semestre.nombre}
               </p>
             </TableCell>
@@ -68,34 +65,29 @@ export function ReviewFolderTable({
                 </span>
               </div>
               <p className="mb-2 text-xs text-text-secondary">
-                {t("modules.approval")}: {c.metricas.porcentaje_aprobacion}%
+                Aprobación documental: {c.metricas.porcentaje_aprobacion}%
               </p>
               <Progress
                 progress={c.metricas.porcentaje_avance}
                 className="max-w-full"
               />
               <p className="mt-2 text-xs leading-5 text-text-tertiary">
-                {t("docente.reviewBreakdown", {
-                  approved: c.metricas.aprobadas,
-                  review: c.metricas.entregadas,
-                })}
+                {`${c.metricas.aprobadas} aprobados · ${c.metricas.entregadas} cargados sin dictamen`}
               </p>
               {c.metricas.observadas > 0 && (
                 <p className="text-xs leading-5 text-badge-warning-text">
-                  {t("docente.observedCount", {
-                    count: c.metricas.observadas,
-                  })}
+                  {`${c.metricas.observadas} con observaciones`}
                 </p>
               )}
             </TableCell>
             <TableCell>
               <FolderStatus carpeta={c} />
               <p className="mt-2 text-xs text-text-secondary">
-                {t("modules.overdue")}:{" "}
+                Hitos vencidos sin presentación:{" "}
                 {c.seguimiento?.hitos_vencidos_sin_presentacion ?? 0}
               </p>
               <p className="mt-1 text-xs text-text-secondary">
-                {t("modules.late")}: {c.seguimiento?.entregas_tardias ?? 0}
+                Entregas fuera de plazo: {c.seguimiento?.entregas_tardias ?? 0}
               </p>
             </TableCell>
             <TableCell className="text-right">
@@ -103,7 +95,7 @@ export function ReviewFolderTable({
                 href={`/revisor/carpeta/${c.id}`}
                 className="inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap text-brand-600 transition-colors hover:bg-brand-100"
               >
-                {t("revisor.btnInspect")}
+                Revisar carpeta
               </Link>
             </TableCell>
           </TableRow>

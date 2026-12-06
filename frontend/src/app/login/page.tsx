@@ -1,7 +1,6 @@
 "use client";
 
 import { LoginIntro } from "@/components/common/login-intro";
-import LanguageSwitcher from "@/components/common/header/language-switcher";
 import ThemeToggle from "@/components/common/header/theme-toggle";
 import {
   Alert,
@@ -19,15 +18,12 @@ import {
 import { Label } from "@/components/tailgrids/core/label";
 import { Spinner } from "@/components/tailgrids/core/spinner";
 import { useAuth } from "@/context/auth-context";
-import { useI18n } from "@/context/i18n-context";
 import { ChevronDown, Envelope1, Eye, EyeDisabled, Locked3 } from "@tailgrids/icons";
 import React, { useState } from "react";
 import { toast } from "sonner";
 
 export default function LoginPage() {
   const { cargando, loginWithCredentials } = useAuth();
-  const { t } = useI18n();
-
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -45,19 +41,19 @@ export default function LoginPage() {
     const cleanEmail = email.trim();
 
     if (!cleanEmail) {
-      setError({ field: "email", message: t("login.errorEmptyEmail") });
+      setError({ field: "email", message: "Por favor ingrese su correo institucional." });
 
       return;
     }
 
     if (!cleanEmail.toLowerCase().endsWith("@unitru.edu.pe")) {
-      setError({ field: "email", message: t("login.errorDomain") });
+      setError({ field: "email", message: "El correo debe pertenecer al dominio institucional @unitru.edu.pe" });
 
       return;
     }
 
     if (!password.trim()) {
-      setError({ field: "password", message: t("login.errorEmptyPassword") });
+      setError({ field: "password", message: "Por favor ingrese su contraseña." });
 
       return;
     }
@@ -66,9 +62,9 @@ export default function LoginPage() {
 
     try {
       await loginWithCredentials(cleanEmail, password);
-      toast.success(t("login.success"));
+      toast.success("Autenticación exitosa. Cargando panel institucional...");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : t("login.failed");
+      const msg = err instanceof Error ? err.message : "Credenciales inválidas o cuenta inactiva.";
       setError({ message: msg });
     } finally {
       setLoading(false);
@@ -78,7 +74,6 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-background-gray-secondary_alt_2 text-text-primary">
       <div className="flex items-center justify-end gap-2 px-4 py-3 sm:px-8">
-        <LanguageSwitcher />
         <ThemeToggle />
       </div>
       <div className="flex flex-1 items-center justify-center px-4 pb-6 sm:px-8">
@@ -87,10 +82,10 @@ export default function LoginPage() {
           <div className="flex flex-col justify-center px-6 py-8 sm:px-10 lg:px-14 lg:py-10">
             <div className="mb-7">
               <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
-                {t("login.welcomeBack")}
+                Acceder a su carpeta
               </h1>
               <p className="mt-2 text-sm leading-6 text-text-secondary">
-                {t("login.welcomeSub")}
+                Use su correo institucional para continuar.
               </p>
             </div>
             {error && (
@@ -111,7 +106,7 @@ export default function LoginPage() {
                     htmlFor="email"
                     className="mb-2 block text-sm font-medium text-text-primary"
                   >
-                    {t("login.emailLabel")}
+                    Correo institucional
                   </Label>
                   <InputGroup className="w-full">
                     <InputGroupAddon
@@ -132,7 +127,7 @@ export default function LoginPage() {
                         setEmail(e.target.value);
                         setError(null);
                       }}
-                      placeholder={t("login.emailPlaceholder")}
+                      placeholder="usuario@unitru.edu.pe"
                       className="min-h-12 text-base text-text-primary placeholder:text-text-secondary sm:text-sm"
                     />
                   </InputGroup>
@@ -142,7 +137,7 @@ export default function LoginPage() {
                     htmlFor="password"
                     className="mb-2 block text-sm font-medium text-text-primary"
                   >
-                    {t("login.passwordLabel")}
+                    Contraseña
                   </Label>
                   <InputGroup className="w-full">
                     <InputGroupAddon
@@ -172,8 +167,8 @@ export default function LoginPage() {
                       onPress={() => setShowPassword(!showPassword)}
                       aria-label={
                         showPassword
-                          ? t("login.hidePassword")
-                          : t("login.showPassword")
+                          ? "Ocultar contraseña"
+                          : "Ver contraseña"
                       }
                     >
                       {showPassword ? (
@@ -194,26 +189,26 @@ export default function LoginPage() {
                   {loading ? (
                     <span className="flex items-center gap-2">
                       <Spinner size="sm" />
-                      <span>{t("login.verifying")}</span>
+                      <span>Verificando credenciales...</span>
                     </span>
                   ) : (
-                    t("login.submit")
+                    "Iniciar sesión"
                   )}
                 </Button>
               </fieldset>
             </form>
             <details className="group mt-4 text-sm text-text-secondary">
               <summary className="flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-sm hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
-                {t("login.forgotPassword")}
+                ¿Olvidó su contraseña?
                 <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
               </summary>
-              <p className="max-w-prose leading-6">{t("login.forgotPasswordHint")}</p>
+              <p className="max-w-prose leading-6">En el entorno de pruebas, la contraseña de todas las cuentas es: unt2026</p>
             </details>
           </div>
         </div>
       </div>
       <p className="px-4 pb-5 text-center text-xs leading-5 text-text-tertiary">
-        {t("login.copyright")}
+        Universidad Nacional de Trujillo · Carpeta Docente
       </p>
     </div>
   );
