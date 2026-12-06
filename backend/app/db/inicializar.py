@@ -10,6 +10,7 @@ from app.catalogo import inicializar_catalogo
 from app.core.security import get_password_hash, usa_contrasena_demo
 from app.db.database import ACTIVE_DB_ENGINE, SessionLocal, inicializar_esquema
 from app.db.models import Usuario
+from app.formatos import importar_formatos_locales
 
 
 def main():
@@ -41,6 +42,7 @@ def main():
             db.add(Usuario(nombre="Administración académica", email=email, rol="admin", password_hash=password_hash))
             db.flush()
         ciclo.inicializar(db)
+        importar_formatos_locales(db, inicial=True)
     print(f"Esquema y catálogo inicializados en {ACTIVE_DB_ENGINE}.")
 
 

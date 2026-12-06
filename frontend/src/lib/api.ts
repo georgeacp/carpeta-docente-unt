@@ -225,6 +225,34 @@ export interface CatalogoAdmin {
   asignaciones: CarpetaSummary[];
 }
 
+export type TipoVistaPrevia = "pdf" | "image" | null;
+
+export interface FormatoDescargable {
+  id: number;
+  titulo: string;
+  descripcion: string | null;
+  plantilla_id: number | null;
+  plantilla_nombre: string | null;
+  nombre_archivo: string;
+  extension: string;
+  tamano_mb: number;
+  archivo_vacio: boolean;
+  previsualizable: boolean;
+  subido_por: string;
+  fecha_creacion: string | null;
+  fecha_actualizacion: string | null;
+}
+
+export function tipoVistaPrevia(nombre: string): TipoVistaPrevia {
+  const limpio = nombre.trim();
+  const punto = limpio.lastIndexOf(".");
+  if (punto < 0) return null;
+  const ext = limpio.slice(punto + 1).toLowerCase();
+  if (ext === "pdf") return "pdf";
+  if (ext === "png" || ext === "jpg" || ext === "jpeg") return "image";
+  return null;
+}
+
 export interface ConfiguracionCurso {
   curso_id: number;
   semestre_id: number;
@@ -502,6 +530,132 @@ export async function apiDescargarDocumento(
   );
 
   await descargarArchivo(res, nombre);
+}
+
+async function obtenerBlobVista(
+  url: string,
+  signal?: AbortSignal,
+): Promise<{ url: string; contentType: string }> {
+  const res = await request(url, {
+    headers: { ...getAuthHeaders() },
+    signal,
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    await handleResponse(res);
+  }
+  const blob = await res.blob();
+  const contentType =
+    res.headers.get("content-type") || blob.type || "application/octet-stream";
+  return {
+    url: URL.createObjectURL(blob),
+    contentType,
+  };
+}
+
+export async function apiObtenerVistaDocumento(
+  documentoId: number,
+  signal?: AbortSignal,
+): Promise<{ url: string; contentType: string }> {
+  return obtenerBlobVista(`/api/carpetas/documentos/${documentoId}/ver`, signal);
+}
+
+export async function apiObtenerVistaFormato(
+  formatoId: number,
+  signal?: AbortSignal,
+): Promise<{ url: string; contentType: string }> {
+  return obtenerBlobVista(`/api/formatos/${formatoId}/ver`, signal);
+}
+
+export async function apiFetchFormatos(
+  plantillaId?: number,
+  signal?: AbortSignal,
+): Promise<FormatoDescargable[]> {
+  const query =
+    plantillaId !== undefined
+      ? `?plantilla_id=${encodeURIComponent(String(plantillaId))}`
+      : "";
+  const res = await request(`/api/formatos${query}`, {
+    headers: { ...getAuthHeaders() },
+    signal,
+    cache: "no-store",
+  });
+  return handleResponse<FormatoDescargable[]>(res);
+}
+
+export async function apiDescargarFormato(
+  formatoId: number,
+  nombreArchivo: string,
+): Promise<void> {
+  const res = await request(`/api/formatos/${formatoId}/descargar`, {
+    headers: { ...getAuthHeaders() },
+    cache: "no-store",
+  });
+  await descargarArchivo(res, nombreArchivo);
+}
+
+export async function apiCrearFormato(payload: {
+  titulo: string;
+  descripcion?: string | null;
+  plantilla_id?: number | null;
+  archivo: File;
+}): Promise<FormatoDescargable> {
+  const formData = new FormData();
+  formData.append("titulo", payload.titulo);
+  if (payload.descripcion !== undefined && payload.descripcion !== null) {
+    formData.append("descripcion", payload.descripcion);
+  }
+  if (payload.plantilla_id !== undefined && payload.plantilla_id !== null) {
+    formData.append("plantilla_id", String(payload.plantilla_id));
+  }
+  formData.append("archivo", payload.archivo);
+
+  const res = await request("/api/admin/formatos", {
+    method: "POST",
+    headers: { ...getAuthHeaders() },
+    body: formData,
+  });
+  return handleResponse<FormatoDescargable>(res);
+}
+
+export async function apiActualizarFormato(
+  formatoId: number,
+  payload: {
+    titulo: string;
+    descripcion?: string | null;
+    plantilla_id?: number | null;
+    archivo?: File | null;
+  },
+): Promise<FormatoDescargable> {
+  const formData = new FormData();
+  formData.append("titulo", payload.titulo);
+  formData.append("descripcion", payload.descripcion ?? "");
+  formData.append(
+    "plantilla_id",
+    payload.plantilla_id !== undefined && payload.plantilla_id !== null
+      ? String(payload.plantilla_id)
+      : "",
+  );
+  if (payload.archivo) {
+    formData.append("archivo", payload.archivo);
+  }
+
+  const res = await request(`/api/admin/formatos/${formatoId}`, {
+    method: "PUT",
+    headers: { ...getAuthHeaders() },
+    body: formData,
+  });
+  return handleResponse<FormatoDescargable>(res);
+}
+
+export async function apiEliminarFormato(
+  formatoId: number,
+): Promise<{ ok: boolean; id: number }> {
+  const res = await request(`/api/admin/formatos/${formatoId}`, {
+    method: "DELETE",
+    headers: { ...getAuthHeaders() },
+  });
+  return handleResponse<{ ok: boolean; id: number }>(res);
 }
 
 async function descargarArchivo(res: Response, nombre: string) {

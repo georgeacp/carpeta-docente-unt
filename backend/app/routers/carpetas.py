@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -11,6 +13,29 @@ from app.db.models import Asignacion, Carpeta, Documento, Usuario
 from app.db.serializers import serialize_carpeta_detail, serialize_carpeta_summary
 
 router = APIRouter(prefix="/api/carpetas", tags=["Carpetas Docentes"])
+
+PREVIEW_MIME_TYPES = {
+    "pdf": "application/pdf",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+}
+
+
+def _resolver_documento_autorizado(
+    documento_id: int,
+    current_user: Usuario,
+    db: Session,
+) -> tuple[Documento, Path]:
+    documento = db.get(Documento, documento_id)
+    if documento is None:
+        raise HTTPException(status_code=404, detail="Documento no encontrado.")
+    ciclo.autorizar(documento.carpeta_seccion.carpeta, current_user)
+    raiz = settings.storage_path
+    archivo = (raiz / documento.ruta).resolve()
+    if not archivo.is_relative_to(raiz) or not archivo.is_file():
+        raise HTTPException(status_code=404, detail="El archivo no está disponible. No se ha alterado su registro histórico.")
+    return documento, archivo
 
 
 class EnviarEntregaRequest(BaseModel):
@@ -83,12 +108,29 @@ def descargar_documento(
     current_user: Usuario = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    documento = db.get(Documento, documento_id)
-    if documento is None:
-        raise HTTPException(status_code=404, detail="Documento no encontrado.")
-    ciclo.autorizar(documento.carpeta_seccion.carpeta, current_user)
-    raiz = settings.storage_path
-    archivo = (raiz / documento.ruta).resolve()
-    if not archivo.is_relative_to(raiz) or not archivo.is_file():
-        raise HTTPException(status_code=404, detail="El archivo no está disponible. No se ha alterado su registro histórico.")
+    documento, archivo = _resolver_documento_autorizado(documento_id, current_user, db)
     return FileResponse(str(archivo), filename=f"v{documento.version}_{documento.nombre}", media_type="application/octet-stream")
+
+
+@router.get("/documentos/{documento_id}/ver")
+def ver_documento(
+    documento_id: int,
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    documento, archivo = _resolver_documento_autorizado(documento_id, current_user, db)
+    ext = (Path(documento.nombre).suffix or archivo.suffix).lower().lstrip(".")
+    if ext not in PREVIEW_MIME_TYPES:
+        raise HTTPException(status_code=415, detail="Este formato no admite vista previa integrada. Use la opción Descargar.")
+    if archivo.stat().st_size == 0:
+        raise HTTPException(status_code=422, detail="El archivo está vacío (0 bytes) y no admite vista previa. Use Descargar.")
+    return FileResponse(
+        str(archivo),
+        media_type=PREVIEW_MIME_TYPES[ext],
+        filename=documento.nombre,
+        content_disposition_type="inline",
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )

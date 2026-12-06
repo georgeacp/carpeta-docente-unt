@@ -20,7 +20,10 @@ async function main() {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const screenshot = (name) => page.screenshot({ path: path.join(artifacts, `${name}.png`), fullPage: true, caret: "initial" });
-  const noOverflow = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Desbordamiento: ${page.url()}`);
+  const noOverflow = async () => {
+    await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 1000 }).catch(() => {});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Desbordamiento: ${page.url()}`);
+  };
   const login = async (role) => {
     await loginAs(page, base, role);
     if (role === "admin") {
@@ -92,6 +95,20 @@ async function main() {
     }
 
     await page.setViewportSize({ width: 1440, height: 950 });
+    const docenteFormatos = page.getByRole("navigation", { name: "Navegación principal", exact: true }).getByRole("link", { name: "Formatos", exact: true });
+    assert.equal(await docenteFormatos.getAttribute("href"), "/formatos");
+    await docenteFormatos.click();
+    await page.waitForURL("**/formatos");
+    await page.getByRole("heading", { name: "Formatos", exact: true }).waitFor();
+    assert.equal(await docenteFormatos.getAttribute("aria-current"), "page");
+    assert.equal(await page.locator('main a[href="/formatos"]').count(), 0);
+    await page.getByRole("searchbox").waitFor();
+    await noOverflow();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await noOverflow();
+    await screenshot("docente-formatos-mobile");
+
+    await page.setViewportSize({ width: 1440, height: 950 });
     await login("revisor");
     assert.equal(await page.locator('main a[href="/revisor/seguimiento"]').count(), 0);
     await screenshot("revisor-desktop");
@@ -115,10 +132,22 @@ async function main() {
     await screenshot("revisor-mobile");
 
     await page.setViewportSize({ width: 1440, height: 950 });
+    const revisorFormatos = page.getByRole("navigation", { name: "Navegación principal", exact: true }).getByRole("link", { name: "Formatos", exact: true });
+    assert.equal(await revisorFormatos.getAttribute("href"), "/formatos");
+    await revisorFormatos.click();
+    await page.waitForURL("**/formatos");
+    await page.getByRole("heading", { name: "Formatos", exact: true }).waitFor();
+    assert.equal(await revisorFormatos.getAttribute("aria-current"), "page");
+    await noOverflow();
+
     await login("admin");
     await page.getByRole("heading", { name: "Administración académica", exact: true }).waitFor();
     await screenshot("admin-desktop");
-    for (const name of ["Cursos", "Usuarios", "Semestres", "Ítems documentales", "Plantillas y plazos", "Asignaciones", "Reportes docentes"]) {
+    assert.equal(
+      await page.getByRole("navigation", { name: "Navegación principal", exact: true }).getByRole("link", { name: "Plantillas y plazos", exact: true }).count(),
+      0,
+    );
+    for (const name of ["Cursos", "Usuarios", "Semestres", "Ítems documentales", "Hitos y plazos", "Formatos", "Asignaciones", "Reportes docentes"]) {
       const link = page.getByRole("navigation", { name: "Navegación principal", exact: true }).getByRole("link", { name, exact: true });
       const destination = await link.getAttribute("href");
       await link.click();
@@ -154,7 +183,7 @@ async function main() {
     await page.getByText("Aún no tiene carpetas asignadas", { exact: true }).waitFor();
     await page.unroute("**/api/carpetas/mis-carpetas");
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ passed: true, checks: ["acceso por rol", "contraseña visible", "menú móvil", "sidebar compacto", "notificaciones", "tema oscuro", "movimiento reducido", "360–1440px", "filtros", "búsqueda", "administración", "error y reintento", "carpetas vacías"], artifacts }));
+    console.log(JSON.stringify({ passed: true, checks: ["acceso por rol", "contraseña visible", "menú móvil", "sidebar compacto", "notificaciones", "tema oscuro", "movimiento reducido", "360–1440px", "filtros", "búsqueda", "administración", "hitos y plazos", "formatos", "error y reintento", "carpetas vacías"], artifacts }));
   } catch (error) {
     await screenshot("failure");
     throw error;

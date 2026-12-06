@@ -7,7 +7,8 @@ from app.catalogo import inicializar_catalogo
 
 from app.core.config import settings
 from app.db.database import ACTIVE_DB_ENGINE, SessionLocal, inicializar_esquema
-from app.routers import admin, auth, carpetas, revision
+from app.formatos import importar_formatos_locales
+from app.routers import admin, auth, carpetas, formatos, revision
 
 
 @asynccontextmanager
@@ -16,6 +17,7 @@ async def lifespan(app: FastAPI):
     with SessionLocal() as db:
         inicializar_catalogo(db)
         ciclo.inicializar(db)
+        importar_formatos_locales(db, inicial=True)
     yield
 
 
@@ -38,6 +40,8 @@ app.include_router(auth.router)
 app.include_router(carpetas.router)
 app.include_router(revision.router)
 app.include_router(admin.router)
+app.include_router(formatos.router)
+app.include_router(formatos.admin_router)
 
 
 @app.exception_handler(ciclo.ErrorCiclo)
