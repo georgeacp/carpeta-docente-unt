@@ -1,6 +1,6 @@
 "use client";
 
-import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { ApiError } from "@/lib/api-error";
 
@@ -40,8 +40,12 @@ export function useInstitutionalQuery<T>(
     // also covers requests without observers when the user changes accounts.
     queryFn: () => load(querySession.signal),
     enabled: !cargando && !!usuario && !querySession.signal.aborted,
+    // The first key segment after the group identifies the placeholder scope.
     placeholderData: conservarDatos && !cargando && usuario && !querySession.signal.aborted
-      ? (anterior, consulta) => consulta?.queryKey[1] === querySession.id && hashKey(consulta.queryKey) === hashKey(queryKey)
+      ? (anterior, consulta) =>
+        consulta?.queryKey[1] === querySession.id &&
+        consulta.queryKey[2] === key[0] &&
+        consulta.queryKey[3] === key[1]
         ? anterior : undefined
       : undefined,
     staleTime,

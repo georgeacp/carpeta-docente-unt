@@ -91,7 +91,7 @@ export function ResultadoReporte({
     (signal: AbortSignal) => apiVistaReporte(parametros, pagina, signal),
     [parametros, pagina],
   );
-  const { data, loading, error, reload } = useInstitutionalQuery(["report-preview", parametros, pagina], cargar, 30_000, true);
+  const { data, loading, error, reload } = useInstitutionalQuery(["report-preview", filtros.tipo, parametros, pagina], cargar, 30_000, true);
   const descarga = useSubmission();
   const datos = data;
 
