@@ -29,6 +29,7 @@ export function useInstitutionalQuery<T>(
   key: readonly [string, ...unknown[]],
   load: (signal: AbortSignal) => Promise<T>,
   staleTime = 30_000,
+  conservarDatos = false,
 ) {
   const client = useQueryClient();
   const { querySession, usuario, cargando } = useAuth();
@@ -39,6 +40,14 @@ export function useInstitutionalQuery<T>(
     // also covers requests without observers when the user changes accounts.
     queryFn: () => load(querySession.signal),
     enabled: !cargando && !!usuario && !querySession.signal.aborted,
+    // The first key segment after the group identifies the placeholder scope.
+    placeholderData: conservarDatos && !cargando && usuario && !querySession.signal.aborted
+      ? (anterior, consulta) =>
+        consulta?.queryKey[1] === querySession.id &&
+        consulta.queryKey[2] === key[0] &&
+        consulta.queryKey[3] === key[1]
+        ? anterior : undefined
+      : undefined,
     staleTime,
     gcTime: 5 * 60_000,
     retry: (count, error) =>
@@ -49,7 +58,8 @@ export function useInstitutionalQuery<T>(
   return {
     data: accessDenied(query.error) ? undefined : query.data,
     error: query.error,
-    loading: query.isFetching || (cargando && query.isPending),
+    loading: query.isFetching || query.isPlaceholderData || (cargando && query.isPending),
+    isPlaceholderData: query.isPlaceholderData,
     reload,
     setData: (value: T) => {
       if (querySession.signal.aborted || accessDenied(client.getQueryState(queryKey)?.error)) return;

@@ -13,14 +13,8 @@ import { Button } from "@/components/tailgrids/core/button";
 import { Card, CardHeader, CardTitle } from "@/components/tailgrids/core/card";
 import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
 import { Backdrop } from "@/components/tailgrids/core/overlay";
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRoot,
-  TableRow,
-} from "@/components/tailgrids/core/table";
+import { TableCell, TableRow } from "@/components/tailgrids/core/table";
+import { TablaAdmin } from "./tabla-admin";
 import {
   useInstitutionalInvalidation,
   useInstitutionalQuery,
@@ -85,13 +79,13 @@ export function AdminFormatos() {
   };
 
   return (
-    <div className="space-y-6 px-4 py-7 sm:px-7 lg:p-6">
+    <div className="mt-6 space-y-5 px-4 lg:px-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-text-primary">
+          <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
             Formatos
           </h1>
-          <p className="mt-2 text-sm text-text-secondary">
+          <p className="mt-1 text-sm leading-5 text-text-secondary">
             Administra los formatos descargables disponibles para los docentes y su vínculo opcional con los ítems documentales.
           </p>
         </div>
@@ -117,10 +111,8 @@ export function AdminFormatos() {
         <ContentSkeleton layout="table" />
       ) : (
         <Card>
-          <CardHeader className="mb-4">
-            <CardTitle>
-              Catálogo de formatos descargables ({formatos?.length ?? 0})
-            </CardTitle>
+          <CardHeader className="mb-5">
+            <CardTitle>Catálogo de formatos descargables</CardTitle>
             <Button
               size="xl"
               className="w-full sm:w-auto"
@@ -135,26 +127,17 @@ export function AdminFormatos() {
               Aún no hay registros. Use la acción de creación para agregar el primero.
             </p>
           ) : (
-            <TableRoot>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Formato</TableHead>
-                  <TableHead className="hidden md:table-cell">
-                    Ítem asociado
-                  </TableHead>
-                  <TableHead className="hidden sm:table-cell">
-                    Archivo
-                  </TableHead>
-                  <TableHead className="hidden sm:table-cell">
-                    Tamaño
-                  </TableHead>
-                  <TableHead className="text-right">
-                    Acciones
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {formatos.map((fmt) => (
+            <TablaAdmin titulo="Formatos descargables" datos={formatos} clase="min-w-[850px]"
+              inicial={[{ id: "actualizacion", desc: true }]}
+              columnas={[
+                { id: "formato", titulo: "Formato", valor: (fmt) => fmt.titulo },
+                { id: "item", titulo: "Ítem asociado" },
+                { id: "archivo", titulo: "Archivo" },
+                { id: "tamano", titulo: "Tamaño" },
+                { id: "actualizacion", titulo: "Actualización", valor: (fmt) => fmt.fecha_actualizacion ? Date.parse(fmt.fecha_actualizacion) : undefined },
+                { id: "acciones", titulo: "Acciones", clase: "text-right" },
+              ]}
+              fila={(fmt) => (
                   <TableRow key={fmt.id}>
                     <TableCell>
                       <div className="space-y-1">
@@ -176,19 +159,19 @@ export function AdminFormatos() {
                             {fmt.descripcion}
                           </p>
                         )}
-                        <p className="text-xs font-normal text-text-tertiary sm:hidden">
-                          {fmt.nombre_archivo} · {formatFileSize(fmt.tamano_mb)}
-                        </p>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden text-text-secondary md:table-cell">
+                    <TableCell className="text-text-secondary">
                       {fmt.plantilla_nombre ?? "Formato general"}
                     </TableCell>
-                    <TableCell className="hidden max-w-60 truncate text-xs text-text-secondary sm:table-cell">
+                    <TableCell className="max-w-60 wrap-break-word text-xs text-text-secondary">
                       {fmt.nombre_archivo}
                     </TableCell>
-                    <TableCell className="hidden text-xs tabular-nums text-text-secondary sm:table-cell">
+                    <TableCell className="whitespace-nowrap text-xs tabular-nums text-text-secondary">
                       {formatFileSize(fmt.tamano_mb)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap tabular-nums text-text-secondary">
+                      {fmt.fecha_actualizacion ? new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeZone: "America/Lima" }).format(new Date(fmt.fecha_actualizacion)) : "—"}
                     </TableCell>
                     <TableCell className="text-right">
                       <TableActionGroup>
@@ -216,9 +199,8 @@ export function AdminFormatos() {
                       </TableActionGroup>
                     </TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </TableRoot>
+                )}
+            />
           )}
         </Card>
       )}

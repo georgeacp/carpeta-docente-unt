@@ -8,7 +8,7 @@ from app import ciclo, prorrogas
 from app.core.security import get_current_user, require_roles
 from app.db.database import get_db
 from app.db.models import Asignacion, Carpeta, Curso, Usuario
-from app.db.serializers import serialize_carpeta_detail, serialize_carpeta_summary
+from app.db.serializers import serialize_carpeta_detail, serialize_carpetas_summary
 
 router = APIRouter(prefix="/api/revision", tags=["Revisión y Dirección de Escuela"])
 
@@ -43,7 +43,7 @@ def listar_carpetas_revisor(
     if docente_id:
         query = query.filter(Asignacion.docente_id == docente_id)
     from app.seguimiento import filtrar
-    todas = [serialize_carpeta_summary(c) for c in query.all()]
+    todas = serialize_carpetas_summary(db, query)
     todas = filtrar(todas, q=q)
     items = filtrar(todas, estado_global)
     if pendientes:

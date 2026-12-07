@@ -26,7 +26,7 @@ export default function Header({
       >
         Ir al contenido
       </a>
-      <header className="relative z-40 w-full shrink-0 border-b border-card-border bg-card-surface-area px-4 py-3 sm:px-7 lg:px-5">
+      <header className="relative z-40 w-full shrink-0 border-b-[0.5px] border-card-border bg-card-surface-area px-4 py-4 sm:px-6 lg:px-5">
         <div className="flex items-center justify-between gap-3 xl:hidden">
           <button
             id="mobile-menu-toggle"
@@ -59,12 +59,10 @@ export default function Header({
           <div className="max-w-xs flex-1">
             <SearchBar />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <ThemeToggle />
             <NotificationsButton />
-            <div className="ml-2 border-l border-card-border pl-4">
-              <UserProfileButton />
-            </div>
+            <UserProfileButton />
           </div>
         </div>
       </header>
@@ -80,7 +78,7 @@ export default function Header({
         )}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-card-border bg-card-surface-area px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b-[0.5px] border-card-border bg-card-surface-area px-4 py-4">
             <div className="flex items-center gap-2">
               <ThemeToggle />
               <NotificationsButton />

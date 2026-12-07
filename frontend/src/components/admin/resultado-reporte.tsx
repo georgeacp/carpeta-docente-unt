@@ -2,14 +2,13 @@
 
 import { nombresReporte } from "@/lib/academic-labels";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { RequestError } from "@/components/common/request-error";
 import { Button } from "@/components/tailgrids/core/button";
 import { Card } from "@/components/tailgrids/core/card";
 import {
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRoot,
   TableRow,
@@ -18,10 +17,23 @@ import { useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { useSubmission } from "@/hooks/use-submission";
 import { apiDescargarReporte, apiVistaReporte, type FiltrosReporte, type VistaReporte } from "@/lib/api";
+import { EncabezadoTabla, PaginacionTabla } from "./tabla-admin";
 
 const foco = "focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
+const columnasOrdenables: Record<FiltrosReporte["tipo"], readonly string[]> = {
+  avance: ["docente", "semestre", "curso", "avance", "tardias"],
+  docente: ["semestre", "curso", "formato", "presentacion"],
+  pendientes: ["docente", "semestre", "curso", "situacion", "fecha_limite", "presentacion"],
+};
 
-function TablaReporte({ datos, titulo }: { datos: VistaReporte; titulo: string }) {
+function TablaReporte({ datos, titulo, tipo, orden, direccion, ordenar }: {
+  datos: VistaReporte;
+  titulo: string;
+  tipo: FiltrosReporte["tipo"];
+  orden: string;
+  direccion: "asc" | "desc";
+  ordenar: (columna: string) => void;
+}) {
   return (
     <Card className="p-4 sm:p-5">
       <TableRoot
@@ -37,9 +49,9 @@ function TablaReporte({ datos, titulo }: { datos: VistaReporte; titulo: string }
         <TableHeader>
           <TableRow>
             {datos.columnas.map(([clave, tituloColumna]) => (
-              <TableHead key={clave} scope="col">
-                {tituloColumna}
-              </TableHead>
+              <EncabezadoTabla key={clave} titulo={tituloColumna} orden={orden === clave && direccion}
+                proximo={orden === clave && direccion === "asc" ? "desc" : "asc"}
+                invertir={columnasOrdenables[tipo].includes(clave) ? () => ordenar(clave) : undefined} />
             ))}
           </TableRow>
         </TableHeader>
@@ -71,16 +83,20 @@ export function ResultadoReporte({
 }) {
   const titulo = nombresReporte[filtros.tipo];
   const [pagina, setPagina] = useState(1);
+  const [orden, setOrden] = useState<Pick<FiltrosReporte, "orden" | "direccion">>();
+  const parametros = useMemo(() => ({ ...filtros, ...orden }), [filtros, orden]);
+  const columna = orden?.orden ?? "semestre";
+  const direccion = orden?.direccion ?? "desc";
   const cargar = useCallback(
-    (signal: AbortSignal) => apiVistaReporte(filtros, pagina, signal),
-    [filtros, pagina],
+    (signal: AbortSignal) => apiVistaReporte(parametros, pagina, signal),
+    [parametros, pagina],
   );
-  const { data, loading, error, reload } = useInstitutionalQuery(["report-preview", filtros, pagina], cargar);
+  const { data, loading, error, reload } = useInstitutionalQuery(["report-preview", filtros.tipo, parametros, pagina], cargar, 30_000, true);
   const descarga = useSubmission();
   const datos = data;
 
   useEffect(() => {
-    if (loading && !datos) onStatus("Generando vista previa…");
+    if (loading) onStatus(datos ? "Actualizando vista previa…" : "Generando vista previa…");
     else if (error) onStatus("");
     else if (datos?.total) onStatus(`${titulo}. ${datos.total} resultados. Página ${datos.pagina}.`);
     else if (datos) onStatus("No hay resultados para los filtros seleccionados.");
@@ -91,22 +107,19 @@ export function ResultadoReporte({
       : <ContentSkeleton />;
   }
 
-  const inicio = (datos.pagina - 1) * datos.por_pagina;
-  const anteriorDisponible = !loading && pagina > 1;
-  const siguienteDisponible = !loading && !error && inicio + datos.por_pagina < datos.total;
   return (
     <section aria-labelledby="resultado-reporte" aria-busy={loading} className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="resultado-reporte" className="text-lg font-semibold text-text-primary">{titulo}</h2>
         {datos.total > 0 && (
           <div className="flex flex-wrap gap-2">
-            <Button appearance="outline" isDisabled={descarga.pending} className={foco}
-              onPress={() => void descarga.run(() => apiDescargarReporte(filtros, "xlsx"))}>
+            <Button appearance="outline" isDisabled={descarga.pending || loading || Boolean(error)} className={foco}
+              onPress={() => void descarga.run(() => apiDescargarReporte(parametros, "xlsx"))}>
               Descargar Excel
             </Button>
             {filtros.tipo === "docente" && (
-              <Button appearance="outline" isDisabled={descarga.pending} className={foco}
-                onPress={() => void descarga.run(() => apiDescargarReporte(filtros, "pdf"))}>
+              <Button appearance="outline" isDisabled={descarga.pending || loading || Boolean(error)} className={foco}
+                onPress={() => void descarga.run(() => apiDescargarReporte(parametros, "pdf"))}>
                 Descargar PDF
               </Button>
             )}
@@ -127,28 +140,19 @@ export function ResultadoReporte({
       {datos.filas.length ? (
         <>
           <p className="text-sm text-text-secondary sm:hidden">Desliza la tabla para ver más columnas.</p>
-          <TablaReporte datos={datos} titulo={titulo} />
+          <TablaReporte datos={datos} titulo={titulo} tipo={filtros.tipo} orden={columna} direccion={direccion}
+            ordenar={(clave) => {
+              setOrden({ orden: clave, direccion: clave === columna && direccion === "asc" ? "desc" : "asc" });
+              setPagina(1);
+            }} />
         </>
       ) : (
         <p className="py-3 text-sm text-text-secondary">
           {datos.total ? "Esta página ya no tiene resultados. Vuelve a la página anterior." : "No hay resultados para los filtros seleccionados."}
         </p>
       )}
-      {(datos.pagina > 1 || pagina > 1 || datos.total > datos.por_pagina) && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p role="status" className="text-sm text-text-secondary">
-            {datos.filas.length
-              ? `Filas ${inicio + 1} a ${inicio + datos.filas.length} de ${datos.total}`
-              : `Página ${datos.pagina}`}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button appearance="outline" aria-disabled={!anteriorDisponible} className={foco}
-              onPress={() => { if (anteriorDisponible) setPagina(pagina - 1); }}>Anterior</Button>
-            <Button appearance="outline" aria-disabled={!siguienteDisponible} className={foco}
-              onPress={() => { if (siguienteDisponible) setPagina(pagina + 1); }}>Siguiente</Button>
-          </div>
-        </div>
-      )}
+      <PaginacionTabla pagina={datos.pagina} porPagina={datos.por_pagina} total={datos.total}
+        cantidad={datos.filas.length} cambiar={setPagina} ocupado={loading || Boolean(error)} />
     </section>
   );
 }

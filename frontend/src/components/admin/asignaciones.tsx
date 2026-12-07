@@ -15,14 +15,8 @@ import {
   CardTitle,
 } from "@/components/tailgrids/core/card";
 import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRoot,
-  TableRow,
-} from "@/components/tailgrids/core/table";
+import { TableCell, TableRow } from "@/components/tailgrids/core/table";
+import { TablaAdmin } from "./tabla-admin";
 import {
   ProrrogaDialog,
   type ProrrogaHitoOption,
@@ -86,36 +80,23 @@ export function Asignaciones({
   return (
     <>
       <Card>
-        <CardHeader className="mb-4">
-          <CardTitle>
-            Carpetas Generadas por Carga Lectiva (
-            {catalogo?.asignaciones.length || 0})
-          </CardTitle>
+        <CardHeader className="mb-5">
+          <CardTitle>Carpetas generadas por carga lectiva</CardTitle>
           <CatalogCreateAction section="asignaciones" catalogo={catalogo} onCreated={onUpdated} />
         </CardHeader>
 
-        <TableRoot>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Semestre</TableHead>
-              <TableHead>Curso y Sección</TableHead>
-              <TableHead>Docente Asignado</TableHead>
-              <TableHead className="text-center">
-                Ítems documentales
-              </TableHead>
-              <TableHead className="text-right">Avance</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {!catalogo.asignaciones.length && (
-              <TableRow data-empty="true">
-                <TableCell colSpan={6} className="py-6 text-center text-text-secondary">
-                  Aún no hay registros. Use la acción de creación para agregar el primero.
-                </TableCell>
-              </TableRow>
-            )}
-            {catalogo?.asignaciones.map((a) => {
+        <TablaAdmin titulo="Asignaciones docentes" datos={catalogo.asignaciones} clase="min-w-[980px]"
+          inicial={[{ id: "semestre", desc: true }, { id: "curso", desc: false }]}
+          columnas={[
+            { id: "semestre", titulo: "Semestre", valor: (a) => a.semestre.inicio },
+            { id: "curso", titulo: "Curso y sección", valor: (a) => a.curso.codigo + " " + a.seccion },
+            { id: "docente", titulo: "Docente asignado", valor: (a) => a.docente.nombre },
+            { id: "items", titulo: "Ítems documentales", clase: "text-center" },
+            { id: "avance", titulo: "Avance", valor: (a) => a.metricas.porcentaje_avance, clase: "text-right" },
+            { id: "acciones", titulo: "Acciones", clase: "text-right" },
+          ]}
+          vacio="Aún no hay registros. Use la acción de creación para agregar el primero."
+          fila={(a) => {
               const tieneEvidencia =
                 a.metricas.completadas_obligatorias > 0 ||
                 a.metricas.entregadas > 0 ||
@@ -129,19 +110,19 @@ export function Asignaciones({
                       {a.semestre.nombre}
                     </Badge>
                   </TableCell>
-                  <TableCell>
-                    <div className="font-medium text-text-primary">
+                  <TableCell className="min-w-72">
+                    <div className="wrap-break-word font-medium text-text-primary">
                       {a.curso.codigo} · {a.curso.nombre}
                     </div>
-                    <div className="mt-0.5 text-xs text-text-tertiary">
+                    <div className="mt-0.5 max-w-64 wrap-break-word text-xs text-text-tertiary">
                       Sección {a.seccion} · Ciclo {a.curso.ciclo}°
                     </div>
                   </TableCell>
-                  <TableCell>
-                    <div className="font-medium text-text-primary">
+                  <TableCell className="min-w-64">
+                    <div className="wrap-break-word font-medium text-text-primary">
                       {a.docente.nombre}
                     </div>
-                    <div className="mt-0.5 text-xs text-text-tertiary">
+                    <div className="mt-0.5 max-w-64 wrap-break-word text-xs text-text-tertiary">
                       {a.docente.email}
                     </div>
                   </TableCell>
@@ -184,9 +165,8 @@ export function Asignaciones({
                   </TableCell>
                 </TableRow>
               );
-            })}
-          </TableBody>
-        </TableRoot>
+            }}
+        />
       </Card>
 
       <Dialog

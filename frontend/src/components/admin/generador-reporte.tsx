@@ -35,7 +35,7 @@ export function GeneradorReporte({ opciones }: GeneradorReporteProps) {
     <>
       <p role="status" aria-atomic="true" className="sr-only">{anuncio}</p>
       <form
-        className="space-y-4 rounded-xl border border-card-border bg-card-background p-4 sm:p-6"
+        className="space-y-5 rounded-xl border-[0.5px] border-card-border bg-card-background p-5"
         onSubmit={(event) => {
           event.preventDefault();
           if (!necesitaDocente) setGenerado((actual) => ({ id: (actual?.id ?? 0) + 1, filtros }));

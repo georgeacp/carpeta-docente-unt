@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.database import get_db
 from app.db.models import Asignacion, Carpeta, Documento, Usuario
-from app.db.serializers import serialize_carpeta_detail, serialize_carpeta_summary
+from app.db.serializers import serialize_carpeta_detail, serialize_carpetas_summary
 
 router = APIRouter(prefix="/api/carpetas", tags=["Carpetas Docentes"])
 
@@ -57,7 +57,7 @@ def listar_mis_carpetas(
     if curso_id:
         query = query.filter(Asignacion.curso_id == curso_id)
     from app.seguimiento import filtrar
-    return filtrar([serialize_carpeta_summary(c) for c in query.all()], estado_global, q)
+    return filtrar(serialize_carpetas_summary(db, query), estado_global, q)
 
 
 @router.get("/{carpeta_id}")

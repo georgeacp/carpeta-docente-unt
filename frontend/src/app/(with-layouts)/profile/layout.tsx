@@ -12,8 +12,8 @@ export default function ProfileLayout({ children }: { children: ReactNode }) {
   ];
 
   return (
-    <div className="space-y-6 px-4 py-7 sm:px-7 lg:p-6">
-      <h1 className="text-2xl font-semibold text-text-primary">
+    <div className="mt-6 space-y-5 px-4 lg:px-6">
+      <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
         Perfil institucional
       </h1>
       <nav aria-label="Secciones del perfil" className="flex flex-wrap gap-2">

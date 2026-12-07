@@ -2,7 +2,6 @@
 
 import { LogoutIcon, UserCircleIcon } from "@/components/common/header/icons";
 import { Avatar, AvatarFallback } from "@/components/tailgrids/core/avatar";
-import { Badge } from "@/components/tailgrids/core/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,21 +42,16 @@ export function UserProfileButton() {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Mi cuenta"
-        className="group flex min-h-11 max-w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 px-2 py-1.5 text-left transition-colors duration-150 outline-none hover:bg-background-gray-secondary_alt data-hovered:bg-background-gray-secondary_alt aria-expanded:bg-background-gray-secondary_alt focus-visible:ring-4 focus-visible:ring-input-primary-focus-border/20 focus-visible:ring-offset-1 data-focus-visible:ring-4 data-focus-visible:ring-input-primary-focus-border/20 data-focus-visible:ring-offset-1"
+        className="group flex h-10 max-w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 px-1.5 text-left transition-colors duration-150 outline-none hover:bg-background-gray-primary focus-visible:ring-4 focus-visible:ring-input-primary-focus-border/20 focus-visible:ring-offset-1 data-focus-visible:ring-4 data-focus-visible:ring-input-primary-focus-border/20 data-focus-visible:ring-offset-1"
       >
-        <Avatar size="sm" className="size-9">
+        <Avatar size="sm" className="size-9 shrink-0">
           <AvatarFallback className="rounded-full bg-button-primary-background text-sm font-semibold text-button-primary-text ring-1 ring-black/5 in-data-[theme=dark]:ring-white/15">
             {avatarInitial}
           </AvatarFallback>
         </Avatar>
 
-        <span className="hidden min-w-0 flex-col sm:flex">
-          <span className="max-w-[160px] truncate text-sm leading-tight font-semibold text-text-primary">
-            {displayName}
-          </span>
-          <span className="max-w-[160px] truncate text-xs leading-tight font-normal text-text-secondary">
-            {displayRole}
-          </span>
+        <span className="hidden max-w-[200px] truncate text-sm leading-5 font-medium text-text-primary sm:inline">
+          {displayName}
         </span>
 
         <AltArrowDownIcon className="size-4 shrink-0 text-icon-tertiary transition-transform duration-200 group-hover:text-text-secondary group-aria-expanded:-rotate-180 group-aria-expanded:text-text-primary" />
@@ -65,21 +59,42 @@ export function UserProfileButton() {
 
       <DropdownMenuContent
         placement="bottom end"
-        className="w-72 max-w-[calc(100vw-2rem)] overflow-hidden border-card-border bg-card-background p-0 shadow-xl"
+        offset={16}
+        className="w-64 max-w-[calc(100vw-2rem)] overflow-hidden border-card-border bg-card-background p-0 shadow-lg"
       >
         <DropdownMenuSection>
-          <DropdownMenuHeader className="space-y-1 border-b border-card-border px-4 py-3">
-            <p className="break-words text-sm font-semibold text-text-primary">{displayName}</p>
-            {displayEmail && <p className="break-all text-xs text-text-secondary">{displayEmail}</p>}
-            <Badge size="sm" color="primary" className="mt-1.5">
-              {displayRole}
-            </Badge>
+          <DropdownMenuHeader className="flex items-center gap-3 border-b border-card-border px-3.5 py-3">
+            <Avatar size="sm" className="size-9 shrink-0">
+              <AvatarFallback className="rounded-full bg-button-primary-background text-sm font-semibold text-button-primary-text ring-1 ring-black/5 in-data-[theme=dark]:ring-white/15">
+                {avatarInitial}
+              </AvatarFallback>
+            </Avatar>
+
+            <div className="min-w-0 flex-1">
+              <p
+                title={displayName}
+                className="line-clamp-2 break-words text-sm leading-5 font-semibold text-text-primary"
+              >
+                {displayName}
+              </p>
+              {displayEmail && (
+                <p
+                  title={displayEmail}
+                  className="truncate text-xs leading-4 text-text-secondary"
+                >
+                  {displayEmail}
+                </p>
+              )}
+              <p className="mt-0.5 truncate text-[11px] leading-4 font-medium text-brand-600">
+                {displayRole}
+              </p>
+            </div>
           </DropdownMenuHeader>
 
           <DropdownMenuItem
             href="/profile"
             textValue="Mi perfil"
-            className="m-1.5 min-h-11 w-auto cursor-pointer px-3 text-text-primary transition-colors duration-150 focus:text-text-primary data-focused:text-text-primary"
+            className="m-1.5 w-auto cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-text-secondary transition-colors duration-150 hover:bg-background-gray-secondary_alt hover:text-text-primary focus:bg-background-gray-secondary_alt focus:text-text-primary data-focused:bg-background-gray-secondary_alt data-focused:text-text-primary"
             render={(domProps) =>
               "href" in domProps ? (
                 <Link {...domProps} />
@@ -88,26 +103,26 @@ export function UserProfileButton() {
               )
             }
           >
-            <span className="shrink-0 text-icon-secondary transition-colors group-hover:text-text-primary group-focus:text-text-primary group-data-focused:text-text-primary">
+            <span className="shrink-0 text-icon-tertiary transition-colors group-hover:text-icon-primary group-focus:text-icon-primary group-data-focused:text-icon-primary">
               <UserCircleIcon />
             </span>
-            <span className="leading-5 font-medium">Mi perfil</span>
+            <span className="leading-5">Mi perfil</span>
           </DropdownMenuItem>
         </DropdownMenuSection>
 
-        <DropdownMenuSeparator />
+        <DropdownMenuSeparator className="bg-card-border" />
 
         <DropdownMenuItem
           textValue="Cerrar sesión"
           onAction={() => {
             logout();
           }}
-          className="m-1.5 min-h-11 w-auto cursor-pointer px-3 text-text-primary transition-colors duration-150 hover:bg-badge-error-background hover:text-badge-error-text focus:bg-badge-error-background focus:text-badge-error-text data-focused:bg-badge-error-background data-focused:text-badge-error-text in-data-[theme=dark]:hover:text-badge-error-icon-color in-data-[theme=dark]:focus:text-badge-error-icon-color in-data-[theme=dark]:data-focused:text-badge-error-icon-color"
+          className="m-1.5 w-auto cursor-pointer gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-text-secondary transition-colors duration-150 hover:bg-badge-error-background hover:text-badge-error-text focus:bg-badge-error-background focus:text-badge-error-text data-focused:bg-badge-error-background data-focused:text-badge-error-text in-data-[theme=dark]:hover:text-badge-error-icon-color in-data-[theme=dark]:focus:text-badge-error-icon-color in-data-[theme=dark]:data-focused:text-badge-error-icon-color"
         >
-          <span className="shrink-0 text-icon-secondary transition-colors group-hover:text-badge-error-text group-focus:text-badge-error-text group-data-focused:text-badge-error-text in-data-[theme=dark]:group-hover:text-badge-error-icon-color in-data-[theme=dark]:group-focus:text-badge-error-icon-color in-data-[theme=dark]:group-data-focused:text-badge-error-icon-color">
+          <span className="shrink-0 text-icon-tertiary transition-colors group-hover:text-badge-error-text group-focus:text-badge-error-text group-data-focused:text-badge-error-text in-data-[theme=dark]:group-hover:text-badge-error-icon-color in-data-[theme=dark]:group-focus:text-badge-error-icon-color in-data-[theme=dark]:group-data-focused:text-badge-error-icon-color">
             <LogoutIcon />
           </span>
-          <span className="leading-5 font-medium">Cerrar sesión</span>
+          <span className="leading-5">Cerrar sesión</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

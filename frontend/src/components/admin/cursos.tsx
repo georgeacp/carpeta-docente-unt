@@ -10,14 +10,8 @@ import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
 import { Card, CardHeader, CardTitle } from "@/components/tailgrids/core/card";
 import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRoot,
-  TableRow,
-} from "@/components/tailgrids/core/table";
+import { TableCell, TableRow } from "@/components/tailgrids/core/table";
+import { TablaAdmin } from "./tabla-admin";
 import { CatalogoAdmin, apiActualizarCurso } from "@/lib/api";
 import { toast } from "sonner";
 
@@ -35,37 +29,30 @@ export function Cursos({
   return (
     <>
       <Card>
-        <CardHeader className="mb-4">
-          <CardTitle>
-            Catálogo de Cursos ({catalogo?.cursos.length || 0})
-          </CardTitle>
+        <CardHeader className="mb-5">
+          <CardTitle>Catálogo de cursos</CardTitle>
           <CrearCursoAction onCreated={onUpdated} />
         </CardHeader>
         {catalogo.cursos.length > 0 ? (
-          <TableRoot className="w-full table-fixed sm:table-auto">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="hidden sm:table-cell">Código</TableHead>
-                <TableHead>Asignatura</TableHead>
-                <TableHead className="hidden sm:table-cell">Ciclo</TableHead>
-                <TableHead className="w-20 text-right sm:w-auto">Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {catalogo.cursos.map((c) => (
-                <TableRow key={c.id}>
-                  <TableCell className="hidden sm:table-cell">
+          <TablaAdmin titulo="Catálogo de cursos" datos={catalogo.cursos} clase="min-w-[600px]"
+            inicial={[{ id: "ciclo", desc: false }]}
+            columnas={[
+              { id: "codigo", titulo: "Código", clase: "w-32" },
+              { id: "asignatura", titulo: "Asignatura", valor: (c) => c.nombre },
+              { id: "ciclo", titulo: "Ciclo", valor: (c) => c.ciclo, clase: "w-28 text-center" },
+              { id: "acciones", titulo: "Acciones", clase: "w-24 text-right" },
+            ]}
+            fila={(c) => (
+                <TableRow key={c.id} className="[&>td]:py-2.5">
+                  <TableCell className="whitespace-nowrap">
                     <Badge color="primary" size="sm" className="px-2.5 tabular-nums">
                       {c.codigo}
                     </Badge>
                   </TableCell>
                   <TableCell className="break-words font-medium text-text-primary">
                     {c.nombre}
-                    <p className="mt-0.5 text-xs font-normal text-text-tertiary sm:hidden">
-                      {c.codigo} · {`Ciclo ${String(c.ciclo)}`}
-                    </p>
                   </TableCell>
-                  <TableCell className="hidden tabular-nums text-text-secondary sm:table-cell">
+                  <TableCell className="whitespace-nowrap text-center tabular-nums text-text-secondary">
                     {c.ciclo}°
                   </TableCell>
                   <TableCell className="text-right">
@@ -79,9 +66,8 @@ export function Cursos({
                     </TableActionGroup>
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </TableRoot>
+              )}
+          />
         ) : (
           <p className="py-4 text-sm text-text-secondary">Aún no hay registros. Use la acción de creación para agregar el primero.</p>
         )}

@@ -32,7 +32,7 @@ export function CatalogCreatePage({ section }: { section: CatalogCreationSection
   };
 
   return (
-    <div className="space-y-5 px-4 py-7 sm:px-7 lg:p-6">
+    <div className="mt-6 space-y-5 px-4 lg:px-6">
       <header className="space-y-2">
         <Link
           href={listHref}
@@ -40,7 +40,7 @@ export function CatalogCreatePage({ section }: { section: CatalogCreationSection
         >
           {`Volver a ${titulosCatalogo[section]}`}
         </Link>
-        <h1 className="text-2xl font-semibold text-text-primary">
+        <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
           {titulosCreacion[section]}
         </h1>
       </header>

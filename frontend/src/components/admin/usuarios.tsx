@@ -12,14 +12,8 @@ import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
 import { Card, CardHeader, CardTitle } from "@/components/tailgrids/core/card";
 import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRoot,
-  TableRow,
-} from "@/components/tailgrids/core/table";
+import { TableCell, TableRow } from "@/components/tailgrids/core/table";
+import { TablaAdmin } from "./tabla-admin";
 import {
   CatalogoAdmin,
   Usuario,
@@ -61,31 +55,21 @@ export function Usuarios({
   return (
     <>
       <Card>
-        <CardHeader className="mb-4">
-          <CardTitle>
-            Usuarios Institucionales ({catalogo?.usuarios.length || 0})
-          </CardTitle>
+        <CardHeader className="mb-5">
+          <CardTitle>Usuarios institucionales</CardTitle>
           <CatalogCreateAction section="usuarios" catalogo={catalogo} onCreated={onUpdated} />
         </CardHeader>
-        <TableRoot>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nombre</TableHead>
-              <TableHead>Correo</TableHead>
-              <TableHead>Rol</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {!catalogo.usuarios.length && (
-              <TableRow data-empty="true">
-                <TableCell colSpan={5} className="py-6 text-center text-text-secondary">
-                  Aún no hay registros. Use la acción de creación para agregar el primero.
-                </TableCell>
-              </TableRow>
-            )}
-            {catalogo?.usuarios.map((u) => {
+        <TablaAdmin titulo="Usuarios institucionales" datos={catalogo.usuarios} clase="min-w-[770px]"
+          inicial={[{ id: "nombre", desc: false }]}
+          columnas={[
+            { id: "nombre", titulo: "Nombre", valor: (u) => u.nombre },
+            { id: "correo", titulo: "Correo" },
+            { id: "rol", titulo: "Rol", valor: (u) => u.rol },
+            { id: "estado", titulo: "Estado" },
+            { id: "acciones", titulo: "Acciones", clase: "text-right" },
+          ]}
+          vacio="Aún no hay registros. Use la acción de creación para agregar el primero."
+          fila={(u) => {
               const activo = u.activo ?? true;
               const esCuentaPropia = cuenta?.id === u.id;
               const rolLabel = u.rol.charAt(0).toUpperCase() + u.rol.slice(1);
@@ -147,9 +131,8 @@ export function Usuarios({
                   </TableCell>
                 </TableRow>
               );
-            })}
-          </TableBody>
-        </TableRoot>
+            }}
+        />
       </Card>
 
       <Dialog

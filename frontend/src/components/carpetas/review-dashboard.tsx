@@ -36,13 +36,13 @@ export function ReviewDashboard({
   const visibles = seguimiento ? todas : pendientes;
 
   return (
-    <div className="space-y-6 px-4 py-7 sm:px-7 lg:p-6">
+    <div className="mt-6 space-y-5 px-4 lg:px-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-text-primary">
+          <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
             {seguimiento ? "Seguimiento de carpetas" : "Entregas pendientes"}
           </h1>
-          <p className="mt-2 text-sm text-text-secondary">
+          <p className="mt-1 text-sm leading-5 text-text-secondary">
             {seguimiento ? "Consulta el avance de carga, las presentaciones y los resultados de revisión." : "Revisa las versiones presentadas y concluye el dictamen de cada entrega."}
           </p>
         </div>
