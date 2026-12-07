@@ -129,9 +129,10 @@ export function TablaAdmin<T>({ titulo, datos, columnas, inicial, clase, vacio, 
             {columnas.map((columna) => {
               const control = tabla.getColumn(columna.id);
               const orden = sorting[0]?.id === columna.id && control?.getIsSorted();
+              const proximo = control?.getNextSortingOrder();
               return <EncabezadoTabla key={columna.id} titulo={columna.titulo} clase={columna.clase}
-                orden={orden} proximo={control?.getNextSortingOrder()}
-                invertir={control?.getCanSort() ? () => control.toggleSorting() : undefined} />;
+                orden={orden} proximo={proximo}
+                invertir={control?.getCanSort() ? () => tabla.setSorting([{ id: columna.id, desc: proximo === "desc" }]) : undefined} />;
             })}
           </TableRow>
         </TableHeader>

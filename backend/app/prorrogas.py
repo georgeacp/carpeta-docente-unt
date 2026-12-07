@@ -79,8 +79,12 @@ def _hasta_aprobacion(lista: list[ProrrogaHito], aprobada_en: datetime | None) -
     return [p for p in lista if p.carpeta_id is not None or utc(p.creada_en) <= utc(aprobada_en)]
 
 
-def fecha_limite_vigente(db, hito: HitoEntrega, carpeta_id: int | None = None) -> tuple[datetime, ProrrogaHito | None]:
+def fecha_limite_vigente(
+    db, hito: HitoEntrega, carpeta_id: int | None = None, *, hasta: datetime | None = None
+) -> tuple[datetime, ProrrogaHito | None]:
     lista = prorrogas_aplicables(db, hito.id, carpeta_id)
+    if hasta is not None:
+        lista = [p for p in lista if utc(p.creada_en) <= hasta]
     if carpeta_id is not None and lista:
         lista = _hasta_aprobacion(lista, _aprobada_en(db, carpeta_id))
     return _resolver_plazo(hito, lista)

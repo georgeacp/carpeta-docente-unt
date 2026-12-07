@@ -220,7 +220,7 @@ def enviar(db, carpeta_id, hito_id, usuario, storage, *, fecha=None):
         from app.prorrogas import fecha_limite_vigente
 
         ahora = _utc(fecha) if fecha is not None else datetime.now(timezone.utc)
-        plazo_vigente, _ = fecha_limite_vigente(db, hito, carpeta_id)
+        plazo_vigente, _ = fecha_limite_vigente(db, hito, carpeta_id, hasta=ahora)
         entrega = Entrega(carpeta_id=carpeta_id, hito_id=hito_id, numero=(anteriores[0].numero + 1 if anteriores else 1), pendiente_carpeta_id=carpeta_id, enviada_por=usuario.id, enviada_en=ahora, fecha_limite=plazo_vigente, tardia=ahora > plazo_vigente)
         db.add(entrega)
         db.flush()

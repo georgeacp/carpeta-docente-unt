@@ -102,6 +102,32 @@ class ProrrogasTest(unittest.TestCase):
         entrega = self.fixture.enviar(0)
         self.assertFalse(entrega.tardia)
 
+    def test_historical_delivery_freezes_only_extensions_granted_by_submission(self):
+        datos = self.fixture.hitos[0]
+        self.fixture.completar(datos)
+        hito = self.db.get(prorrogas.HitoEntrega, datos["id"])
+        base = prorrogas.utc(hito.fecha_limite)
+        plazo_anterior = base + timedelta(days=1)
+        fecha_envio = base + timedelta(days=2)
+        carpeta = self.fixture.carpeta
+        for alcance, concedida, plazo in (
+            (None, fecha_envio, plazo_anterior),
+            (carpeta.id, fecha_envio + timedelta(seconds=1), base + timedelta(days=3)),
+        ):
+            self.db.add(prorrogas.ProrrogaHito(
+                hito_id=hito.id, carpeta_id=alcance, fecha_limite_anterior=base,
+                fecha_limite_nueva=plazo, motivo="Prórroga de prueba",
+                otorgada_por=self.admin.id, creada_en=concedida,
+            ))
+        self.db.commit()
+
+        entrega = ciclo.enviar(
+            self.db, carpeta.id, hito.id, self.fixture.docente, self.fixture.root,
+            fecha=fecha_envio,
+        )
+        self.assertEqual(entrega.fecha_limite, plazo_anterior)
+        self.assertTrue(entrega.tardia)
+
     def test_director_can_grant_prorroga_only_in_own_school_and_prior_deliveries_stay_immutable(self):
         hito_id = self.fixture.hitos[0]["id"]
         hito_obj = self.db.get(prorrogas.HitoEntrega, hito_id)

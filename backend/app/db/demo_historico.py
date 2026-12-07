@@ -1,6 +1,7 @@
 """Carga bajo demanda el historial ficticio del MVP en la base Aiven indicada."""
 
 import argparse
+from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
@@ -334,19 +335,42 @@ def _guardar_accesos(storage, contenido):
             nuevo.replace(ruta)
 
 
-def _publicar(staging, storage):
+def _publicar(staging, storage, creados):
+    for origen in staging.rglob("*"):
+        if origen.is_file():
+            destino = storage / origen.relative_to(staging)
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            with origen.open("rb") as entrada, destino.open("xb") as salida:
+                creados.append(destino)
+                copyfileobj(entrada, salida)
+
+
+@contextmanager
+def _transaccion_publicacion():
     creados = []
+    confirmando = False
     try:
-        for origen in staging.rglob("*"):
-            if origen.is_file():
-                destino = storage / origen.relative_to(staging)
-                destino.parent.mkdir(parents=True, exist_ok=True)
-                with origen.open("rb") as entrada, destino.open("xb") as salida:
-                    creados.append(destino)
-                    copyfileobj(entrada, salida)
-    except OSError:
+        with engine.begin() as conexion:
+            with SessionLocal(bind=conexion, join_transaction_mode="rollback_only", expire_on_commit=False) as db:
+                yield db, creados
+            confirmando = True
+    except BaseException as error:
+        if creados and confirmando:
+            try:
+                with SessionLocal() as db:
+                    # Espera a que termine la transacción previa antes de consultar su marca.
+                    bloquear_escrituras_catalogo(db)
+                    confirmado = db.get(Inicializacion, LOTE) is not None
+            except Exception as consulta_error:
+                error.add_note(f"No se pudo comprobar la marca {LOTE}; se conservaron los archivos: {consulta_error}")
+                raise error from consulta_error
+            if confirmado:
+                raise
         for archivo in creados:
-            archivo.unlink(missing_ok=True)
+            try:
+                archivo.unlink(missing_ok=True)
+            except OSError as limpieza_error:
+                error.add_note(f"No se pudo eliminar {archivo}: {limpieza_error}")
         raise
 
 
@@ -365,9 +389,7 @@ def main():
     storage = settings.storage_path
     accesos = None
     renombrado = False
-    with engine.begin() as conexion, SessionLocal(
-        bind=conexion, join_transaction_mode="rollback_only", expire_on_commit=False,
-    ) as db:
+    with _transaccion_publicacion() as (db, creados):
         if not args.verificar:
             bloquear_escrituras_catalogo(db)
         if db.execute(
@@ -388,7 +410,7 @@ def main():
                 resultado = _verificar(db, staging)
                 db.commit()
                 # La transacción externa confirma el lote solo cuando sus archivos ya existen.
-                _publicar(staging, storage)
+                _publicar(staging, storage, creados)
         else:
             resultado = _verificar(db, storage)
             if args.normalizar:

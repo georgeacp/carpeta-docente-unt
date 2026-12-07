@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { ApiError } from "@/lib/api-error";
 
@@ -41,7 +41,7 @@ export function useInstitutionalQuery<T>(
     queryFn: () => load(querySession.signal),
     enabled: !cargando && !!usuario && !querySession.signal.aborted,
     placeholderData: conservarDatos && !cargando && usuario && !querySession.signal.aborted
-      ? (anterior, consulta) => consulta?.queryKey[1] === querySession.id && consulta.queryKey[2] === key[0]
+      ? (anterior, consulta) => consulta?.queryKey[1] === querySession.id && hashKey(consulta.queryKey) === hashKey(queryKey)
         ? anterior : undefined
       : undefined,
     staleTime,
@@ -54,7 +54,8 @@ export function useInstitutionalQuery<T>(
   return {
     data: accessDenied(query.error) ? undefined : query.data,
     error: query.error,
-    loading: query.isFetching || (cargando && query.isPending),
+    loading: query.isFetching || query.isPlaceholderData || (cargando && query.isPending),
+    isPlaceholderData: query.isPlaceholderData,
     reload,
     setData: (value: T) => {
       if (querySession.signal.aborted || accessDenied(client.getQueryState(queryKey)?.error)) return;
