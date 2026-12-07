@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
-from app.db.models import Carpeta
-from app.db.ciclo import CicloCarpeta, HitoEntrega
-from sqlalchemy.orm import object_session
+
+from sqlalchemy.orm import joinedload, object_session, selectinload
+
 from app.catalogo import secciones_vigentes
+from app.db.models import Asignacion, Carpeta, CarpetaSeccion, PlantillaSeccion
+from app.seguimiento import ResumenSeguimiento, resumir_carpetas
 
 
 def iso_utc(value):
@@ -13,6 +15,28 @@ def iso_utc(value):
 
 
 def serialize_carpeta_summary(carpeta: Carpeta) -> dict:
+    db = object_session(carpeta)
+    ahora = datetime.now(timezone.utc)
+    seguimiento = resumir_carpetas(db, [carpeta], ahora)[carpeta.id] if db is not None else ResumenSeguimiento()
+    return _serializar_resumen(carpeta, seguimiento, ahora)
+
+
+def serialize_carpetas_summary(db, consulta) -> list[dict]:
+    carpetas = consulta.options(
+        joinedload(Carpeta.asignacion).options(
+            joinedload(Asignacion.docente), joinedload(Asignacion.curso), joinedload(Asignacion.semestre),
+        ),
+        selectinload(Carpeta.secciones).options(
+            joinedload(CarpetaSeccion.plantilla).joinedload(PlantillaSeccion.formato_oficial),
+            selectinload(CarpetaSeccion.documentos),
+        ),
+    ).all()
+    ahora = datetime.now(timezone.utc)
+    seguimiento = resumir_carpetas(db, carpetas, ahora)
+    return [_serializar_resumen(carpeta, seguimiento[carpeta.id], ahora) for carpeta in carpetas]
+
+
+def _serializar_resumen(carpeta: Carpeta, seguimiento: ResumenSeguimiento, ahora: datetime) -> dict:
     asignacion = carpeta.asignacion
     docente = asignacion.docente
     curso = asignacion.curso
@@ -34,26 +58,15 @@ def serialize_carpeta_summary(carpeta: Carpeta) -> dict:
     porcentaje_entrega = round((len(completadas) / total_obligatorias) * 100) if total_obligatorias else 0
     porcentaje_aprobacion = round((len(aprobadas) / total_obligatorias) * 100) if total_obligatorias else 0
 
-    now = datetime.now(timezone.utc)
     fecha_limite = semestre.fecha_limite
     if fecha_limite and fecha_limite.tzinfo is None:
         fecha_limite = fecha_limite.replace(tzinfo=timezone.utc)
-    db = object_session(carpeta)
-    if db is not None:
-        hito_cierre = db.query(HitoEntrega).filter_by(
-            curso_id=asignacion.curso_id, semestre_id=asignacion.semestre_id, codigo="cierre"
-        ).first()
-        if hito_cierre is not None:
-            from app.prorrogas import fecha_limite_vigente
-            cierre_vigente, _ = fecha_limite_vigente(db, hito_cierre, carpeta.id)
-            if fecha_limite is None or cierre_vigente > fecha_limite:
-                fecha_limite = cierre_vigente
-    vencida = bool(fecha_limite and now > fecha_limite and porcentaje_entrega < 100)
+    cierre = seguimiento.cierre
+    if cierre is not None and (fecha_limite is None or cierre > fecha_limite):
+        fecha_limite = cierre
+    vencida = bool(fecha_limite and ahora > fecha_limite and porcentaje_entrega < 100)
 
-    control = db.get(CicloCarpeta, carpeta.id) if db else None
-    estado_ciclo = control.estado if control else "borrador"
-    from app.seguimiento import indicadores
-    seguimiento = indicadores(db, carpeta, estado_ciclo) if db else None
+    estado_ciclo = seguimiento.estado
     if estado_ciclo == "observada":
         estado_global = "observada"
     elif estado_ciclo == "aprobada":
@@ -65,7 +78,7 @@ def serialize_carpeta_summary(carpeta: Carpeta) -> dict:
 
     return {
         "id": carpeta.id,
-        "seguimiento": seguimiento,
+        "seguimiento": seguimiento.indicadores,
         "estado_ciclo": estado_ciclo,
         "bloqueada": estado_ciclo in ("enviada", "reenviada", "aprobada"),
         "asignacion_id": asignacion.id,

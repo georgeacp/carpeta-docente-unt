@@ -80,7 +80,7 @@ export default function NavItem({
       >
         <CollapsibleTrigger
           className={cn(
-            "group/collapsible flex w-full items-center justify-between gap-3 rounded-lg border-none bg-transparent px-3 py-3 text-sm font-medium sm:px-3 sm:py-2",
+            "group/collapsible flex w-full items-center justify-between gap-3 rounded-lg border-none bg-transparent px-3 py-2.5 text-sm leading-5 font-medium xl:py-2",
             hasActiveChild
               ? "bg-sidebar-navigation-nav-item-nav-hover-background text-text-primary"
               : "text-text-secondary transition-colors duration-200 hover:bg-sidebar-navigation-nav-item-nav-hover-background hover:text-text-primary",
@@ -89,6 +89,7 @@ export default function NavItem({
           <div className="flex flex-1 items-center gap-3">
             <span
               className={cn(
+                "shrink-0",
                 hasActiveChild
                   ? "text-icon-primary"
                   : "text-icon-tertiary transition-colors duration-200 group-hover/collapsible:text-icon-primary",
@@ -102,7 +103,7 @@ export default function NavItem({
           <AltArrowUpIcon className="rotate-180 text-icon-tertiary duration-200 group-data-expanded:rotate-0" />
         </CollapsibleTrigger>
 
-        <CollapsibleContent className="space-y-1 pr-0 group-data-expanded:mt-2">
+        <CollapsibleContent className="space-y-1 pr-0 group-data-expanded:mt-1.5">
           {items.map((item) => {
             const isChildActive = item.url
               ? isPathActive(item.url, pathname)
@@ -115,7 +116,7 @@ export default function NavItem({
                   aria-current={isChildActive ? "page" : undefined}
                   onClick={onItemClick}
                   className={cn(
-                    "block rounded-lg px-3 py-3 text-sm font-medium transition-colors",
+                    "block rounded-lg px-3 py-2.5 text-sm leading-5 font-medium transition-colors xl:py-2",
                     isChildActive
                       ? "bg-sidebar-navigation-nav-item-nav-hover-background text-text-primary"
                       : "text-text-secondary hover:bg-sidebar-navigation-nav-item-nav-hover-background hover:text-text-primary",
@@ -139,13 +140,22 @@ export default function NavItem({
         aria-current={isActive ? "page" : undefined}
         onClick={onItemClick}
         className={cn(
-          "flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors",
+          "group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm leading-5 font-medium transition-colors xl:py-2",
           isActive
             ? "bg-sidebar-navigation-nav-item-nav-hover-background text-brand-600"
             : "text-text-secondary hover:bg-sidebar-navigation-nav-item-nav-hover-background hover:text-text-primary",
         )}
       >
-        <span className="text-icon-tertiary">{icon}</span>
+        <span
+          className={cn(
+            "shrink-0 transition-colors",
+            isActive
+              ? "text-brand-600"
+              : "text-icon-tertiary group-hover:text-icon-primary",
+          )}
+        >
+          {icon}
+        </span>
         <span>{label}</span>
       </Link>
     )

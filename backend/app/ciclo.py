@@ -67,9 +67,10 @@ def _cambio(db, carpeta_id):
         raise
 
 
-def _historial(db, carpeta, usuario, accion, detalle):
-    carpeta.ultima_actualizacion = utc_now()
-    db.add(HistorialAccion(carpeta_id=carpeta.id, usuario_id=usuario.id, accion=accion, detalle=detalle))
+def _historial(db, carpeta, usuario, accion, detalle, fecha=None):
+    instante = _utc(fecha).replace(tzinfo=None) if fecha is not None else utc_now()
+    carpeta.ultima_actualizacion = instante
+    db.add(HistorialAccion(carpeta_id=carpeta.id, usuario_id=usuario.id, accion=accion, detalle=detalle, fecha=instante))
 
 
 def inicializar_carpeta(db, carpeta):
@@ -125,7 +126,7 @@ def consultar(db, carpeta):
     }
 
 
-def cargar(db, seccion_id, usuario, nombre, contenido, storage):
+def cargar(db, seccion_id, usuario, nombre, contenido, storage, *, fecha=None):
     seccion = db.get(CarpetaSeccion, seccion_id)
     if seccion is None:
         raise ErrorCiclo("Ítem no encontrado.", 404)
@@ -165,11 +166,13 @@ def cargar(db, seccion_id, usuario, nombre, contenido, storage):
                 creado = True
                 destino.write(contenido)
             documento = Documento(carpeta_seccion_id=seccion.id, nombre=Path(nombre).name[:255], ruta=ruta, tamano_mb=len(contenido) / (1024 * 1024), version=version, subido_por=usuario.id)
+            if fecha is not None:
+                documento.fecha = _utc(fecha).replace(tzinfo=None)
             db.add(documento)
             # La corrección conserva la observación hasta el dictamen del Director.
             if seccion.estado != "observado":
                 seccion.estado = "entregado"
-            _historial(db, carpeta, usuario, "DOCUMENTO_SUBIDO", f"Cargó {documento.nombre}, versión {version}. No constituye un envío formal.")
+            _historial(db, carpeta, usuario, "DOCUMENTO_SUBIDO", f"Cargó {documento.nombre}, versión {version}. No constituye un envío formal.", fecha)
         return documento
     except Exception:
         if creado:
@@ -177,7 +180,7 @@ def cargar(db, seccion_id, usuario, nombre, contenido, storage):
         raise
 
 
-def enviar(db, carpeta_id, hito_id, usuario, storage):
+def enviar(db, carpeta_id, hito_id, usuario, storage, *, fecha=None):
     carpeta = _carpeta(db, carpeta_id)
     autorizar(carpeta, usuario, propietario=True)
     with _cambio(db, carpeta_id) as control:
@@ -216,7 +219,7 @@ def enviar(db, carpeta_id, hito_id, usuario, storage):
             raise ErrorCiclo("Un archivo no está disponible. Reponga la evidencia antes de enviar.")
         from app.prorrogas import fecha_limite_vigente
 
-        ahora = datetime.now(timezone.utc)
+        ahora = _utc(fecha) if fecha is not None else datetime.now(timezone.utc)
         plazo_vigente, _ = fecha_limite_vigente(db, hito, carpeta_id)
         entrega = Entrega(carpeta_id=carpeta_id, hito_id=hito_id, numero=(anteriores[0].numero + 1 if anteriores else 1), pendiente_carpeta_id=carpeta_id, enviada_por=usuario.id, enviada_en=ahora, fecha_limite=plazo_vigente, tardia=ahora > plazo_vigente)
         db.add(entrega)
@@ -224,7 +227,7 @@ def enviar(db, carpeta_id, hito_id, usuario, storage):
         for seccion, doc in vigentes:
             db.add(DetalleEntrega(entrega_id=entrega.id, seccion_id=seccion.id, documento_id=doc.id, titulo=seccion.plantilla.nombre, nombre=doc.nombre, version=doc.version, obligatorio=seccion.plantilla.obligatoria))
         control.estado = "reenviada" if anteriores else "enviada"
-        _historial(db, carpeta, usuario, "ENTREGA_REENVIADA" if anteriores else "ENTREGA_ENVIADA", f"{hito.nombre}, intento {entrega.numero}. " + ("Fuera de plazo." if entrega.tardia else "Dentro del plazo."))
+        _historial(db, carpeta, usuario, "ENTREGA_REENVIADA" if anteriores else "ENTREGA_ENVIADA", f"{hito.nombre}, intento {entrega.numero}. " + ("Fuera de plazo." if entrega.tardia else "Dentro del plazo."), ahora)
     return entrega
 
 
@@ -237,7 +240,7 @@ def _pendiente(db, entrega_id, usuario):
     return entrega, carpeta
 
 
-def evaluar(db, entrega_id, detalle_id, usuario, dictamen, comentario=None):
+def evaluar(db, entrega_id, detalle_id, usuario, dictamen, comentario=None, *, fecha=None):
     entrega, carpeta = _pendiente(db, entrega_id, usuario)
     with _cambio(db, carpeta.id):
         db.refresh(entrega)
@@ -254,11 +257,11 @@ def evaluar(db, entrega_id, detalle_id, usuario, dictamen, comentario=None):
         detalle.dictamen = dictamen
         detalle.comentario = texto or None
         detalle.evaluado_por = usuario.id
-        _historial(db, carpeta, usuario, "EVALUACION_GUARDADA", f"Guardó evaluación de {detalle.titulo} en entrega {entrega.id}; dictamen integral pendiente.")
+        _historial(db, carpeta, usuario, "EVALUACION_GUARDADA", f"Guardó evaluación de {detalle.titulo} en entrega {entrega.id}; dictamen integral pendiente.", fecha)
     return entrega
 
 
-def concluir(db, entrega_id, usuario):
+def concluir(db, entrega_id, usuario, *, fecha=None):
     entrega, carpeta = _pendiente(db, entrega_id, usuario)
     with _cambio(db, carpeta.id) as control:
         db.refresh(entrega)
@@ -277,11 +280,11 @@ def concluir(db, entrega_id, usuario):
                     anterior.subsanada_en_entrega_id = entrega.id
         entrega.estado = "observada" if any(d.dictamen == "observado" for d in entrega.detalles) else "aprobada"
         entrega.director_id = usuario.id
-        entrega.dictaminada_en = datetime.now(timezone.utc)
+        entrega.dictaminada_en = _utc(fecha) if fecha is not None else datetime.now(timezone.utc)
         entrega.pendiente_carpeta_id = None
         if entrega.estado == "observada":
             control.estado = "observada"
         else:
             control.estado = "aprobada" if entrega.hito.codigo == "cierre" else "en_progreso"
-        _historial(db, carpeta, usuario, "ENTREGA_DICTAMINADA", f"{entrega.hito.nombre}, intento {entrega.numero}: {entrega.estado}." + (" Autorrevisión del Director." if usuario.id == carpeta.asignacion.docente_id else ""))
+        _historial(db, carpeta, usuario, "ENTREGA_DICTAMINADA", f"{entrega.hito.nombre}, intento {entrega.numero}: {entrega.estado}." + (" Autorrevisión del Director." if usuario.id == carpeta.asignacion.docente_id else ""), entrega.dictaminada_en)
     return entrega

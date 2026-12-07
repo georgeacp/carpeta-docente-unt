@@ -69,13 +69,13 @@ export function FormatosCatalogo() {
   const hayFiltros = busqueda.trim().length > 0 || filtroItem !== "all";
 
   return (
-    <div className="space-y-6 px-4 py-7 sm:px-7 lg:p-6">
+    <div className="mt-6 space-y-5 px-4 lg:px-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-text-primary">
+          <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
             Formatos
           </h1>
-          <p className="mt-2 text-sm text-text-secondary">
+          <p className="mt-1 text-sm leading-5 text-text-secondary">
             Consulta y descarga los formatos oficiales de referencia para tu carpeta docente.
           </p>
         </div>
@@ -96,7 +96,7 @@ export function FormatosCatalogo() {
       {error && data === undefined ? null : loading && data === undefined ? (
         <ContentSkeleton layout="table" />
       ) : (
-        <Card className="space-y-4">
+        <Card className="space-y-5">
           <CardHeader>
             <CardTitle>
               Catálogo de formatos descargables ({visibles.length})

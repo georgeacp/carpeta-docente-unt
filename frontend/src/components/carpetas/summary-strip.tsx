@@ -17,7 +17,7 @@ export function SummaryStrip({
   return (
     <dl
       aria-busy={loading}
-      className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-card-border py-6 lg:grid-cols-4 lg:gap-8"
+      className="grid grid-cols-2 gap-5 border-y border-card-border py-5 lg:grid-cols-4"
     >
       {items.map((item) => (
         <div key={item.label} className="min-w-0">

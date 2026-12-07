@@ -86,7 +86,7 @@ export default function WithLayout({ children }: { children: ReactNode }) {
 
       {/*  Main content column  */}
       <div className="min-w-0 flex-1 lg:p-4">
-        <div className="relative flex h-full flex-col overflow-hidden bg-card-surface-area lg:rounded-2xl lg:border lg:border-card-surface-border">
+        <div className="relative flex h-full flex-col overflow-hidden bg-card-surface-area lg:rounded-2xl lg:border-[0.5px] lg:border-card-surface-border lg:shadow-[0_3px_6px_-2px_rgba(0,0,0,0.02),0_1px_1px_0_rgba(0,0,0,0.04)]">
           <Header
             menuOpen={isMobileSheetOpen}
             onMenuClick={() => setIsMobileSheetOpen(true)}

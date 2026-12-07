@@ -10,14 +10,8 @@ import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
 import { Card, CardHeader, CardTitle } from "@/components/tailgrids/core/card";
 import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRoot,
-  TableRow,
-} from "@/components/tailgrids/core/table";
+import { TableCell, TableRow } from "@/components/tailgrids/core/table";
+import { TablaAdmin } from "./tabla-admin";
 import {
   CatalogoAdmin,
   apiActivarSemestre,
@@ -57,30 +51,22 @@ export function Semestres({
   return (
     <>
       <Card>
-        <CardHeader className="mb-4">
+        <CardHeader className="mb-5">
           <CardTitle>Semestres registrados</CardTitle>
           <CatalogCreateAction section="semestres" catalogo={catalogo} onCreated={onUpdated} />
         </CardHeader>
-        <TableRoot className="whitespace-nowrap">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Semestre</TableHead>
-              <TableHead>Inicio</TableHead>
-              <TableHead>Fin</TableHead>
-              <TableHead>Fecha Límite</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {!catalogo.semestres.length && (
-              <TableRow data-empty="true">
-                <TableCell colSpan={6} className="py-6 text-center text-text-secondary">
-                  Aún no hay registros. Use la acción de creación para agregar el primero.
-                </TableCell>
-              </TableRow>
-            )}
-            {catalogo?.semestres.map((s) => (
+        <TablaAdmin titulo="Semestres registrados" datos={catalogo.semestres} clase="min-w-[650px] whitespace-nowrap"
+          inicial={[{ id: "inicio", desc: true }]}
+          columnas={[
+            { id: "semestre", titulo: "Semestre" },
+            { id: "inicio", titulo: "Inicio", valor: (s) => s.inicio },
+            { id: "fin", titulo: "Fin" },
+            { id: "limite", titulo: "Fecha límite", valor: (s) => s.fecha_limite },
+            { id: "estado", titulo: "Estado" },
+            { id: "acciones", titulo: "Acciones", clase: "text-right" },
+          ]}
+          vacio="Aún no hay registros. Use la acción de creación para agregar el primero."
+          fila={(s) => (
               <TableRow key={s.id}>
                 <TableCell className="font-medium text-text-primary">
                   {s.nombre}
@@ -119,9 +105,8 @@ export function Semestres({
                   </TableActionGroup>
                 </TableCell>
               </TableRow>
-            ))}
-          </TableBody>
-        </TableRoot>
+            )}
+        />
       </Card>
 
       <Dialog

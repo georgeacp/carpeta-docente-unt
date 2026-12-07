@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import Boolean, DateTime, case, cast, func, literal, null, select, true
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 
 from app.configuracion import utc
 from app.db.ciclo import CicloCarpeta, DetalleEntrega, Entrega, HitoEntrega, ProrrogaHito
@@ -26,6 +27,19 @@ ESTADOS = {
 IDENTIFICACION = (
     ("docente", "Docente"), ("semestre", "Semestre"), ("curso", "Curso"), ("seccion", "Sección"),
 )
+COLUMNAS = {
+    "avance": (*IDENTIFICACION, ("estado", "Estado de la carpeta"),
+        ("cargados", "Obligatorios con archivo"), ("requeridos", "Total obligatorio"),
+        ("avance", "Avance documental (%)"), ("entregas", "Presentaciones"),
+        ("tardias", "Presentaciones tardías")),
+    "docente": (*IDENTIFICACION, ("formato", "Formato"), ("catalogo", "Catálogo"),
+        ("version", "Última versión"), ("estado", "Estado documental"), ("hito", "Último hito presentado"),
+        ("presentacion", "Presentación (hora Perú)"), ("dictamen", "Evaluación"),
+        ("titulo_presentado", "Nombre en la entrega"), ("observaciones", "Observaciones")),
+    "pendientes": (*IDENTIFICACION, ("hito", "Hito"), ("situacion", "Situación"),
+        ("fecha_limite", "Plazo (hora Perú)"), ("numero", "Intento"), ("presentacion", "Presentación (hora Perú)"),
+        ("tardia", "Entrega tardía")),
+}
 
 
 class FiltrosReporte(BaseModel):
@@ -35,6 +49,8 @@ class FiltrosReporte(BaseModel):
     docente_id: int | None = Field(default=None, gt=0)
     seccion: str | None = Field(default=None, max_length=20)
     hito: Hito | None = None
+    orden: str | None = None
+    direccion: Literal["asc", "desc"] = "asc"
 
     @model_validator(mode="after")
     def validar_filtros(self):
@@ -42,6 +58,8 @@ class FiltrosReporte(BaseModel):
             raise ValueError("Seleccione un docente para generar la ficha.")
         if self.hito and self.tipo != "pendientes":
             raise ValueError("El filtro por hito está disponible en Pendientes y vencimientos.")
+        if self.orden is not None and self.orden not in dict(COLUMNAS[self.tipo]):
+            raise ValueError("La columna solicitada no pertenece a este reporte.")
         return self
 
 
@@ -94,6 +112,18 @@ def _carpetas(filtros):
 def _orden_carpetas(carpetas):
     return (carpetas.c.inicio_semestre.desc(), carpetas.c.docente, carpetas.c.codigo_curso,
             carpetas.c.seccion, carpetas.c.id)
+
+
+def _ordenar(consulta, filtros, carpetas, columnas, *desempate):
+    if filtros.orden is not None:
+        comunes = {
+            "docente": carpetas.c.docente, "semestre": carpetas.c.inicio_semestre,
+            "curso": carpetas.c.codigo_curso, "seccion": carpetas.c.seccion,
+        }
+        clave = (comunes | columnas)[filtros.orden]
+        orden = clave.desc() if filtros.direccion == "desc" else clave.asc()
+        consulta = consulta.order_by(orden.nulls_last())
+    return consulta.order_by(*_orden_carpetas(carpetas), *desempate)
 
 
 def _secciones(carpetas):
@@ -153,7 +183,7 @@ def _datos_avance(carpetas):
     return base, documentos, entregas
 
 
-def _avance(db, carpetas, pagina):
+def _avance(db, carpetas, filtros, pagina):
     base, documentos, entregas = _datos_avance(carpetas)
     docentes, total, con_documentos, con_entrega, aprobadas = db.execute(
         select(func.count(func.distinct(carpetas.c.docente_id)), func.count(), _contar_si(documentos.c.archivos > 0),
@@ -161,13 +191,21 @@ def _avance(db, carpetas, pagina):
     ).one()
     resumen = {"Docentes": docentes, "Carpetas": total, "Con documentos": con_documentos,
                "Con entrega formal": con_entrega, "Cierre aprobado": aprobadas}
-    if pagina is not None:
+    if pagina is not None and filtros.orden is None:
         # Los contadores de la vista previa solo necesitan las carpetas de esta página.
         consulta = select(carpetas).order_by(*_orden_carpetas(carpetas))
         carpetas = _paginar(consulta, total, pagina).cte("carpetas_pagina")
         base, documentos, entregas = _datos_avance(carpetas)
     consulta = select(carpetas, documentos.c.cargados, documentos.c.requeridos, entregas.c.entregas,
-                      entregas.c.tardias).select_from(base).order_by(*_orden_carpetas(carpetas))
+                      entregas.c.tardias).select_from(base)
+    consulta = _ordenar(consulta, filtros, carpetas, {
+        "estado": case(ESTADOS, value=func.coalesce(carpetas.c.estado, "borrador")),
+        "cargados": func.coalesce(documentos.c.cargados, 0), "requeridos": func.coalesce(documentos.c.requeridos, 0),
+        "avance": func.coalesce(100.0 * documentos.c.cargados / func.nullif(documentos.c.requeridos, 0), 0),
+        "entregas": func.coalesce(entregas.c.entregas, 0), "tardias": func.coalesce(entregas.c.tardias, 0),
+    })
+    if filtros.orden is not None:
+        consulta = _paginar(consulta, total, pagina)
     filas = []
     for fila in db.execute(consulta):
         cargados, requeridos = fila.cargados or 0, fila.requeridos or 0
@@ -177,13 +215,35 @@ def _avance(db, carpetas, pagina):
             "avance": round(cargados * 100 / requeridos) if requeridos else 0,
             "entregas": fila.entregas or 0, "tardias": fila.tardias or 0,
         })
-    return Reporte("Avance general", (*IDENTIFICACION, ("estado", "Estado de la carpeta"),
-        ("cargados", "Obligatorios con archivo"), ("requeridos", "Total obligatorio"),
-        ("avance", "Avance documental (%)"), ("entregas", "Presentaciones"),
-        ("tardias", "Presentaciones tardías")), filas, resumen, total)
+    return Reporte("Avance general", COLUMNAS["avance"], filas, resumen, total)
 
 
-def _detalle(db, carpetas, pagina):
+def _ultimo_detalle(secciones, campo):
+    return (
+        select(campo).select_from(DetalleEntrega)
+        .join(Entrega, Entrega.id == DetalleEntrega.entrega_id)
+        .join(HitoEntrega, HitoEntrega.id == Entrega.hito_id)
+        .where(DetalleEntrega.seccion_id == secciones.c.id)
+        .order_by(Entrega.enviada_en.desc(), Entrega.id.desc(), DetalleEntrega.id.desc()).limit(1)
+        .correlate(secciones).scalar_subquery()
+    )
+
+
+def _observaciones_detalle(secciones):
+    comentario = func.nullif(_ultimo_detalle(secciones, DetalleEntrega.comentario), "")
+    notas = (
+        select(func.string_agg(Observacion.texto, aggregate_order_by(
+            literal("\n"), Observacion.fecha.desc(), Observacion.id.desc()
+        )))
+        .where(Observacion.carpeta_seccion_id == secciones.c.id).correlate(secciones).scalar_subquery()
+    )
+    repetido = select(Observacion.id).where(
+        Observacion.carpeta_seccion_id == secciones.c.id, Observacion.texto == comentario
+    ).correlate(secciones).exists()
+    return func.nullif(func.concat_ws("\n", case((~repetido, comentario)), notas), "")
+
+
+def _detalle(db, carpetas, filtros, pagina):
     secciones = _secciones(carpetas)
     observadas = select(Observacion.id).where(Observacion.carpeta_seccion_id == secciones.c.id).exists()
     presentadas = select(DetalleEntrega.id).where(DetalleEntrega.seccion_id == secciones.c.id).exists()
@@ -196,8 +256,20 @@ def _detalle(db, carpetas, pagina):
         select(carpetas, secciones.c.id.label("seccion_id"), secciones.c.estado.label("estado_documental"),
                secciones.c.nombre.label("formato"), secciones.c.historica)
         .join(secciones, secciones.c.carpeta_id == carpetas.c.id).where(visibles)
-        .order_by(*_orden_carpetas(carpetas), secciones.c.historica, secciones.c.orden, secciones.c.id)
     )
+    consulta = _ordenar(consulta, filtros, carpetas, {
+        "formato": secciones.c.nombre,
+        "catalogo": case((secciones.c.historica, "Anterior"), else_="Vigente"),
+        "version": select(func.max(Documento.version)).where(
+            Documento.carpeta_seccion_id == secciones.c.id
+        ).correlate(secciones).scalar_subquery(),
+        "estado": case(ESTADOS, value=secciones.c.estado),
+        "hito": _ultimo_detalle(secciones, HitoEntrega.nombre),
+        "presentacion": _ultimo_detalle(secciones, Entrega.enviada_en),
+        "dictamen": case(ESTADOS, value=_ultimo_detalle(secciones, DetalleEntrega.dictamen)),
+        "titulo_presentado": _ultimo_detalle(secciones, DetalleEntrega.titulo),
+        "observaciones": _observaciones_detalle(secciones),
+    }, secciones.c.historica, secciones.c.orden, secciones.c.id)
     seleccion = db.execute(_paginar(consulta, total, pagina)).all()
     ids = [fila.seccion_id for fila in seleccion]
     observaciones = defaultdict(list)
@@ -236,14 +308,11 @@ def _detalle(db, carpetas, pagina):
             "dictamen": ESTADOS[evaluacion.dictamen] if evaluacion else "",
             "titulo_presentado": evaluacion.titulo if evaluacion else "", "observaciones": "\n".join(comentarios),
         })
-    return Reporte("Detalle por docente", (*IDENTIFICACION, ("formato", "Formato"), ("catalogo", "Catálogo"),
-        ("version", "Última versión"), ("estado", "Estado documental"), ("hito", "Último hito presentado"),
-        ("presentacion", "Presentación (hora Perú)"), ("dictamen", "Evaluación"),
-        ("titulo_presentado", "Nombre en la entrega"), ("observaciones", "Observaciones")),
-        filas, resumen, total)
+    return Reporte("Detalle por docente", COLUMNAS["docente"], filas, resumen, total)
 
 
-def _pendientes(db, carpetas, codigo, pagina):
+def _pendientes(db, carpetas, filtros, pagina):
+    codigo = filtros.hito
     hitos_base = (
         select(carpetas.c.id.label("carpeta_id"), HitoEntrega.id.label("hito_id"),
                HitoEntrega.nombre.label("hito"), HitoEntrega.orden.label("orden_hito"), HitoEntrega.fecha_limite)
@@ -319,28 +388,29 @@ def _pendientes(db, carpetas, codigo, pagina):
     ).one()
     resumen = {"Vencidos sin entrega": vencidos, "Por revisar": pendientes_revision,
                "Por subsanar": subsanacion, "Entregas tardías": tardias}
-    consulta = (
-        select(carpetas, pendientes).join(pendientes, pendientes.c.carpeta_id == carpetas.c.id)
-        .order_by(*_orden_carpetas(carpetas), pendientes.c.orden_hito,
-                  pendientes.c.enviada_en.desc(), pendientes.c.entrega_id.desc())
-    )
     situaciones = {**ESTADOS, "vencido": "Vencido sin entrega",
                    "revision": "Pendiente de revisión", "subsanar": "Por subsanar"}
+    consulta = _ordenar(
+        select(carpetas, pendientes).join(pendientes, pendientes.c.carpeta_id == carpetas.c.id),
+        filtros, carpetas, {
+            "hito": pendientes.c.hito, "situacion": case(situaciones, value=pendientes.c.situacion),
+            "fecha_limite": pendientes.c.fecha_limite, "numero": pendientes.c.numero,
+            "presentacion": pendientes.c.enviada_en, "tardia": pendientes.c.tardia,
+        }, pendientes.c.orden_hito, pendientes.c.enviada_en.desc(), pendientes.c.entrega_id.desc(),
+    )
     filas = [{
         **_identificacion(fila), "hito": fila.hito, "situacion": situaciones[fila.situacion],
         "fecha_limite": _fecha(fila.fecha_limite), "numero": fila.numero if fila.numero is not None else "",
         "presentacion": _fecha(fila.enviada_en),
         "tardia": "" if fila.tardia is None else ("Sí" if fila.tardia else "No"),
     } for fila in db.execute(_paginar(consulta, total, pagina))]
-    return Reporte("Pendientes y vencimientos", (*IDENTIFICACION, ("hito", "Hito"), ("situacion", "Situación"),
-        ("fecha_limite", "Plazo (hora Perú)"), ("numero", "Intento"), ("presentacion", "Presentación (hora Perú)"),
-        ("tardia", "Entrega tardía")), filas, resumen, total)
+    return Reporte("Pendientes y vencimientos", COLUMNAS["pendientes"], filas, resumen, total)
 
 
 def generar(db, filtros, pagina: tuple[int, int] | None = None):
     carpetas = _carpetas(filtros)
     if filtros.tipo == "avance":
-        return _avance(db, carpetas, pagina)
+        return _avance(db, carpetas, filtros, pagina)
     if filtros.tipo == "docente":
-        return _detalle(db, carpetas, pagina)
-    return _pendientes(db, carpetas, filtros.hito, pagina)
+        return _detalle(db, carpetas, filtros, pagina)
+    return _pendientes(db, carpetas, filtros, pagina)

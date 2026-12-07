@@ -9,10 +9,10 @@ import { apiOpcionesReporte } from "@/lib/api";
 export function ReportesAdmin() {
   const { data, error, loading, reload } = useInstitutionalQuery(["report-options"], apiOpcionesReporte, 60_000);
   return (
-    <div className="min-w-0 space-y-6 px-4 py-7 sm:px-7 lg:p-6">
+    <div className="min-w-0 mt-6 space-y-5 px-4 lg:px-6">
       <header>
-        <h1 className="text-2xl font-semibold text-text-primary">Reportes docentes</h1>
-        <p className="mt-2 text-sm text-text-secondary">
+        <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">Reportes docentes</h1>
+        <p className="mt-1 text-sm leading-5 text-text-secondary">
           Consulta el avance de las carpetas y el estado de sus entregas por semestre.
         </p>
       </header>

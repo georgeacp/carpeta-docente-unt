@@ -1,6 +1,5 @@
 """Exportación de los mismos datos que se presentan en la vista previa."""
 from io import BytesIO
-from itertools import groupby
 import re
 from xml.sax.saxutils import escape
 
@@ -125,10 +124,12 @@ def ficha_pdf(reporte: Reporte) -> bytes:
     else:
         partes.append(parrafo("No se encontraron carpetas para los filtros aplicados.", estilo["Normal"]))
 
-    def carpeta(fila):
-        return fila["semestre"], fila["curso"], fila["seccion"]
+    carpetas = {}
+    for fila in reporte.filas:
+        clave = fila["semestre"], fila["curso"], fila["seccion"]
+        carpetas.setdefault(clave, []).append(fila)
 
-    for (semestre, curso, seccion), filas in groupby(reporte.filas, key=carpeta):
+    for (semestre, curso, seccion), filas in carpetas.items():
         partes.append(parrafo(f"{semestre} · {curso} · Sección {seccion}", estilo["Heading3"]))
         tabla = [[parrafo(texto, encabezado) for texto in ("Formato", "Estado y versión", "Presentación y evaluación", "Observaciones")]]
         for fila in filas:

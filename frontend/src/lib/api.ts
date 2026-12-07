@@ -271,6 +271,8 @@ export type FiltrosReporte = {
   docente_id: string;
   seccion: string;
   hito: string;
+  orden?: string;
+  direccion?: "asc" | "desc";
 };
 
 type OpcionReporte = { id: number; nombre: string };

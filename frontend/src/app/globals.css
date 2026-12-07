@@ -704,6 +704,25 @@
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-secondary-alt) transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: var(--border-secondary-alt);
+    border-radius: 9999px;
+  }
 }
 
 @keyframes pulse {

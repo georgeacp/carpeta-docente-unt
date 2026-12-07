@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app import configuracion, descargas_reportes, prorrogas, reportes
 from app.catalogo import SEMESTRE_OFICIAL, bloquear_escrituras_catalogo
@@ -33,7 +33,7 @@ from app.db.models import (
     utc_now,
 )
 from app.db.seed import crear_carpeta_para_asignacion
-from app.db.serializers import serialize_carpeta_summary
+from app.db.serializers import serialize_carpeta_summary, serialize_carpetas_summary
 
 router = APIRouter(prefix="/api/admin", tags=["Administración Académica"])
 LIMA = ZoneInfo("America/Lima")
@@ -213,8 +213,9 @@ def obtener_catalogo_completo(
     semestres = db.query(Semestre).order_by(Semestre.id.desc()).all()
     cursos = db.query(Curso).order_by(Curso.ciclo.asc(), Curso.codigo.asc()).all()
     usuarios = db.query(Usuario).order_by(Usuario.rol.asc(), Usuario.nombre.asc()).all()
-    plantillas = db.query(PlantillaSeccion).order_by(PlantillaSeccion.orden.asc(), PlantillaSeccion.id.asc()).all()
-    carpetas = db.query(Carpeta).all()
+    plantillas = db.query(PlantillaSeccion).options(
+        selectinload(PlantillaSeccion.formato_oficial)
+    ).order_by(PlantillaSeccion.orden.asc(), PlantillaSeccion.id.asc()).all()
     en_uso_ids = set(db.scalars(select(CarpetaSeccion.plantilla_id).distinct())) | set(
         db.scalars(select(RequisitoHito.plantilla_id).distinct())
     )
@@ -266,7 +267,7 @@ def obtener_catalogo_completo(
             }
             for p in plantillas
         ],
-        "asignaciones": [serialize_carpeta_summary(c) for c in carpetas],
+        "asignaciones": serialize_carpetas_summary(db, db.query(Carpeta)),
     }
 
 

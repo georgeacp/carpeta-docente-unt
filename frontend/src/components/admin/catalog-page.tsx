@@ -29,13 +29,13 @@ export function CatalogPage({ section }: { section: CatalogSection }) {
   const onUpdated = () => invalidate("admin-catalog", "admin-config", "admin-extensions", "report-options", "report-preview");
 
   return (
-    <div className="space-y-6 px-4 py-7 sm:px-7 lg:p-6">
+    <div className="mt-6 space-y-5 px-4 lg:px-6">
       <header>
-        <h1 className="text-2xl font-semibold text-text-primary">
+        <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
           {titulosCatalogo[section]}
         </h1>
         {section === "resumen" && (
-          <p className="mt-2 text-sm text-text-secondary">
+          <p className="mt-1 text-sm leading-5 text-text-secondary">
             Organiza los cursos, responsables y requisitos documentales de la escuela.
           </p>
         )}

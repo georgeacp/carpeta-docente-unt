@@ -29,6 +29,7 @@ export function useInstitutionalQuery<T>(
   key: readonly [string, ...unknown[]],
   load: (signal: AbortSignal) => Promise<T>,
   staleTime = 30_000,
+  conservarDatos = false,
 ) {
   const client = useQueryClient();
   const { querySession, usuario, cargando } = useAuth();
@@ -39,6 +40,10 @@ export function useInstitutionalQuery<T>(
     // also covers requests without observers when the user changes accounts.
     queryFn: () => load(querySession.signal),
     enabled: !cargando && !!usuario && !querySession.signal.aborted,
+    placeholderData: conservarDatos && !cargando && usuario && !querySession.signal.aborted
+      ? (anterior, consulta) => consulta?.queryKey[1] === querySession.id && consulta.queryKey[2] === key[0]
+        ? anterior : undefined
+      : undefined,
     staleTime,
     gcTime: 5 * 60_000,
     retry: (count, error) =>

@@ -11,14 +11,8 @@ import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
 import { Card, CardHeader, CardTitle } from "@/components/tailgrids/core/card";
 import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRoot,
-  TableRow,
-} from "@/components/tailgrids/core/table";
+import { TableCell, TableRow } from "@/components/tailgrids/core/table";
+import { TablaAdmin } from "./tabla-admin";
 import {
   CatalogoAdmin,
   apiActualizarPlantilla,
@@ -46,31 +40,21 @@ export function Plantillas({
   return (
     <>
       <Card>
-        <CardHeader className="mb-4">
-          <CardTitle>
-            Catálogo de ítems documentales ({catalogo.plantillas.length})
-          </CardTitle>
+        <CardHeader className="mb-5">
+          <CardTitle>Catálogo de ítems documentales</CardTitle>
           <CatalogCreateAction section="plantillas" catalogo={catalogo} onCreated={onUpdated} />
         </CardHeader>
-        <TableRoot>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Orden</TableHead>
-              <TableHead>Ítem documental</TableHead>
-              <TableHead>Exigencia</TableHead>
-              <TableHead>Formatos</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {!catalogo.plantillas.length && (
-              <TableRow data-empty="true">
-                <TableCell colSpan={5} className="py-6 text-center text-text-secondary">
-                  Aún no hay registros. Use la acción de creación para agregar el primero.
-                </TableCell>
-              </TableRow>
-            )}
-            {catalogo.plantillas.map((p) => (
+        <TablaAdmin titulo="Catálogo de ítems documentales" datos={catalogo.plantillas} clase="min-w-[680px]"
+          inicial={[{ id: "orden", desc: false }]}
+          columnas={[
+            { id: "orden", titulo: "Orden", valor: (p) => p.orden },
+            { id: "item", titulo: "Ítem documental", valor: (p) => p.nombre },
+            { id: "exigencia", titulo: "Exigencia" },
+            { id: "formatos", titulo: "Formatos" },
+            { id: "acciones", titulo: "Acciones", clase: "text-right" },
+          ]}
+          vacio="Aún no hay registros. Use la acción de creación para agregar el primero."
+          fila={(p) => (
               <TableRow key={p.id}>
                 <TableCell className="tabular-nums text-text-secondary">
                   {p.orden}
@@ -107,9 +91,8 @@ export function Plantillas({
                   </TableActionGroup>
                 </TableCell>
               </TableRow>
-            ))}
-          </TableBody>
-        </TableRoot>
+            )}
+        />
       </Card>
 
       <Dialog

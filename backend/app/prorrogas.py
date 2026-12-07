@@ -106,9 +106,14 @@ def plazos_vigentes_carpeta(
             .order_by(ProrrogaHito.creada_en.asc(), ProrrogaHito.id.asc())
         )
     )
-    registros = _hasta_aprobacion(registros, _aprobada_en(db, carpeta.id)) if registros else registros
+    return resolver_plazos_carpeta(hitos, registros, _aprobada_en(db, carpeta.id) if registros else None)
+
+
+def resolver_plazos_carpeta(
+    hitos: list[HitoEntrega], registros: list[ProrrogaHito], aprobada_en: datetime | None
+) -> dict[int, tuple[datetime, ProrrogaHito | None, list[ProrrogaHito]]]:
     agrupadas: dict[int, list[ProrrogaHito]] = {h.id: [] for h in hitos}
-    for registro in registros:
+    for registro in _hasta_aprobacion(registros, aprobada_en):
         agrupadas[registro.hito_id].append(registro)
     return {
         h.id: (*_resolver_plazo(h, agrupadas[h.id]), agrupadas[h.id])

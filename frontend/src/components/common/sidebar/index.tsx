@@ -47,7 +47,7 @@ export default function Sidebar({
       {/* Header */}
       <div
         className={cn(
-          "flex items-center px-4 pt-5 pb-3 text-text-primary",
+          "flex items-center px-4 pt-7 text-text-primary",
           isSidebarOpen ? "justify-between" : "flex-col justify-center gap-4",
         )}
       >
@@ -74,24 +74,25 @@ export default function Sidebar({
       <nav
         aria-label="Navegación principal"
         className={cn(
-          "scrollbar-thin flex-1 overflow-y-auto",
-          isSidebarOpen ? "mt-3 space-y-6 px-3" : "mt-5 px-2",
+          "scrollbar-thin flex-1 overflow-y-auto pb-4",
+          isSidebarOpen ? "mt-6 px-4 pt-5" : "mt-5 px-2",
         )}
       >
         <CollapsibleGroup
           expandedKeys={expandedKeys}
           onExpandedChange={setExpandedKeys}
+          className={cn(isSidebarOpen && "space-y-6")}
         >
           {navData.map((section) => (
             <div key={section.label}>
               {/* Expanded: show section label | Collapsed: show divider between sections */}
               {isSidebarOpen ? (
-                <p className="mt-5 mb-2 px-3 text-xs font-medium text-text-tertiary">
+                <p className="mb-4 text-xs leading-4 font-medium tracking-wider text-text-tertiary uppercase">
                   {section.label}
                 </p>
               ) : (
                 section.label && (
-                  <span className="flex items-center justify-center pt-6 pb-4 text-icon-secondary">
+                  <span className="flex items-center justify-center pt-5 pb-3 text-icon-secondary">
                     <ThreeDots />
                   </span>
                 )
@@ -115,7 +116,6 @@ export default function Sidebar({
           ))}
         </CollapsibleGroup>
       </nav>
-
     </div>
   );
 }

@@ -51,12 +51,12 @@ function DocenteDashboard() {
       : 0;
 
   return (
-    <div className="space-y-8 px-4 py-7 sm:px-7 lg:p-6">
+    <div className="mt-6 space-y-5 px-4 lg:px-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-text-primary sm:text-[28px]">
+        <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
           Mis carpetas
         </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">
+        <p className="mt-1 max-w-2xl text-sm leading-5 text-text-secondary">
           Organice los documentos de sus cursos y revise las observaciones del Director de Escuela.
         </p>
       </div>

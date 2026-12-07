@@ -35,7 +35,7 @@ export function Configuracion({ catalogo }: { catalogo: CatalogoAdmin }) {
   );
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-5">
       <p className="max-w-3xl text-sm leading-6 text-text-secondary">
         Selecciona los requisitos y fechas de cada hito. La primera carga exitosa de documentos bloquea esta configuración para todo el curso y semestre.
       </p>
@@ -115,7 +115,7 @@ function ConfigurationLoader({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <Button appearance="outline" isDisabled={loading || saving} onPress={refresh}>
         Actualizar
       </Button>
@@ -218,7 +218,7 @@ function ConfigurationEditor({
       </p>
       <fieldset
         disabled={disabled}
-        className="min-w-0 space-y-6"
+        className="min-w-0 space-y-5"
       >
         <legend className="sr-only">Hitos y plazos</legend>
         {hitos.map((hito, index) => (
