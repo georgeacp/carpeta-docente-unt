@@ -78,6 +78,7 @@ export default function DocenteCarpetaDetallePage() {
 function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   const { usuario } = useAuth();
   const search = useSearchParams();
+  const seccionParam = Number(search.get("seccion"));
   const volverParam = search.get("volver");
   const backHref = buildDocenteBackHref(volverParam);
   const apartado = [
@@ -143,13 +144,11 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
     invalidate("my-folders", "review-folders", "revisor-folder");
   };
 
-  const [selectedSeccionId, setSelectedSeccionId] = useState<number | null>(
-    null,
-  );
+  const [seccionInicialId] = useState(seccionParam);
 
   const [filtroLista, setFiltroLista] = useState<
-    "todas" | "observado" | "pendiente" | "aprobado" | "anteriores"
-  >("todas");
+    "todas" | "observado" | "pendiente" | "aprobado" | "anteriores" | null
+  >(null);
 
   const [uploading, setUploading] = useState(false);
 
@@ -200,17 +199,12 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   }
 
   const { curso, semestre, metricas, secciones, historial } = carpeta;
-  const seccionParam = Number(search.get("seccion"));
-  const seccionUrlValida =
-    Number.isInteger(seccionParam) && seccionParam > 0
-      ? secciones.find((s) => s.id === seccionParam)
-      : undefined;
   const filtroEfectivo =
-    selectedSeccionId === null &&
-    seccionUrlValida?.historica &&
-    filtroLista !== "anteriores"
+    filtroLista ??
+    (seccionParam === seccionInicialId &&
+    secciones.some((s) => s.id === seccionInicialId && s.historica)
       ? "anteriores"
-      : filtroLista;
+      : "todas");
 
   const seccionesFiltradas = secciones.filter((s) => {
     if (filtroEfectivo === "anteriores") return s.historica;
@@ -221,8 +215,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   });
 
   const seccionActiva =
-    seccionesFiltradas.find((s) => s.id === selectedSeccionId) ??
-    (selectedSeccionId === null ? seccionUrlValida : undefined) ??
+    seccionesFiltradas.find((s) => s.id === seccionParam) ??
     seccionesFiltradas.find((s) => s.estado === "observado") ??
     seccionesFiltradas[0];
 
@@ -230,7 +223,6 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
     const target = secciones.find((s) => s.id === seccionId);
     if (!target) return;
     setFiltroLista(target.historica ? "anteriores" : "todas");
-    setSelectedSeccionId(target.id);
     const next = new URLSearchParams(search.toString());
     next.set("vista", "documentacion");
     next.set("seccion", String(target.id));
@@ -447,7 +439,6 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => {
-                        setSelectedSeccionId(sec.id);
                         const next = new URLSearchParams(search.toString());
                         next.set("vista", "documentacion");
                         next.set("seccion", String(sec.id));

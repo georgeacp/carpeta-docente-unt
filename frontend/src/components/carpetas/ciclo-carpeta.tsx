@@ -197,7 +197,7 @@ export function CicloCarpeta({
               options={ciclo.hitos.map((actual) => ({
                 id: actual.id,
                 nombre: `${actual.nombre}${aprobados.has(actual.id) ? " · aprobado" : ""}`,
-                disabled: aprobados.has(actual.id),
+                disabled: !esHitoSeleccionable(actual),
               }))}
             />
             <div className="flex flex-wrap items-center gap-2 text-xs text-text-tertiary">

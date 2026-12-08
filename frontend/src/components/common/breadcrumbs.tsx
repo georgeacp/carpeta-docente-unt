@@ -40,7 +40,7 @@ export function Breadcrumbs({
                 ) : item.href ? (
                   <Link
                     href={item.href}
-                    className="rounded-sm text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+                    className="inline-flex min-h-10 items-center rounded-sm text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
                   >
                     {item.label}
                   </Link>
