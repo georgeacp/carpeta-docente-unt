@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { SelectOption } from "@/components/common/select-field";
+import { SelectField, type SelectOption } from "@/components/common/select-field";
 import { Button } from "@/components/tailgrids/core/button";
 import { Dialog, DialogTitle } from "@/components/common/dialog";
 import { useSubmission } from "@/hooks/use-submission";
@@ -22,17 +22,21 @@ export function FormatoFormDialog({
   onOpenChange,
   initial,
   itemFijo,
+  plantillaOptions,
   onSaved,
 }: {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   initial?: FormatoDescargable;
-  itemFijo: SelectOption;
   onSaved: () => void;
-}) {
+} & (
+  | { itemFijo: SelectOption; plantillaOptions?: never }
+  | { itemFijo?: never; plantillaOptions: SelectOption[]; initial: FormatoDescargable }
+)) {
   const state = useSubmission();
   const [titulo, setTitulo] = useState(initial?.titulo ?? "");
   const [descripcion, setDescripcion] = useState(initial?.descripcion ?? "");
+  const [plantillaId, setPlantillaId] = useState(String(initial?.plantilla_id ?? ""));
   const [archivo, setArchivo] = useState<File | null>(null);
 
   const isEdit = Boolean(initial);
@@ -43,12 +47,12 @@ export function FormatoFormDialog({
       if (!isEdit && !archivo) {
         throw new Error("Selecciona un archivo para registrar el formato.");
       }
-      const plantillaId = Number(itemFijo.id);
+      const destino = itemFijo ? Number(itemFijo.id) : plantillaId ? Number(plantillaId) : null;
       if (isEdit && initial) {
         await apiActualizarFormato(initial.id, {
           titulo,
           descripcion: descripcion.trim() || null,
-          plantilla_id: plantillaId,
+          plantilla_id: destino,
           archivo,
         });
         toast.success("Formato actualizado.");
@@ -56,7 +60,7 @@ export function FormatoFormDialog({
         await apiCrearFormato({
           titulo,
           descripcion: descripcion.trim() || null,
-          plantilla_id: plantillaId,
+          plantilla_id: destino,
           archivo,
         });
         toast.success("Formato registrado.");
@@ -117,7 +121,12 @@ export function FormatoFormDialog({
           />
         </div>
 
-        <p className="text-sm text-text-secondary">{itemFijo.nombre}</p>
+        {itemFijo ? (
+          <p className="text-sm text-text-secondary">{itemFijo.nombre}</p>
+        ) : (
+          <SelectField label="Ítem documental" value={plantillaId} onChange={setPlantillaId}
+            options={plantillaOptions} emptyLabel="Sin vincular" disabled={state.pending} />
+        )}
 
         <div>
           <label

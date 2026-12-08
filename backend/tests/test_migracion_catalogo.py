@@ -1,5 +1,6 @@
 import json
 import unittest
+from datetime import date, datetime, timezone
 from unittest.mock import patch
 
 from fastapi import FastAPI
@@ -9,12 +10,12 @@ from sqlalchemy.exc import IntegrityError
 import test_ciclo as fixtures
 
 from app import ciclo, migracion_catalogo
-from app.catalogo import FORMATOS, inicializar_catalogo, plantillas_oficiales
+from app.catalogo import FORMATOS, FORMATOS_INICIO, inicializar_catalogo, plantillas_oficiales
 from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.ciclo import CambioConfiguracion, MigracionCatalogo
 from app.db.database import get_db
-from app.db.models import Asignacion, FormatoDescargable
+from app.db.models import Asignacion, CarpetaSeccion, FormatoDescargable, Semestre
 from app.db.seed import crear_carpeta_para_asignacion
 from app.formatos import guardar_archivo_formato
 from app.routers import admin, formatos
@@ -75,7 +76,7 @@ class MigracionCatalogoTest(unittest.TestCase):
         ciclo.concluir(self.db, reenvio.id, self.director)
         vieja = vista()
         self.assertTrue(vieja["puede_aplicar"])
-        self.assertEqual([h["nombre"] for h in vieja["hitos"]], ["Seguimiento", "Cierre integral"])
+        self.assertEqual([h["nombre"] for h in vieja["hitos"]], ["Inicio", "Seguimiento", "Cierre integral"])
         f.cargar(self.carpeta.secciones[0])
         with self.assertRaisesRegex(ciclo.ErrorCiclo, "curso cambió"):
             aplicar(vieja)
@@ -111,6 +112,79 @@ class MigracionCatalogoTest(unittest.TestCase):
         f.evaluar(nueva)
         ciclo.concluir(self.db, nueva.id, self.director)
         self.assertEqual(nueva.estado, "aprobada")
+
+        asignacion_nueva = Asignacion(docente_id=self.docente.id, curso_id=self.oferta[0],
+                                     semestre_id=self.oferta[1], seccion="QA-C")
+        self.db.add(asignacion_nueva)
+        self.db.flush()
+        carpeta_nueva = crear_carpeta_para_asignacion(self.db, asignacion_nueva, self.admin.id)
+        ciclo.inicializar_carpeta(self.db, carpeta_nueva)
+        self.db.commit()
+        inicio_nuevo = ciclo.consultar(self.db, carpeta_nueva)["hitos"][0]
+        secciones_inicio = [s for s in carpeta_nueva.secciones if s.plantilla_id in inicio_nuevo["item_ids"]]
+        self.assertEqual({s.plantilla.codigo_oficial for s in secciones_inicio}, FORMATOS_INICIO)
+        for seccion in secciones_inicio:
+            f.cargar(seccion)
+        entrega_nueva = ciclo.enviar(self.db, carpeta_nueva.id, inicio_nuevo["id"], self.docente, f.root)
+        self.assertEqual(entrega_nueva.estado, "pendiente")
+        self.assertEqual({d.seccion_id for d in entrega_nueva.detalles}, {s.id for s in secciones_inicio})
+
+    def test_descarga_la_evidencia_disponible_de_plantillas_anteriores(self):
+        f = self.fixture
+        anterior = self.carpeta.secciones[0]
+        f.cargar(anterior)
+        futuro = Semestre(nombre="2027-I", inicio=date(2027, 3, 1), fin=date(2027, 7, 1),
+                          fecha_limite=datetime(2027, 7, 1, tzinfo=timezone.utc))
+        self.db.add(futuro)
+        inicializar_catalogo(self.db)
+        base = plantillas_oficiales(self.db, self.carpeta.asignacion.semestre)
+        copia = next(p for p in plantillas_oficiales(self.db, futuro) if p.codigo_oficial == "carga_horaria")
+        oficial = next(p for p in base if p.codigo_oficial == "carga_horaria")
+        importada = CarpetaSeccion(carpeta=self.carpeta, plantilla=copia, estado="pendiente")
+        oficial_actual = CarpetaSeccion(carpeta=self.carpeta, plantilla=oficial, estado="pendiente")
+        self.db.add_all([importada, oficial_actual])
+        self.db.commit()
+        f.cargar(importada)
+        f.cargar(oficial_actual)
+
+        vista = migracion_catalogo.previsualizar(self.db, *self.oferta, f.root)
+        docs = {d["id"] for d in vista["carpetas"][0]["documentos"] if d["disponible"]}
+        self.assertEqual(docs, {anterior.documentos[0].id, importada.documentos[0].id})
+        for doc_id in docs:
+            nombre, ruta = migracion_catalogo.archivo_para_revision(self.db, *self.oferta, doc_id, f.root)
+            self.assertEqual(nombre, "evidencia.pdf")
+            self.assertIn(b"%PDF", ruta.read_bytes())
+        with self.assertRaisesRegex(ciclo.ErrorCiclo, "no está disponible"):
+            migracion_catalogo.archivo_para_revision(self.db, *self.oferta, oficial_actual.documentos[0].id, f.root)
+
+    def test_catalogo_informa_el_uso_de_la_plantilla_que_se_edita(self):
+        inicializar_catalogo(self.db)
+        base = formatos.consultar_items_documentales(self.oferta[1], self.admin, self.db)
+        silabo = next(i for i in base["items"] if i["codigo"] == "silabo")
+        self.assertTrue(silabo["en_uso"])
+        self.assertFalse(silabo["editable"])
+
+        futuro = Semestre(nombre="2027-I", inicio=date(2027, 3, 1), fin=date(2027, 7, 1),
+                          fecha_limite=datetime(2027, 7, 1, tzinfo=timezone.utc))
+        self.db.add(futuro)
+        inicializar_catalogo(self.db)
+        copia = next(i for i in formatos.consultar_items_documentales(futuro.id, self.admin, self.db)["items"]
+                     if i["codigo"] == "silabo")
+        self.assertNotEqual(copia["id"], silabo["id"])
+        self.assertFalse(copia["en_uso"])
+        self.assertTrue(copia["editable"])
+
+        asignacion = Asignacion(docente_id=self.docente.id, curso_id=self.oferta[0],
+                               semestre_id=futuro.id, seccion="QA-F")
+        self.db.add(asignacion)
+        self.db.flush()
+        carpeta = crear_carpeta_para_asignacion(self.db, asignacion, self.admin.id)
+        ciclo.inicializar_carpeta(self.db, carpeta)
+        self.db.commit()
+        copia = next(i for i in formatos.consultar_items_documentales(futuro.id, self.admin, self.db)["items"]
+                     if i["codigo"] == "silabo")
+        self.assertTrue(copia["en_uso"])
+        self.assertTrue(copia["editable"])
 
     def test_catalogo_descarga_la_plantilla_utilizable_y_conserva_la_indicacion(self):
         inicializar_catalogo(self.db)

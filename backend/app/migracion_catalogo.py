@@ -69,7 +69,6 @@ def _estado(db, curso_id, semestre_id, storage):
     entregas = db.scalars(
         select(Entrega).where(Entrega.carpeta_id.in_(ids)).order_by(Entrega.id)
     ).all()
-    aprobadas = {(e.carpeta_id, e.hito_id) for e in entregas if e.estado == "aprobada"}
     en_revision = {e.carpeta_id for e in entregas if e.estado == "pendiente"}
     abiertas = [c for c in carpetas if c.id in controles and controles[c.id].estado != "aprobada"]
     abiertos_ids = {c.id for c in abiertas}
@@ -77,10 +76,7 @@ def _estado(db, curso_id, semestre_id, storage):
         select(HitoEntrega).where(HitoEntrega.curso_id == curso_id, HitoEntrega.semestre_id == semestre_id)
         .options(selectinload(HitoEntrega.requisitos)).order_by(HitoEntrega.orden)
     ).all()
-    pendientes = [
-        h for h in hitos if any((c.id, h.id) not in aprobadas for c in abiertas)
-        and any(r.plantilla_id not in ids_oficiales for r in h.requisitos)
-    ]
+    hitos_anteriores = [h for h in hitos if any(r.plantilla_id not in ids_oficiales for r in h.requisitos)]
     aplicada = db.get(MigracionCatalogo, (curso_id, semestre_id))
     raiz = Path(storage).resolve()
     carpetas_data = []
@@ -91,7 +87,7 @@ def _estado(db, curso_id, semestre_id, storage):
         opciones = []
         if carpeta.id in abiertos_ids:
             for seccion in carpeta.secciones:
-                if seccion.plantilla_id in ids_oficiales:
+                if seccion.plantilla.formato_oficial is not None:
                     continue
                 sugerencia = por_codigo.get(EQUIVALENTES.get(seccion.plantilla.nombre))
                 for doc in seccion.documentos:
@@ -127,14 +123,14 @@ def _estado(db, curso_id, semestre_id, storage):
         motivo = "Hay carpetas cuyo ciclo aún no se ha inicializado."
     elif any(c.id in en_revision or controles[c.id].estado in ("enviada", "reenviada", "observada") for c in abiertas):
         motivo = "Termine las revisiones y subsanaciones de todas las secciones antes de migrar."
-    elif not plantillas or not pendientes:
-        motivo = "El curso no tiene hitos pendientes con requisitos del catálogo anterior."
+    elif not plantillas or not hitos_anteriores:
+        motivo = "El curso no tiene hitos con requisitos del catálogo anterior."
     vista = {
         "aplicada": bool(aplicada),
         "puede_aplicar": motivo is None,
         "motivo": motivo,
         "items": [{"id": p.id, "nombre": p.nombre} for p in plantillas],
-        "hitos": [{"id": h.id, "nombre": h.nombre} for h in pendientes],
+        "hitos": [{"id": h.id, "nombre": h.nombre} for h in hitos_anteriores],
         "carpetas": carpetas_data,
     }
     control_curso = db.get(ConfiguracionCurso, (curso_id, semestre_id))
@@ -144,7 +140,7 @@ def _estado(db, curso_id, semestre_id, storage):
         "ciclos": [(i, c.version) for i, c in sorted(controles.items())],
         "hitos": [(h.id, sorted(r.plantilla_id for r in h.requisitos)) for h in hitos],
     })
-    return vista, plantillas, abiertas, pendientes, documentos
+    return vista, plantillas, abiertas, hitos_anteriores, documentos
 
 
 def previsualizar(db, curso_id, semestre_id, storage):
@@ -158,7 +154,7 @@ def archivo_para_revision(db, curso_id, semestre_id, documento_id, storage):
     ))
     raiz = Path(storage).resolve()
     if (semestre.nombre != SEMESTRE_OFICIAL or doc is None
-            or doc.carpeta_seccion.plantilla.codigo_oficial or not _archivo_disponible(doc, raiz)):
+            or doc.carpeta_seccion.plantilla.formato_oficial is not None or not _archivo_disponible(doc, raiz)):
         raise ErrorCiclo("La evidencia anterior no está disponible para este curso.", 404)
     return doc.nombre, (raiz / doc.ruta).resolve()
 
@@ -219,7 +215,7 @@ def aplicar(db, curso_id, semestre_id, payload, usuario, storage):
                                      "documento_origen_id": origen.id, "version_origen": origen.version})
             carpeta.ultima_actualizacion = ahora
             db.add(HistorialAccion(carpeta_id=carpeta.id, usuario_id=usuario.id, fecha=ahora,
-                                   accion="CATALOGO_MIGRADO", detalle="Se actualizaron los requisitos de los hitos pendientes."))
+                                   accion="CATALOGO_MIGRADO", detalle="Se actualizaron los requisitos de los hitos del curso."))
         for hito in hitos:
             ids_hito = {p.id for p in plantillas if hito.codigo != "inicio" or p.codigo_oficial in FORMATOS_INICIO}
             actuales = {r.plantilla_id: r for r in hito.requisitos}

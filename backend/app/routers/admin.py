@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app import configuracion, descargas_reportes, migracion_catalogo, prorrogas, reportes
-from app.catalogo import SEMESTRE_OFICIAL, asegurar_catalogo_semestre, bloquear_escrituras_catalogo
+from app.catalogo import SEMESTRE_OFICIAL, asegurar_catalogo_semestre, bloquear_escrituras_catalogo, plantillas_en_uso
 from app.ciclo import inicializar_carpeta
 from app.core.security import (
     bloquear_usuario,
@@ -845,10 +845,7 @@ def eliminar_asignacion(
 
 
 def _serializar_plantilla(db: Session, plantilla: PlantillaSeccion) -> dict:
-    en_uso = (
-        db.query(CarpetaSeccion.id).filter_by(plantilla_id=plantilla.id).first() is not None
-        or db.query(RequisitoHito.plantilla_id).filter_by(plantilla_id=plantilla.id).first() is not None
-    )
+    en_uso = plantilla.id in plantillas_en_uso(db, [plantilla.id])
     return {
         "id": plantilla.id,
         "orden": plantilla.orden,
@@ -921,10 +918,7 @@ def actualizar_plantilla(
         )
     tipos = _normalizar_tipos_permitidos(payload.tipos_permitidos)
     tipos_actuales = _normalizar_tipos_permitidos(plantilla.tipos_permitidos or "pdf")
-    en_uso = (
-        db.query(CarpetaSeccion.id).filter_by(plantilla_id=plantilla.id).first() is not None
-        or db.query(RequisitoHito.plantilla_id).filter_by(plantilla_id=plantilla.id).first() is not None
-    )
+    en_uso = plantilla.id in plantillas_en_uso(db, [plantilla.id])
     if plantilla.codigo_oficial:
         semestre_id = semestre_item.semestre_id if semestre_item else db.scalar(
             select(Semestre.id).where(Semestre.nombre == SEMESTRE_OFICIAL)

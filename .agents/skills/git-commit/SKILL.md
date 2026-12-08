@@ -92,7 +92,7 @@ A `rev-parse` command prints a ref name if its operation is in progress. If not,
 
 **If an operation is in progress or there are unmerged files**, do not unstage files. Do not split the commit. The index holds the result of the operation. If you unstage a file, Git drops the changes of the other side or removes a conflict entry.
 
-- Stop and tell the user if `git status --long` shows "rebase in progress", "You are in the middle of an am session", "Cherry-pick currently in progress", or "Revert currently in progress".
+- Stop and tell the user if `CHERRY_PICK_HEAD` or `REVERT_HEAD` exists. Also stop if `git status --long` shows a rebase or an am session in progress.
 - Run `git status --porcelain=v2`. A line that starts with `u` shows an unmerged file. You can resolve the file only if all these conditions are true:
   - The line starts with `u UU N...` or `u AA N...`.
   - Each mode on the line is `100644`, `100755`, or `000000`.
@@ -111,7 +111,7 @@ git add -- path/to/file1 path/to/file2
 - Show these paths to the user. Ask if they belong to the commit. Stage only the approved paths with `git add -- <paths>`.
 - Git quotes some paths, for example paths with non-ASCII characters. `git add` fails for a quoted path. Ask the user about these files.
 
-**If there is no operation and no unmerged file**, put one logical change in each commit. If the staged files contain more than one change, first unstage the files of the other changes. Then stage the files for this change:
+**If there is no operation and no unmerged file**, put one logical change in each commit. Keep the changes already staged for this commit. Unstage whole files only if all their staged changes belong to another commit. Use `git add` by path when all changes in a file belong to this commit:
 
 ```bash
 git reset -q -- path/to/other-file1 path/to/other-file2
@@ -120,6 +120,8 @@ git add -- '*.test.*'
 git add -- src/components/
 ```
 
+- For a tracked file split across commits, inspect both `git diff --cached -- <path>` and `git diff -- <path>`. Keep the file headers and only the relevant hunks in a temporary patch. If there are staged hunks for another commit, extract them from the cached diff and check and reverse them with `git apply --cached --reverse --check <patch>` and then `git apply --cached --reverse <patch>`. Refresh the unstaged diff after any index change. Extract only the additional hunks for this commit from that diff and run `git apply --cached --check <patch>` before `git apply --cached <patch>`. If a hunk mixes changes, split or edit the patch and use `--recount` for both check and apply. If the check fails, leave the index unchanged for that patch and inspect the diff again.
+- Verify the resulting selection with `git diff --cached` and check that the other changes remain in `git diff`.
 - Put a glob in quotes. Without quotes, the shell expands the glob and does not find the files in subdirectories.
 - Do not use `git add -p` or `git add -i`. These commands wait for input from a person.
 - Examine the list of staged files with `git diff --staged --name-only`. Do not commit secrets, for example `.env` files, `credentials.json`, or private keys.
@@ -134,7 +136,7 @@ Get each part from the diff:
 
 ### 5. Commit
 
-When step 3 finds `MERGE_HEAD`, `CHERRY_PICK_HEAD`, or `REVERT_HEAD`, run `git commit --no-edit` with no paths and no `--cleanup` option. This keeps the message that Git prepared. Do not write a new `-m` message. The message can keep the `Conflicts:` comment lines from Git. Do not remove them.
+When step 3 finds `MERGE_HEAD` and can continue, run `git commit --no-edit` with no paths and no `--cleanup` option. This keeps the message that Git prepared. Do not write a new `-m` message. The message can keep the `Conflicts:` comment lines from Git. Do not remove them.
 
 In all other cases:
 

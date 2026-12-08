@@ -4,7 +4,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.catalogo import plantillas_oficiales
+from app.catalogo import plantillas_en_uso, plantillas_oficiales
 from app.configuracion import semestre_bloqueado
 from app.core.config import settings
 from app.core.security import get_current_user, require_roles
@@ -73,6 +73,7 @@ def consultar_items_documentales(
     plantillas = plantillas_oficiales(db, semestre) if semestre else []
     editable = bool(semestre and current_user.rol == "admin" and not semestre_bloqueado(db, semestre.id))
     ids_base = {p.id: p.plantilla_semestre.base.plantilla_id if p.plantilla_semestre else p.id for p in plantillas}
+    en_uso = plantillas_en_uso(db, list(ids_base)) if ids_base else set()
     formatos_por_item = {}
     for formato in db.scalars(
         select(FormatoDescargable)
@@ -93,7 +94,8 @@ def consultar_items_documentales(
             "descripcion": p.descripcion,
             "obligatoria": p.obligatoria,
             "tipos_permitidos": p.tipos_permitidos,
-            "editable": editable,
+            "editable": editable and (p.plantilla_semestre is not None or p.id not in en_uso),
+            "en_uso": p.id in en_uso,
             "formatos": _formatos_del_item(formatos_por_item, p.id, ids_base[p.id], current_user.rol == "admin"),
         } for p in plantillas],
     }

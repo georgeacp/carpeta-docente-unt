@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useCallback, useState } from "react";
 import { Download1, PenToSquare, Trash1, Upload1 } from "@tailgrids/icons";
 import { toast } from "sonner";
@@ -30,10 +31,12 @@ export function ItemsDocumentalesPage({ administrar = false }: { administrar?: b
   const invalidate = useInstitutionalInvalidation();
   const close = () => setEdicion(null);
   const onSaved = () => {
-    close();
+    setEdicion((actual) => actual === edicion ? null : actual);
     invalidate("items-documentales", "formatos", "admin-catalog", "admin-config");
     void reload();
   };
+
+  const esBase = data?.semestres.find((s) => s.id === data.semestre_id)?.nombre === "2026-II";
 
   return (
     <div className="mt-6 space-y-5 px-4 lg:px-6">
@@ -41,6 +44,11 @@ export function ItemsDocumentalesPage({ administrar = false }: { administrar?: b
         <h1 className="text-2xl font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
           Ítems documentales
         </h1>
+        {administrar && (
+          <Link href="/admin/formatos" className="text-sm font-medium text-brand-600 underline">
+            Formatos sin vincular
+          </Link>
+        )}
         {!!data?.semestres.length && (
           <SelectField
             label="Semestre"
@@ -78,7 +86,7 @@ export function ItemsDocumentalesPage({ administrar = false }: { administrar?: b
       {edicion?.tipo === "item" && (
         <Dialog isOpen onOpenChange={(open) => { if (!open) close(); }}>
           <EditPlantillaDialog
-            item={{ ...edicion.item, descripcion: edicion.item.descripcion ?? "", es_oficial: data?.semestres.find((s) => s.id === data.semestre_id)?.nombre === "2026-II" }}
+            item={{ ...edicion.item, descripcion: edicion.item.descripcion ?? "", es_oficial: esBase, en_uso: esBase && edicion.item.en_uso }}
             onClose={close}
             onSaved={onSaved}
           />

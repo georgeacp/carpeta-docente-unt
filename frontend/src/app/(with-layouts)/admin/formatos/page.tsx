@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { AdminFormatos } from "@/components/admin/formatos-sin-vincular";
 
 export default function AdminFormatosPage() {
-  redirect("/admin/plantillas");
+  return <AdminFormatos />;
 }
