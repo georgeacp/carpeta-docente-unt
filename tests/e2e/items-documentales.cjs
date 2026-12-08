@@ -71,6 +71,8 @@ async function administracion(browser) {
   const curso = cursos[0].id;
   let bloqueada = true;
   let aplicada = false;
+  let fecha = "2026-12-15T22:00:00Z";
+  let guardados = 0;
   const vista = {
     items: [{ id: 3, nombre: "Sílabo por competencias" }],
     hitos: [{ id: 93, nombre: "Cierre integral" }],
@@ -83,9 +85,16 @@ async function administracion(browser) {
   };
   await context.route("**/api/admin/catalogo", (r) => r.fulfill({ json: { ...catalogo, semestres: [{ ...semestres[0], activo: true }] } }));
   const prefix = "**/api/admin/cursos/" + curso + "/semestres/91";
-  await context.route(prefix + "/configuracion", (r) => r.fulfill({
-    json: { curso_id: curso, semestre_id: 91, version: 2, bloqueada: true, hitos: [] },
-  }));
+  await context.route(prefix + "/configuracion", (r) => {
+    if (r.request().method() === "PUT") {
+      guardados++;
+      [{ fecha_limite: fecha }] = r.request().postDataJSON().hitos;
+    }
+    return r.fulfill({ json: {
+      curso_id: curso, semestre_id: 91, version: 2 + guardados, bloqueada: false,
+      hitos: [{ id: 93, codigo: "cierre", fecha_limite: fecha, item_ids: [] }],
+    } });
+  });
   await context.route("**/api/admin/prorrogas*", (r) => r.fulfill({ json: { prorrogas: [] } }));
   await context.route(prefix + "/migracion-catalogo", async (r) => {
     if (r.request().method() === "POST") {
@@ -102,8 +111,7 @@ async function administracion(browser) {
   });
   try {
     const page = await context.newPage();
-    await page.goto(base + "/admin/formatos");
-    await page.waitForURL("**/admin/plantillas");
+    await page.goto(base + "/admin/plantillas");
     await page.getByRole("table", { name: "Ítems documentales" }).waitFor();
     assert.equal(await page.getByRole("row").count(), 11);
     const archivoVacio = page.getByRole("button", { name: "Descargar Plantilla de socialización", exact: true });
@@ -166,13 +174,36 @@ async function administracion(browser) {
     assert.equal(await dialog.getByRole("button", { name: "Migrar todo el curso" }).count(), 0);
     await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
     bloqueada = false;
+    const fechaLimite = page.getByLabel(/Fecha límite \(hora de Perú\)/);
+    const migrar = dialog.getByRole("button", { name: "Migrar todo el curso", exact: true });
+    const descartar = dialog.getByRole("checkbox", { name: "Descartar los cambios sin guardar al migrar" });
+    await fechaLimite.fill("2026-12-16T17:00");
+    await abrir.click();
+    await descartar.waitFor();
+    assert.equal(await migrar.isDisabled(), true);
+    assert.equal(aplicada, false);
+    await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+    assert.equal(await fechaLimite.inputValue(), "2026-12-16T17:00");
+    await page.getByRole("button", { name: "Guardar configuración", exact: true }).click();
+    await page.getByText("Configuración guardada.", { exact: true }).waitFor();
+    assert.equal(guardados, 1);
+    await abrir.click();
+    await migrar.waitFor();
+    assert.equal(await migrar.isEnabled(), true);
+    assert.equal(await descartar.count(), 0);
+    await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
+    await fechaLimite.fill("2026-12-17T17:00");
     await abrir.click();
     await dialog.getByRole("button", { name: /evidencia\.pdf · versión 1/ }).click();
     await page.getByRole("option", { name: "Sílabo por competencias (sugerido)", exact: true }).click();
     if (output) await page.screenshot({ path: path.join(output, "migracion-items-curso.png") });
-    await dialog.getByRole("button", { name: "Migrar todo el curso", exact: true }).click();
+    assert.equal(await migrar.isDisabled(), true);
+    await descartar.focus();
+    await page.keyboard.press("Space");
+    await migrar.click();
     await dialog.waitFor({ state: "hidden" });
     assert(aplicada);
+    assert.equal(await fechaLimite.inputValue(), "2026-12-16T17:00");
   } finally {
     await context.close();
   }

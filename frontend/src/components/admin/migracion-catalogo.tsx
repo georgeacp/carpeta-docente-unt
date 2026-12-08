@@ -6,24 +6,28 @@ import { Dialog, DialogTitle } from "@/components/common/dialog";
 import { RequestError } from "@/components/common/request-error";
 import { SelectField } from "@/components/common/select-field";
 import { Button } from "@/components/tailgrids/core/button";
+import { Checkbox } from "@/components/tailgrids/core/checkbox";
 import { useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { useSubmission } from "@/hooks/use-submission";
 import { apiAplicarMigracionCatalogo, apiDescargarEvidenciaMigracion, apiPrevisualizarMigracionCatalogo, type MigracionCatalogo } from "@/lib/api";
 import { ApiError } from "@/lib/api-error";
 
-export function MigracionCatalogoAction({ curso, semestre, onApplied }: {
+export function MigracionCatalogoAction({ curso, semestre, disabled, hasDraft, onApplied }: {
   curso: number;
   semestre: number;
+  disabled: boolean;
+  hasDraft: boolean;
   onApplied: () => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button appearance="outline" onPress={() => setOpen(true)}>Revisar migración de ítems</Button>
+      <Button appearance="outline" isDisabled={disabled} onPress={() => setOpen(true)}>Revisar migración de ítems</Button>
       {open && (
         <VistaMigracion
           curso={curso}
           semestre={semestre}
+          hasDraft={hasDraft}
           onClose={() => setOpen(false)}
           onApplied={() => { setOpen(false); onApplied(); }}
         />
@@ -32,9 +36,10 @@ export function MigracionCatalogoAction({ curso, semestre, onApplied }: {
   );
 }
 
-function VistaMigracion({ curso, semestre, onClose, onApplied }: {
+function VistaMigracion({ curso, semestre, hasDraft, onClose, onApplied }: {
   curso: number;
   semestre: number;
+  hasDraft: boolean;
   onClose: () => void;
   onApplied: () => void;
 }) {
@@ -61,6 +66,7 @@ function VistaMigracion({ curso, semestre, onClose, onApplied }: {
       {loading && <p className="mt-4 text-sm text-text-secondary" role="status">Cargando vista previa…</p>}
       {data && (
         <CorrespondenciasMigracion key={data.token} vista={data} pending={state.pending || loading}
+          hasDraft={hasDraft}
           onClose={onClose} onSubmit={(valores) => void submit(data, valores)}
           onDownload={(id, nombre) => apiDescargarEvidenciaMigracion(curso, semestre, id, nombre)} />
       )}
@@ -74,14 +80,17 @@ const estados: Record<string, string> = {
   observada: "En subsanación", aprobada: "Aprobada", sin_ciclo: "Sin ciclo",
 };
 
-function CorrespondenciasMigracion({ vista, pending, onClose, onSubmit, onDownload }: {
+function CorrespondenciasMigracion({ vista, pending, hasDraft, onClose, onSubmit, onDownload }: {
   vista: MigracionCatalogo;
   pending: boolean;
+  hasDraft: boolean;
   onClose: () => void;
   onSubmit: (correspondencias: { documento_id: number; plantilla_id: number }[]) => void;
   onDownload: (id: number, nombre: string) => Promise<void>;
 }) {
   const [seleccion, setSeleccion] = useState<Record<number, number>>({});
+  const [descartarBorrador, setDescartarBorrador] = useState(false);
+  const puedeMigrar = vista.puede_aplicar && !pending && (!hasDraft || descartarBorrador);
   const nombres = new Map(vista.items.map(({ id, nombre }) => [id, nombre]));
   const correspondencias = Object.entries(seleccion).flatMap(([doc, item]) =>
     item ? [{ documento_id: Number(doc), plantilla_id: item }] : [],
@@ -90,7 +99,7 @@ function CorrespondenciasMigracion({ vista, pending, onClose, onSubmit, onDownlo
   return (
     <form className="mt-4 space-y-4" onSubmit={(event) => {
       event.preventDefault();
-      if (vista.puede_aplicar && !pending) onSubmit(correspondencias);
+      if (puedeMigrar) onSubmit(correspondencias);
     }}>
       {vista.motivo && <p className="rounded-lg bg-background-gray-secondary_alt p-3 text-sm text-text-primary" role="status">{vista.motivo}</p>}
       {!!vista.hitos.length && <p className="text-sm text-text-secondary">Hitos que se actualizarán: {vista.hitos.map((hito) => hito.nombre).join(", ")}.</p>}
@@ -144,9 +153,17 @@ function CorrespondenciasMigracion({ vista, pending, onClose, onSubmit, onDownlo
           );
         })}
       </fieldset>
+      {vista.puede_aplicar && hasDraft && (
+        <div className="space-y-2 text-sm text-text-secondary">
+          <p>Tienes cambios sin guardar en la configuración. Cancela para volver al editor y guardarlos.</p>
+          <Checkbox isSelected={descartarBorrador} onChange={setDescartarBorrador} isDisabled={pending}>
+            Descartar los cambios sin guardar al migrar
+          </Checkbox>
+        </div>
+      )}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" isDisabled={pending} onPress={onClose}>Cancelar</Button>
-        {vista.puede_aplicar && <Button type="submit" isDisabled={pending}>{pending ? "Migrando…" : "Migrar todo el curso"}</Button>}
+        {vista.puede_aplicar && <Button type="submit" isDisabled={!puedeMigrar}>{pending ? "Migrando…" : "Migrar todo el curso"}</Button>}
       </div>
     </form>
   );
