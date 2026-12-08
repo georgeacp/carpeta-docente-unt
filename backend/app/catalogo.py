@@ -51,11 +51,18 @@ def asegurar_catalogo_semestre(db, semestre):
                 semestre_id=semestre.id,
                 codigo=codigo,
                 plantilla=PlantillaSeccion(
-                    nombre=nombre, descripcion=descripcion, orden=orden,
-                    obligatoria=True, tipos_permitidos=tipos,
+                    nombre=nombre.replace(SEMESTRE_OFICIAL, semestre.nombre) if codigo == "carga_horaria" else nombre,
+                    descripcion=descripcion, orden=orden, obligatoria=True, tipos_permitidos=tipos,
                 ),
             ))
     db.flush()
+
+
+def ids_plantillas_en_uso(db, ids):
+    return set(db.scalars(
+        select(CarpetaSeccion.plantilla_id).where(CarpetaSeccion.plantilla_id.in_(ids))
+        .union(select(RequisitoHito.plantilla_id).where(RequisitoHito.plantilla_id.in_(ids)))
+    ))
 
 
 def _plantillas_anteriores(db, curso_id, semestre_id):

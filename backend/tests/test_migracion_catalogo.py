@@ -1,3 +1,4 @@
+from datetime import date, datetime, timezone
 import json
 import unittest
 from unittest.mock import patch
@@ -9,12 +10,12 @@ from sqlalchemy.exc import IntegrityError
 import test_ciclo as fixtures
 
 from app import ciclo, migracion_catalogo
-from app.catalogo import FORMATOS, inicializar_catalogo, plantillas_oficiales
+from app.catalogo import FORMATOS, FORMATOS_INICIO, inicializar_catalogo, plantillas_oficiales
 from app.core.config import settings
 from app.core.security import get_current_user
 from app.db.ciclo import CambioConfiguracion, MigracionCatalogo
 from app.db.database import get_db
-from app.db.models import Asignacion, FormatoDescargable
+from app.db.models import Asignacion, CarpetaSeccion, FormatoDescargable, Semestre
 from app.db.seed import crear_carpeta_para_asignacion
 from app.formatos import guardar_archivo_formato
 from app.routers import admin, formatos
@@ -32,6 +33,15 @@ class MigracionCatalogoTest(unittest.TestCase):
         self.admin = self.fixture.otro
         self.admin.rol = "admin"
         self.oferta = (self.carpeta.asignacion.curso_id, self.carpeta.asignacion.semestre_id)
+
+    def crear_semestre_futuro(self):
+        semestre = Semestre(
+            nombre="2027-I", inicio=date(2027, 4, 1), fin=date(2027, 7, 31),
+            fecha_limite=datetime(2027, 7, 31, tzinfo=timezone.utc), activo=False,
+        )
+        self.db.add(semestre)
+        self.db.flush()
+        return semestre
 
     def test_migra_el_curso_y_revisa_de_nuevo_sin_mover_el_historial(self):
         f = self.fixture
@@ -75,7 +85,7 @@ class MigracionCatalogoTest(unittest.TestCase):
         ciclo.concluir(self.db, reenvio.id, self.director)
         vieja = vista()
         self.assertTrue(vieja["puede_aplicar"])
-        self.assertEqual([h["nombre"] for h in vieja["hitos"]], ["Seguimiento", "Cierre integral"])
+        self.assertEqual([h["nombre"] for h in vieja["hitos"]], ["Inicio", "Seguimiento", "Cierre integral"])
         f.cargar(self.carpeta.secciones[0])
         with self.assertRaisesRegex(ciclo.ErrorCiclo, "curso cambió"):
             aplicar(vieja)
@@ -98,6 +108,22 @@ class MigracionCatalogoTest(unittest.TestCase):
         for carpeta in (self.carpeta, segunda):
             self.assertEqual(sum(bool(s.plantilla.codigo_oficial) for s in carpeta.secciones), len(FORMATOS))
             self.assertEqual(ciclo.consultar(self.db, carpeta)["hitos"][0]["item_ids"], inicio["item_ids"])
+        tercera_asignacion = Asignacion(docente_id=self.docente.id, curso_id=self.oferta[0],
+                                       semestre_id=self.oferta[1], seccion="QA-C")
+        self.db.add(tercera_asignacion)
+        self.db.flush()
+        tercera = crear_carpeta_para_asignacion(self.db, tercera_asignacion, self.admin.id)
+        ciclo.inicializar_carpeta(self.db, tercera)
+        self.db.commit()
+        for seccion in tercera.secciones:
+            if seccion.plantilla.codigo_oficial in FORMATOS_INICIO:
+                f.cargar(seccion)
+        primera_entrega = ciclo.enviar(self.db, tercera.id, inicio["id"], self.docente, f.root)
+        self.assertEqual(
+            {detalle.seccion_id for detalle in primera_entrega.detalles},
+            {s.id for s in tercera.secciones if s.plantilla.codigo_oficial in FORMATOS_INICIO},
+        )
+
         nuevo_item = next(s for s in self.carpeta.secciones if s.plantilla_id == item.id)
         nuevo_doc = nuevo_item.documentos[0]
         self.assertNotEqual(nuevo_doc.id, origen_id)
@@ -112,7 +138,27 @@ class MigracionCatalogoTest(unittest.TestCase):
         ciclo.concluir(self.db, nueva.id, self.director)
         self.assertEqual(nueva.estado, "aprobada")
 
+    def test_previa_y_descarga_distinguen_evidencia_anterior_de_copias_oficiales(self):
+        f = self.fixture
+        anterior = f.cargar(self.carpeta.secciones[0])
+        futuro = self.crear_semestre_futuro()
+        inicializar_catalogo(self.db)
+        copia = next(p for p in plantillas_oficiales(self.db, futuro) if p.codigo_oficial == "carga_horaria")
+        seccion = CarpetaSeccion(carpeta=self.carpeta, plantilla=copia, estado="pendiente")
+        self.db.add(seccion)
+        self.db.commit()
+        documento_copia = f.cargar(seccion)
+
+        previa = migracion_catalogo.previsualizar(self.db, *self.oferta, f.root)
+        disponibles = [doc["id"] for doc in previa["carpetas"][0]["documentos"] if doc["disponible"]]
+        self.assertEqual(disponibles, [anterior.id])
+        _, ruta = migracion_catalogo.archivo_para_revision(self.db, *self.oferta, anterior.id, f.root)
+        self.assertTrue(ruta.is_file())
+        with self.assertRaises(ciclo.ErrorCiclo):
+            migracion_catalogo.archivo_para_revision(self.db, *self.oferta, documento_copia.id, f.root)
+
     def test_catalogo_descarga_la_plantilla_utilizable_y_conserva_la_indicacion(self):
+        futuro = self.crear_semestre_futuro()
         inicializar_catalogo(self.db)
         items = plantillas_oficiales(self.db, self.carpeta.asignacion.semestre)
         silabo = next(p for p in items if p.codigo_oficial == "silabo")
@@ -131,6 +177,12 @@ class MigracionCatalogoTest(unittest.TestCase):
             respuesta = client.get("/api/formatos/items-documentales").json()
             self.assertEqual(len(respuesta["items"]), len(FORMATOS))
             declaracion = next(i for i in respuesta["items"] if i["codigo"] == "carga_horaria")
+            self.assertEqual(declaracion["nombre"], "DECLARACIÓN DE CARGA HORARIA 2026-II")
+            self.assertTrue(declaracion["en_uso"])
+            items_futuros = client.get(f"/api/formatos/items-documentales?semestre_id={futuro.id}").json()["items"]
+            declaracion_futura = next(i for i in items_futuros if i["codigo"] == "carga_horaria")
+            self.assertEqual(declaracion_futura["nombre"], "DECLARACIÓN DE CARGA HORARIA 2027-I")
+            self.assertFalse(declaracion_futura["en_uso"])
             self.assertIn("secretaría", declaracion["descripcion"])
             self.assertEqual(declaracion["formatos"], [])
             item = next(i for i in respuesta["items"] if i["codigo"] == "silabo")

@@ -222,6 +222,7 @@ export interface CatalogoAdmin {
     obligatoria: boolean;
     tipos_permitidos: string;
     es_oficial?: boolean;
+    semestre_id?: number | null;
     en_uso?: boolean;
   }>;
   asignaciones: CarpetaSummary[];
@@ -255,6 +256,7 @@ export interface ItemCatalogoDocumental {
   obligatoria: boolean;
   tipos_permitidos: string;
   editable: boolean;
+  en_uso?: boolean;
   formatos: FormatoDescargable[];
 }
 
