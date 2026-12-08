@@ -43,7 +43,7 @@ def listar_carpetas_revisor(
     if docente_id:
         query = query.filter(Asignacion.docente_id == docente_id)
     from app.seguimiento import filtrar
-    todas = serialize_carpetas_summary(db, query)
+    todas = serialize_carpetas_summary(db, query, vista="revision")
     todas = filtrar(todas, q=q)
     items = filtrar(todas, estado_global)
     if pendientes:
@@ -71,7 +71,7 @@ def evaluar_documento(
     db: Session = Depends(get_db),
 ):
     entrega = ciclo.evaluar(db, entrega_id, detalle_id, current_user, payload.dictamen, payload.comentario)
-    return serialize_carpeta_detail(db.get(Carpeta, entrega.carpeta_id))
+    return serialize_carpeta_detail(db.get(Carpeta, entrega.carpeta_id), incluir_evaluaciones_pendientes=True)
 
 
 @router.post("/entregas/{entrega_id}/dictamen")
@@ -81,7 +81,7 @@ def concluir_entrega(
     db: Session = Depends(get_db),
 ):
     entrega = ciclo.concluir(db, entrega_id, current_user)
-    return serialize_carpeta_detail(db.get(Carpeta, entrega.carpeta_id))
+    return serialize_carpeta_detail(db.get(Carpeta, entrega.carpeta_id), incluir_evaluaciones_pendientes=True)
 
 
 @router.post("/carpetas/{carpeta_id}/prorrogas")
@@ -99,7 +99,7 @@ def otorgar_prorroga_carpeta(
         usuario=current_user,
         carpeta_id=carpeta_id,
     )
-    return serialize_carpeta_detail(db.get(Carpeta, carpeta_id))
+    return serialize_carpeta_detail(db.get(Carpeta, carpeta_id), incluir_evaluaciones_pendientes=True)
 
 
 @router.patch("/secciones/{seccion_id}/estado", deprecated=True)

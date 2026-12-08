@@ -1,15 +1,21 @@
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Barrier
 import unittest
 from unittest.mock import patch
 
+from sqlalchemy import event, text
 from sqlalchemy.orm import Session
 
 from postgres_test import postgres_schema
+from app.db.ciclo import CicloCarpeta, ConfiguracionCurso, HitoEntrega, ProrrogaHito, RequisitoHito
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Curso, Documento, HistorialAccion, PlantillaSeccion, Semestre, Usuario
-from app import ciclo
+from app.db.serializers import serialize_carpeta_detail, serialize_carpetas_summary
+from app.routers.carpetas import obtener_detalle_carpeta
+from app import catalogo, ciclo, configuracion
 
 
 class CicloTest(unittest.TestCase):
@@ -57,6 +63,113 @@ class CicloTest(unittest.TestCase):
         for detalle in entrega.detalles:
             ciclo.evaluar(self.db, entrega.id, detalle.id, self.director, estado, comentario)
 
+    def test_startup_completes_partial_offers_and_preserves_configured_milestones(self):
+        self.completar(self.hitos[0])
+        asignacion = self.carpeta.asignacion
+        oferta = (asignacion.curso_id, asignacion.semestre_id)
+        inicio = self.db.get(HitoEntrega, self.hitos[0]["id"])
+        inicio.fecha_limite = datetime(2026, 9, 5, tzinfo=timezone.utc)
+        prorroga = ProrrogaHito(
+            hito_id=inicio.id, carpeta_id=self.carpeta.id, fecha_limite_anterior=inicio.fecha_limite,
+            fecha_limite_nueva=inicio.fecha_limite + timedelta(days=3), motivo="Prórroga QA",
+            otorgada_por=self.director.id, creada_en=inicio.fecha_limite - timedelta(days=1),
+        )
+        seguimiento = self.db.get(HitoEntrega, self.hitos[1]["id"])
+        self.db.query(RequisitoHito).filter(RequisitoHito.hito_id.in_([inicio.id, seguimiento.id])).delete()
+        self.db.expire(inicio, ["requisitos"])
+        self.db.expire(seguimiento, ["requisitos"])
+        self.db.delete(seguimiento)
+        self.db.delete(self.db.get(ConfiguracionCurso, oferta))
+        existente = self.db.get(CicloCarpeta, self.carpeta.id)
+        existente.estado = "en_progreso"
+        otra = Carpeta(asignacion=Asignacion(
+            docente_id=self.docente.id, curso_id=oferta[0], semestre_id=oferta[1], seccion="QA",
+        ))
+        curso_nuevo = Curso(codigo="QA-NUEVO", nombre="Oferta sin evidencia", escuela="Sistemas", ciclo=1)
+        nueva_oferta = Carpeta(asignacion=Asignacion(
+            docente_id=self.docente.id, curso=curso_nuevo, semestre_id=oferta[1], seccion="QA",
+        ))
+        self.db.add_all([prorroga, otra, nueva_oferta])
+        self.db.commit()
+        version = existente.version
+
+        ciclo.inicializar(self.db)
+        ciclo.inicializar(self.db)
+
+        self.assertEqual((existente.estado, existente.version), ("en_progreso", version))
+        self.assertEqual(self.db.get(CicloCarpeta, otra.id).estado, "borrador")
+        self.assertEqual(self.db.get(CicloCarpeta, nueva_oferta.id).estado, "borrador")
+        self.assertTrue(self.db.get(ConfiguracionCurso, oferta).bloqueada)
+        self.assertFalse(self.db.get(ConfiguracionCurso, (curso_nuevo.id, oferta[1])).bloqueada)
+        self.assertEqual(self.db.query(ConfiguracionCurso).count(), 2)
+        self.assertEqual(self.db.query(HitoEntrega).count(), 6)
+        self.assertEqual(configuracion.utc(inicio.fecha_limite), datetime(2026, 9, 5, tzinfo=timezone.utc))
+        self.assertEqual(inicio.requisitos, [])
+        self.assertEqual(prorroga.hito_id, inicio.id)
+        self.assertEqual(self.db.query(ProrrogaHito).count(), 1)
+        self.assertEqual(self.db.query(ciclo.Entrega).count(), 0)
+
+    def test_startup_complete_offers_use_batched_reads_without_recalculating_defaults(self):
+        def consultas_del_arranque():
+            consultas = []
+
+            def registrar(conn, cursor, statement, parameters, context, executemany):
+                consultas.append(statement)
+
+            event.listen(self.engine, "before_cursor_execute", registrar)
+            try:
+                with patch.object(configuracion, "predeterminados", side_effect=AssertionError("Hitos completos")):
+                    ciclo.inicializar(self.db)
+            finally:
+                event.remove(self.engine, "before_cursor_execute", registrar)
+            return consultas
+
+        una_carpeta = consultas_del_arranque()
+        asignacion = self.carpeta.asignacion
+        self.db.add_all([
+            Carpeta(asignacion=Asignacion(
+                docente_id=self.docente.id, curso_id=asignacion.curso_id,
+                semestre_id=asignacion.semestre_id, seccion=f"QA{numero}",
+            ))
+            for numero in range(1, 30)
+        ])
+        self.db.commit()
+        ciclo.inicializar(self.db)
+
+        treinta_carpetas = consultas_del_arranque()
+        self.assertEqual(len(una_carpeta), len(treinta_carpetas))
+        self.assertLessEqual(len(treinta_carpetas), 8)
+        self.assertTrue(all(sql.lstrip().upper().startswith("SELECT") for sql in treinta_carpetas))
+        self.assertEqual(self.db.query(CicloCarpeta).count(), 30)
+        self.assertEqual(self.db.query(ConfiguracionCurso).count(), 1)
+        self.assertEqual(self.db.query(HitoEntrega).count(), 3)
+
+    def test_startup_catalog_and_cycles_are_serialized_across_sessions(self):
+        asignacion = self.carpeta.asignacion
+        carpeta = Carpeta(asignacion=Asignacion(
+            docente_id=self.docente.id, curso_id=asignacion.curso_id,
+            semestre_id=asignacion.semestre_id, seccion="QA",
+        ))
+        self.db.add(carpeta)
+        self.db.commit()
+        preparadas = Barrier(2, timeout=10)
+
+        def arrancar():
+            with Session(self.engine, autoflush=False) as db:
+                db.execute(text("SET LOCAL statement_timeout = '15s'"))
+                preparadas.wait()
+                catalogo.inicializar_catalogo(db)
+                ciclo.inicializar(db)
+
+        with ThreadPoolExecutor(max_workers=2) as tareas:
+            arranques = [tareas.submit(arrancar) for _ in range(2)]
+            for arranque in arranques:
+                arranque.result(timeout=30)
+
+        self.assertEqual(self.db.query(CicloCarpeta).count(), 2)
+        self.assertEqual(self.db.query(ConfiguracionCurso).count(), 1)
+        self.assertEqual(self.db.query(HitoEntrega).count(), 3)
+
     def test_inicio_does_not_require_final_documents_and_locks_uploads(self):
         with self.assertRaises(ciclo.ErrorCiclo):
             self.enviar()
@@ -86,6 +199,46 @@ class CicloTest(unittest.TestCase):
         ciclo.concluir(self.db, reenvio.id, self.director)
         self.assertEqual(entrega.detalles[0].subsanada_en_entrega_id, reenvio.id)
         self.assertEqual(ciclo.consultar(self.db, self.carpeta)["estado"], "en_progreso")
+
+    def test_dashboard_summaries_follow_the_formal_delivery(self):
+        def resumen(vista):
+            return serialize_carpetas_summary(self.db, self.db.query(Carpeta), vista=vista)[0]
+
+        inicio = self.hitos[0]
+        accion = resumen("docente")["accion_principal"]
+        self.assertEqual((accion["tipo"], accion["hito_id"]), ("preparar", inicio["id"]))
+        self.assertGreater(accion["documentos_faltantes"], 0)
+        self.completar(inicio)
+        self.assertEqual(resumen("docente")["accion_principal"]["tipo"], "presentar")
+
+        entrega = self.enviar()
+        self.assertIsNone(resumen("docente")["accion_principal"])
+        self.assertEqual(resumen("revision")["entrega_pendiente"]["id"], entrega.id)
+        observado = entrega.detalles[0]
+        for detalle in entrega.detalles:
+            dictamen = "observado" if detalle.id == observado.id else "aprobado"
+            ciclo.evaluar(self.db, entrega.id, detalle.id, self.director, dictamen, "Corregir evidencia")
+        pendiente = resumen("revision")["entrega_pendiente"]
+        self.assertEqual(pendiente["documentos_evaluados"], pendiente["documentos_total"])
+
+        ciclo.concluir(self.db, entrega.id, self.director)
+        self.assertIsNone(resumen("revision")["entrega_pendiente"])
+        accion_observada = resumen("docente")["accion_principal"]
+        self.assertEqual(accion_observada["tipo"], "observaciones")
+        self.assertEqual(accion_observada["seccion_id"], observado.seccion_id)
+        self.assertEqual(accion_observada["observaciones_pendientes"], 1)
+        self.cargar(self.db.get(CarpetaSeccion, observado.seccion_id))
+        self.assertIsNone(observado.subsanada_en_entrega_id)
+        accion_lista = resumen("docente")["accion_principal"]
+        self.assertEqual(accion_lista["tipo"], "presentar")
+        self.assertIsNone(accion_lista["seccion_id"])
+
+        reenvio = self.enviar()
+        self.assertEqual(resumen("revision")["entrega_pendiente"]["numero"], 2)
+        self.evaluar(reenvio)
+        ciclo.concluir(self.db, reenvio.id, self.director)
+        self.assertIsNone(resumen("revision")["entrega_pendiente"])
+        self.assertNotEqual(resumen("docente")["accion_principal"]["hito_id"], inicio["id"])
 
     def test_final_can_skip_partials_but_requires_all_items(self):
         self.completar(self.hitos[0])
@@ -210,3 +363,37 @@ class CicloTest(unittest.TestCase):
         detalle = next(d for d in entrega.detalles if d.seccion_id == seccion.id)
         self.assertEqual(detalle.version, 2)
         self.assertEqual(detalle.nombre, "reciente.pdf")
+
+    def test_pending_evaluations_stay_hidden_in_docente_view_until_concluded(self):
+        self.completar(self.hitos[0])
+        entrega = self.enviar()
+        observado = entrega.detalles[0]
+        for detalle in entrega.detalles:
+            dictamen = "observado" if detalle.id == observado.id else "aprobado"
+            ciclo.evaluar(self.db, entrega.id, detalle.id, self.director, dictamen, "Borrador interno")
+
+        vista_docente = serialize_carpeta_detail(self.carpeta)
+        detalles_docente = vista_docente["ciclo"]["entregas"][0]["detalles"]
+        self.assertTrue(all(d["dictamen"] == "pendiente" and d["comentario"] is None for d in detalles_docente))
+
+        vista_director = serialize_carpeta_detail(self.carpeta, incluir_evaluaciones_pendientes=True)
+        detalles_director = vista_director["ciclo"]["entregas"][0]["detalles"]
+        self.assertEqual(detalles_director[0]["dictamen"], "observado")
+        self.assertEqual(detalles_director[0]["comentario"], "Borrador interno")
+
+        # Un docente no puede ver borradores ni pasando vista=revision en el endpoint.
+        respuesta_docente = obtener_detalle_carpeta(self.carpeta.id, vista="revision", current_user=self.docente, db=self.db)
+        self.assertTrue(all(d["dictamen"] == "pendiente" and d["comentario"] is None for d in respuesta_docente["ciclo"]["entregas"][0]["detalles"]))
+
+        # En autorrevisión, el Director solo ve borradores desde vista=revision, nunca en vista=docente.
+        self.carpeta.asignacion.docente_id = self.director.id
+        self.db.commit()
+        como_docente = obtener_detalle_carpeta(self.carpeta.id, vista="docente", current_user=self.director, db=self.db)
+        como_revisor = obtener_detalle_carpeta(self.carpeta.id, vista="revision", current_user=self.director, db=self.db)
+        self.assertTrue(all(d["dictamen"] == "pendiente" and d["comentario"] is None for d in como_docente["ciclo"]["entregas"][0]["detalles"]))
+        self.assertEqual(como_revisor["ciclo"]["entregas"][0]["detalles"][0]["comentario"], "Borrador interno")
+
+        ciclo.concluir(self.db, entrega.id, self.director)
+        publicada = obtener_detalle_carpeta(self.carpeta.id, vista="docente", current_user=self.director, db=self.db)
+        self.assertEqual(publicada["ciclo"]["entregas"][0]["detalles"][0]["dictamen"], "observado")
+        self.assertEqual(publicada["ciclo"]["entregas"][0]["detalles"][0]["comentario"], "Borrador interno")

@@ -21,7 +21,7 @@ def serialize_carpeta_summary(carpeta: Carpeta) -> dict:
     return _serializar_resumen(carpeta, seguimiento, ahora)
 
 
-def serialize_carpetas_summary(db, consulta) -> list[dict]:
+def serialize_carpetas_summary(db, consulta, *, vista=None) -> list[dict]:
     carpetas = consulta.options(
         joinedload(Carpeta.asignacion).options(
             joinedload(Asignacion.docente), joinedload(Asignacion.curso), joinedload(Asignacion.semestre),
@@ -33,8 +33,17 @@ def serialize_carpetas_summary(db, consulta) -> list[dict]:
         ),
     ).all()
     ahora = datetime.now(timezone.utc)
-    seguimiento = resumir_carpetas(db, carpetas, ahora)
-    return [_serializar_resumen(carpeta, seguimiento[carpeta.id], ahora) for carpeta in carpetas]
+    seguimiento = resumir_carpetas(db, carpetas, ahora, vista=vista)
+    resultados = []
+    for carpeta in carpetas:
+        resumen = seguimiento[carpeta.id]
+        resultado = _serializar_resumen(carpeta, resumen, ahora)
+        if vista == "revision":
+            resultado["entrega_pendiente"] = resumen.entrega_pendiente
+        if vista == "docente":
+            resultado["accion_principal"] = resumen.accion_principal
+        resultados.append(resultado)
+    return resultados
 
 
 def _serializar_resumen(carpeta: Carpeta, seguimiento: ResumenSeguimiento, ahora: datetime) -> dict:
@@ -126,11 +135,15 @@ def _serializar_resumen(carpeta: Carpeta, seguimiento: ResumenSeguimiento, ahora
     }
 
 
-def serialize_carpeta_detail(carpeta: Carpeta) -> dict:
+def serialize_carpeta_detail(carpeta: Carpeta, *, incluir_evaluaciones_pendientes: bool = False) -> dict:
     from app.ciclo import consultar
 
     summary = serialize_carpeta_summary(carpeta)
-    summary["ciclo"] = consultar(object_session(carpeta), carpeta)
+    summary["ciclo"] = consultar(
+        object_session(carpeta),
+        carpeta,
+        incluir_evaluaciones_pendientes=incluir_evaluaciones_pendientes,
+    )
     vigentes = {s.id for s in secciones_vigentes(carpeta)}
     secciones_ordenadas = sorted(carpeta.secciones, key=lambda s: (s.id not in vigentes, s.plantilla.orden))
 
