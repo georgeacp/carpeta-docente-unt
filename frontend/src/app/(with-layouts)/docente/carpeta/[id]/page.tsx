@@ -144,10 +144,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   };
 
   const seccionParam = Number(search.get("seccion"));
-  const [seccionInicialId] = useState(seccionParam);
-  const [filtroLista, setFiltroLista] = useState<
-    "todas" | "observado" | "pendiente" | "aprobado" | "anteriores" | null
-  >(null);
+  const filtroLista = search.get("filtro");
 
   const [uploading, setUploading] = useState(false);
 
@@ -198,11 +195,15 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   }
 
   const { curso, semestre, metricas, secciones, historial } = carpeta;
-  const esEnlaceHistoricoInicial =
-    seccionParam === seccionInicialId &&
-    secciones.some((s) => s.id === seccionInicialId && s.historica);
+  const esEnlaceHistorico = secciones.some((s) => s.id === seccionParam && s.historica);
   const filtroEfectivo =
-    filtroLista ?? (esEnlaceHistoricoInicial ? "anteriores" : "todas");
+    filtroLista === "todas" ||
+    filtroLista === "observado" ||
+    filtroLista === "pendiente" ||
+    filtroLista === "aprobado" ||
+    filtroLista === "anteriores"
+      ? filtroLista
+      : esEnlaceHistorico ? "anteriores" : "todas";
 
   const seccionesFiltradas = secciones.filter((s) => {
     if (filtroEfectivo === "anteriores") return s.historica;
@@ -222,10 +223,10 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   const openSeccion = (seccionId: number) => {
     const target = secciones.find((s) => s.id === seccionId);
     if (!target) return;
-    setFiltroLista(target.historica ? "anteriores" : "todas");
     const next = new URLSearchParams(search.toString());
     next.set("vista", "documentacion");
     next.set("seccion", String(target.id));
+    next.delete("filtro");
     next.delete("hito");
     window.history.pushState(null, "", `?${next}`);
     focusDetailOnMobile();
@@ -414,7 +415,11 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                   <button
                     key={f.key}
                     aria-pressed={filtroEfectivo === f.key}
-                    onClick={() => setFiltroLista(f.key)}
+                    onClick={() => {
+                      const next = new URLSearchParams(search.toString());
+                      next.set("filtro", f.key);
+                      window.history.replaceState(null, "", `?${next}`);
+                    }}
                     className={cn(
                       "min-h-10 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors",
                       filtroEfectivo === f.key
