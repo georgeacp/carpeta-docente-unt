@@ -1,5 +1,12 @@
 {
   "skills": {
+    "git-commit": {
+      "commit": "0fc671a78ea05043690e7e2dda41b6e461575955",
+      "computedHash": "90716f49501831c6c0679509b295495021eae83923d6a39035ce7c2d9cd2e8f2",
+      "skillPath": "skills/git-commit/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
     "impeccable": {
       "computedHash": "496df5ded149c51ae12aec7b9265258d53e88d9cf22ee2b5edcaa7910b6e9458",
       "skillPath": ".agents/skills/impeccable/SKILL.md",

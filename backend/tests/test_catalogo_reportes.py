@@ -9,7 +9,7 @@ import test_ciclo as fixtures
 from postgres_test import postgres_schema
 
 from app import ciclo, configuracion, reportes
-from app.catalogo import FORMATOS, SECCIONES_UNT, inicializar_catalogo
+from app.catalogo import FORMATOS, inicializar_catalogo
 from app.db.ciclo import CambioConfiguracion, ConfiguracionCurso, HitoEntrega, RequisitoHito
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Curso, PlantillaSeccion, Semestre, Usuario
 from app.db.seed import crear_carpeta_para_asignacion
@@ -202,7 +202,7 @@ class CatalogoReportesTest(unittest.TestCase):
             db.commit()
             self.assertEqual(db.query(Usuario).count(), 0)
             self.assertEqual(db.query(PlantillaSeccion).filter(PlantillaSeccion.formato_oficial.has()).count(), len(FORMATOS))
-            self.assertEqual(db.query(PlantillaSeccion).filter(~PlantillaSeccion.formato_oficial.has()).count(), len(SECCIONES_UNT))
+            self.assertEqual(db.query(PlantillaSeccion).filter(~PlantillaSeccion.formato_oficial.has()).count(), 0)
 
             docente = Usuario(nombre="Docente QA", email="doc-qa@example.test", password_hash="x", rol="docente", escuela="Sistemas")
             curso = Curso(codigo="SIS-99", nombre="Curso futuro", escuela="Sistemas", ciclo=7)
@@ -224,9 +224,33 @@ class CatalogoReportesTest(unittest.TestCase):
             ciclo.inicializar_carpeta(db, carpeta_oficial)
             db.commit()
 
-            self.assertEqual([s.plantilla.nombre for s in carpeta_futuro.secciones], [item["nombre"] for item in SECCIONES_UNT])
+            nombres_futuros = [
+                "DECLARACIÓN DE CARGA HORARIA 2027-I" if codigo == "carga_horaria" else nombre
+                for codigo, nombre, _, _ in FORMATOS
+            ]
+            self.assertEqual([s.plantilla.nombre for s in carpeta_futuro.secciones], nombres_futuros)
             self.assertEqual([s.plantilla.nombre for s in carpeta_oficial.secciones], [formato[1] for formato in FORMATOS])
-            self.assertEqual(len(configuracion.consultar(db, curso.id, sem_futuro.id)["plantilla_ids"]), len(SECCIONES_UNT))
+            config = configuracion.consultar(db, curso.id, sem_futuro.id)
+            self.assertEqual(set(config["hitos"][2]["item_ids"]), {s.plantilla_id for s in carpeta_futuro.secciones})
+            futuro = carpeta_futuro.secciones[0].plantilla
+            oficial = carpeta_oficial.secciones[0].plantilla
+            self.assertEqual(futuro.codigo_oficial, oficial.codigo_oficial)
+            self.assertNotEqual(futuro.id, oficial.id)
+            futuro.nombre = "QA Información general 2027-I"
+            db.commit()
+            self.assertEqual(oficial.nombre, FORMATOS[0][1])
+            config["hitos"][2]["item_ids"] = [futuro.id]
+            configuracion.guardar(
+                db, curso.id, sem_futuro.id, ConfigurarCursoRequest.model_validate(config), docente,
+            )
+            cierre = configuracion.consultar(db, curso.id, sem_futuro.id)["hitos"][2]
+            self.assertEqual(cierre["item_ids"], [futuro.id])
+            self.assertEqual(len(configuracion.consultar(db, curso.id, sem_oficial.id)["hitos"][2]["item_ids"]), len(FORMATOS))
+            seccion = next(s for s in carpeta_futuro.secciones if s.plantilla_id == futuro.id)
+            ciclo.cargar(db, seccion.id, docente, "qa-cierre.pdf", b"%PDF-1.4\nQA", self.fixture.root)
+            presentada = ciclo.enviar(db, carpeta_futuro.id, cierre["id"], docente, self.fixture.root)
+            self.assertEqual([d.seccion_id for d in presentada.detalles], [seccion.id])
+            self.assertEqual(serialize_carpeta_detail(carpeta_futuro)["metricas"]["porcentaje_avance"], 100)
 
     def test_exportacion_sanea_caracteres_de_control_y_conserva_observaciones_extensas(self):
         normal = reportes.Reporte(

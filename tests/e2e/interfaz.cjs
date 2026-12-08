@@ -95,18 +95,18 @@ async function main() {
     }
 
     await page.setViewportSize({ width: 1440, height: 950 });
-    const docenteFormatos = page.getByRole("navigation", { name: "Navegación principal", exact: true }).getByRole("link", { name: "Formatos", exact: true });
-    assert.equal(await docenteFormatos.getAttribute("href"), "/formatos");
+    const docenteFormatos = page.getByRole("navigation", { name: "Navegación principal", exact: true }).getByRole("link", { name: "Ítems documentales", exact: true });
+    assert.equal(await docenteFormatos.getAttribute("href"), "/items-documentales");
     await docenteFormatos.click();
-    await page.waitForURL("**/formatos");
-    await page.getByRole("heading", { name: "Formatos", exact: true }).waitFor();
+    await page.waitForURL("**/items-documentales");
+    await page.getByRole("heading", { name: "Ítems documentales", exact: true }).waitFor();
     assert.equal(await docenteFormatos.getAttribute("aria-current"), "page");
-    assert.equal(await page.locator('main a[href="/formatos"]').count(), 0);
-    await page.getByRole("searchbox").waitFor();
+    assert.equal(await page.locator('main a[href="/items-documentales"]').count(), 0);
+    await page.getByRole("table", { name: "Ítems documentales" }).waitFor();
     await noOverflow();
     await page.setViewportSize({ width: 390, height: 844 });
     await noOverflow();
-    await screenshot("docente-formatos-mobile");
+    await screenshot("docente-items-documentales-mobile");
 
     await page.setViewportSize({ width: 1440, height: 950 });
     await login("revisor");
@@ -132,11 +132,11 @@ async function main() {
     await screenshot("revisor-mobile");
 
     await page.setViewportSize({ width: 1440, height: 950 });
-    const revisorFormatos = page.getByRole("navigation", { name: "Navegación principal", exact: true }).getByRole("link", { name: "Formatos", exact: true });
-    assert.equal(await revisorFormatos.getAttribute("href"), "/formatos");
+    const revisorFormatos = page.getByRole("navigation", { name: "Navegación principal", exact: true }).getByRole("link", { name: "Ítems documentales", exact: true });
+    assert.equal(await revisorFormatos.getAttribute("href"), "/items-documentales");
     await revisorFormatos.click();
-    await page.waitForURL("**/formatos");
-    await page.getByRole("heading", { name: "Formatos", exact: true }).waitFor();
+    await page.waitForURL("**/items-documentales");
+    await page.getByRole("heading", { name: "Ítems documentales", exact: true }).waitFor();
     assert.equal(await revisorFormatos.getAttribute("aria-current"), "page");
     await noOverflow();
 
@@ -147,7 +147,7 @@ async function main() {
       await page.getByRole("navigation", { name: "Navegación principal", exact: true }).getByRole("link", { name: "Plantillas y plazos", exact: true }).count(),
       0,
     );
-    for (const name of ["Cursos", "Usuarios", "Semestres", "Ítems documentales", "Hitos y plazos", "Formatos", "Asignaciones", "Reportes docentes"]) {
+    for (const name of ["Cursos", "Usuarios", "Semestres", "Ítems documentales", "Hitos y plazos", "Asignaciones", "Reportes docentes"]) {
       const link = page.getByRole("navigation", { name: "Navegación principal", exact: true }).getByRole("link", { name, exact: true });
       const destination = await link.getAttribute("href");
       await link.click();

@@ -7,7 +7,7 @@ import { SelectField } from "@/components/common/select-field";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
 import { Card } from "@/components/tailgrids/core/card";
-import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
+import { Dialog, DialogTitle } from "@/components/common/dialog";
 import {
   apiConcluirEntrega,
   apiCrearProrrogaRevisor,

@@ -14,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/tailgrids/core/card";
-import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
+import { Dialog, DialogTitle } from "@/components/common/dialog";
 import { TableCell, TableRow } from "@/components/tailgrids/core/table";
 import { TablaAdmin } from "./tabla-admin";
 import {

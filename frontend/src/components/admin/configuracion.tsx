@@ -21,9 +21,15 @@ import {
 import { ApiError } from "@/lib/api-error";
 import { academicDeadline } from "@/lib/academic-dates";
 import { ProrrogasConfiguracion } from "./prorrogas-configuracion";
+import { MigracionCatalogoAction } from "./migracion-catalogo";
 
 const input =
   "min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-brand-500 sm:text-sm";
+
+type ConfigurationDraft = {
+  baseline: ConfiguracionCurso;
+  hitos: ConfiguracionCurso["hitos"];
+};
 
 export function Configuracion({ catalogo }: { catalogo: CatalogoAdmin }) {
   const [curso, setCurso] = useState(catalogo.cursos[0]?.id ?? 0);
@@ -87,6 +93,7 @@ function ConfigurationLoader({
   catalogo: CatalogoAdmin;
 }) {
   const [editorRevision, setEditorRevision] = useState(0);
+  const [draft, setDraft] = useState<ConfigurationDraft | null>(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(
@@ -109,9 +116,11 @@ function ConfigurationLoader({
   } = useInstitutionalQuery(["admin-extensions", curso, semestre], loadProrrogas);
 
   const refresh = async () => {
-    if (loading || saving) return;
     const result = await reload();
-    if (result.isSuccess) setEditorRevision((revision) => revision + 1);
+    if (result.isSuccess) {
+      setDraft(null);
+      setEditorRevision((revision) => revision + 1);
+    }
   };
 
   return (
@@ -119,6 +128,14 @@ function ConfigurationLoader({
       <Button appearance="outline" isDisabled={loading || saving} onPress={refresh}>
         Actualizar
       </Button>
+      {catalogo.semestres.some((s) => s.id === semestre && s.nombre === "2026-II") && (
+        <MigracionCatalogoAction curso={curso} semestre={semestre} disabled={loading || saving} hasDraft={draft !== null} onApplied={() => {
+          setDraft(null);
+          invalidate("admin-catalog", "admin-config", "items-documentales", "migracion-catalogo", "report-preview",
+            "my-folders", "review-folders", "docente-folder", "revisor-folder");
+          void refresh();
+        }} />
+      )}
       {error && (
         <RequestError
           error={error}
@@ -136,11 +153,14 @@ function ConfigurationLoader({
               key={editorRevision}
               initial={data}
               catalogo={catalogo}
+              draft={draft}
+              onDraftChange={setDraft}
               refreshing={loading}
               onSave={async (draft) => {
                 setSaving(true);
                 try {
                   setData(await apiGuardarConfiguracion(draft));
+                  setDraft(null);
                   invalidate("admin-catalog", "report-preview");
                   setEditorRevision((revision) => revision + 1);
                   toast.success("Configuración guardada.");
@@ -177,18 +197,21 @@ function limaInput(iso: string) {
 function ConfigurationEditor({
   initial,
   catalogo,
+  draft,
+  onDraftChange,
   refreshing,
   onSave,
 }: {
   initial: ConfiguracionCurso;
   catalogo: CatalogoAdmin;
+  draft: ConfigurationDraft | null;
+  onDraftChange: (draft: ConfigurationDraft) => void;
   refreshing: boolean;
   onSave: (value: ConfiguracionCurso) => Promise<void>;
 }) {
-  const [draft, setDraft] = useState<{ baseline: ConfiguracionCurso; hitos: ConfiguracionCurso["hitos"] } | null>(null);
   const baseline = draft?.baseline ?? initial;
   const hitos = draft?.hitos ?? initial.hitos;
-  const setHitos = (next: ConfiguracionCurso["hitos"]) => setDraft({ baseline, hitos: next });
+  const setHitos = (next: ConfiguracionCurso["hitos"]) => onDraftChange({ baseline, hitos: next });
   const state = useSubmission();
   const [conflict, setConflict] = useState(false);
   const disabled = initial.bloqueada || state.pending || refreshing || conflict;
@@ -258,7 +281,7 @@ function ConfigurationEditor({
                   isSelected={hito.item_ids.includes(item.id)}
                   isDisabled={
                     disabled ||
-                    (hito.codigo === "cierre" && item.obligatoria && vigentes.has(item.id) && hito.item_ids.includes(item.id))
+                    (hito.codigo === "cierre" && !item.es_oficial && item.obligatoria && vigentes.has(item.id) && hito.item_ids.includes(item.id))
                   }
                   onChange={(selected) =>
                     setHitos(

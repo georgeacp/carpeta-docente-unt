@@ -11,7 +11,6 @@ import { Asignaciones } from "./asignaciones";
 import { Cursos } from "./cursos";
 import { Usuarios } from "./usuarios";
 import { Semestres } from "./semestres";
-import { Plantillas } from "./plantillas";
 import { Configuracion } from "./configuracion";
 type CatalogSection =
   | "resumen"
@@ -19,7 +18,6 @@ type CatalogSection =
   | "cursos"
   | "semestres"
   | "asignaciones"
-  | "plantillas"
   | "configuracion";
 
 export function CatalogPage({ section }: { section: CatalogSection }) {
@@ -95,9 +93,6 @@ export function CatalogPage({ section }: { section: CatalogSection }) {
           )}
           {section === "asignaciones" && (
             <Asignaciones catalogo={data} onUpdated={onUpdated} />
-          )}
-          {section === "plantillas" && (
-            <Plantillas catalogo={data} onUpdated={onUpdated} />
           )}
           {section === "configuracion" && <Configuracion catalogo={data} />}
         </>

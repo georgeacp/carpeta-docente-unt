@@ -76,7 +76,7 @@ export function CrearPlantillaForm({
       </div>
       <div>
         <label htmlFor="admin-plt-desc" className="mb-1 block text-sm font-medium text-text-secondary">
-          Descripción / indicaciones
+          Descripción e indicaciones
         </label>
         <textarea
           id="admin-plt-desc"

@@ -3,13 +3,15 @@ from typing import Annotated, Literal
 from datetime import date, datetime, time, timezone
 import unicodedata
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import FileResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from zoneinfo import ZoneInfo
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, union
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app import configuracion, descargas_reportes, prorrogas, reportes
-from app.catalogo import SEMESTRE_OFICIAL, bloquear_escrituras_catalogo
+from app import configuracion, descargas_reportes, migracion_catalogo, prorrogas, reportes
+from app.catalogo import SEMESTRE_OFICIAL, asegurar_catalogo_semestre, bloquear_escrituras_catalogo, ids_plantillas_en_uso
 from app.ciclo import inicializar_carpeta
 from app.core.security import (
     bloquear_usuario,
@@ -18,7 +20,18 @@ from app.core.security import (
     rotar_sesion_usuario,
     validar_politica_contrasena,
 )
-from app.db.ciclo import CicloCarpeta, Entrega, HitoEntrega, ProrrogaHito, RequisitoHito
+from app.core.config import settings
+from app.db.ciclo import (
+    CambioConfiguracion,
+    CicloCarpeta,
+    ConfiguracionCurso,
+    DetalleEntrega,
+    Entrega,
+    HitoEntrega,
+    ProrrogaHito,
+    RequisitoHito,
+    SesionUsuario,
+)
 from app.db.database import get_db
 from app.db.models import (
     Asignacion,
@@ -26,8 +39,11 @@ from app.db.models import (
     CarpetaSeccion,
     Curso,
     Documento,
+    FormatoDescargable,
     HistorialAccion,
+    Observacion,
     PlantillaSeccion,
+    PlantillaSemestre,
     Semestre,
     Usuario,
     utc_now,
@@ -214,11 +230,14 @@ def obtener_catalogo_completo(
     cursos = db.query(Curso).order_by(Curso.ciclo.asc(), Curso.codigo.asc()).all()
     usuarios = db.query(Usuario).order_by(Usuario.rol.asc(), Usuario.nombre.asc()).all()
     plantillas = db.query(PlantillaSeccion).options(
-        selectinload(PlantillaSeccion.formato_oficial)
+        selectinload(PlantillaSeccion.formato_oficial),
+        selectinload(PlantillaSeccion.plantilla_semestre),
     ).order_by(PlantillaSeccion.orden.asc(), PlantillaSeccion.id.asc()).all()
     en_uso_ids = set(db.scalars(select(CarpetaSeccion.plantilla_id).distinct())) | set(
         db.scalars(select(RequisitoHito.plantilla_id).distinct())
     )
+    semestre_base_id = next((s.id for s in semestres if s.nombre == SEMESTRE_OFICIAL), None)
+    usuarios_en_uso_ids = _usuarios_con_actividad_ids(db)
 
     return {
         "semestres": [
@@ -251,6 +270,7 @@ def obtener_catalogo_completo(
                 "escuela": u.escuela,
                 "categoria": u.categoria,
                 "activo": u.activo,
+                "en_uso": u.id in usuarios_en_uso_ids,
             }
             for u in usuarios
         ],
@@ -262,7 +282,10 @@ def obtener_catalogo_completo(
                 "descripcion": p.descripcion,
                 "obligatoria": p.obligatoria,
                 "tipos_permitidos": p.tipos_permitidos,
-                "es_oficial": bool(p.formato_oficial),
+                "es_oficial": bool(p.codigo_oficial),
+                "semestre_id": p.plantilla_semestre.semestre_id if p.plantilla_semestre else (
+                    semestre_base_id if p.formato_oficial else None
+                ),
                 "en_uso": p.id in en_uso_ids,
             }
             for p in plantillas
@@ -293,6 +316,8 @@ def crear_semestre(
         activo=payload.activo,
     )
     db.add(nuevo)
+    db.flush()
+    asegurar_catalogo_semestre(db, nuevo)
     db.commit()
     db.refresh(nuevo)
     return {
@@ -491,6 +516,37 @@ def _validar_estado_usuario(db, usuario: Usuario, current_user: Usuario, activo:
             )
 
 
+def _usuarios_con_actividad_ids(db: Session) -> set[int]:
+    consulta = union(
+        select(Asignacion.docente_id),
+        select(Documento.subido_por),
+        select(Observacion.revisor_id),
+        select(HistorialAccion.usuario_id),
+        select(FormatoDescargable.subido_por),
+        select(CambioConfiguracion.usuario_id),
+        select(Entrega.enviada_por),
+        select(Entrega.director_id).where(Entrega.director_id.is_not(None)),
+        select(ProrrogaHito.otorgada_por),
+        select(DetalleEntrega.evaluado_por).where(DetalleEntrega.evaluado_por.is_not(None)),
+    )
+    return set(db.scalars(consulta))
+
+
+def _usuario_tiene_actividad(db: Session, usuario_id: int) -> bool:
+    consultas = (
+        select(Asignacion.id).where(Asignacion.docente_id == usuario_id),
+        select(Documento.id).where(Documento.subido_por == usuario_id),
+        select(Observacion.id).where(Observacion.revisor_id == usuario_id),
+        select(HistorialAccion.id).where(HistorialAccion.usuario_id == usuario_id),
+        select(FormatoDescargable.id).where(FormatoDescargable.subido_por == usuario_id),
+        select(CambioConfiguracion.id).where(CambioConfiguracion.usuario_id == usuario_id),
+        select(Entrega.id).where(or_(Entrega.enviada_por == usuario_id, Entrega.director_id == usuario_id)),
+        select(ProrrogaHito.id).where(ProrrogaHito.otorgada_por == usuario_id),
+        select(DetalleEntrega.id).where(DetalleEntrega.evaluado_por == usuario_id),
+    )
+    return any(db.scalar(consulta.limit(1)) is not None for consulta in consultas)
+
+
 @router.patch("/usuarios/{usuario_id}")
 def actualizar_estado_usuario(
     usuario_id: int,
@@ -584,6 +640,37 @@ def restablecer_contrasena_usuario(
     rotar_sesion_usuario(db, usuario.id)
     db.commit()
     return {"ok": True, "id": usuario.id}
+
+
+@router.delete("/usuarios/{usuario_id}")
+def eliminar_usuario(
+    usuario_id: int,
+    current_user: Usuario = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    bloquear_escrituras_catalogo(db)
+    usuario = bloquear_usuario(db, usuario_id)
+    if usuario is None:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+    if usuario.id == current_user.id:
+        raise HTTPException(status_code=400, detail="No puede eliminar su propia cuenta.")
+    _validar_estado_usuario(db, usuario, current_user, activo=False, rol=usuario.rol)
+    if _usuario_tiene_actividad(db, usuario.id):
+        raise HTTPException(
+            status_code=409,
+            detail="No se puede eliminar un usuario con asignaciones, documentos, entregas o registros históricos. Desactive la cuenta en su lugar.",
+        )
+    try:
+        db.query(SesionUsuario).filter(SesionUsuario.usuario_id == usuario.id).delete(synchronize_session=False)
+        db.delete(usuario)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="No se puede eliminar un usuario con asignaciones, documentos, entregas o registros históricos. Desactive la cuenta en su lugar.",
+        )
+    return {"ok": True, "id": usuario_id}
 
 
 @router.post("/asignaciones")
@@ -762,10 +849,7 @@ def eliminar_asignacion(
 
 
 def _serializar_plantilla(db: Session, plantilla: PlantillaSeccion) -> dict:
-    en_uso = (
-        db.query(CarpetaSeccion.id).filter_by(plantilla_id=plantilla.id).first() is not None
-        or db.query(RequisitoHito.plantilla_id).filter_by(plantilla_id=plantilla.id).first() is not None
-    )
+    en_uso = plantilla.id in ids_plantillas_en_uso(db, [plantilla.id])
     return {
         "id": plantilla.id,
         "orden": plantilla.orden,
@@ -773,7 +857,7 @@ def _serializar_plantilla(db: Session, plantilla: PlantillaSeccion) -> dict:
         "descripcion": plantilla.descripcion,
         "obligatoria": plantilla.obligatoria,
         "tipos_permitidos": plantilla.tipos_permitidos,
-        "es_oficial": bool(plantilla.formato_oficial),
+        "es_oficial": bool(plantilla.codigo_oficial),
         "en_uso": en_uso,
     }
 
@@ -818,11 +902,17 @@ def actualizar_plantilla(
     if plantilla is None:
         raise HTTPException(status_code=404, detail="Ítem documental no encontrado.")
     nombre_clean = payload.nombre.strip()
-    duplicada = (
-        db.query(PlantillaSeccion)
-        .filter(func.lower(PlantillaSeccion.nombre) == func.lower(nombre_clean), PlantillaSeccion.id != plantilla_id)
-        .first()
+    mismo_nombre = db.query(PlantillaSeccion).filter(
+        func.lower(PlantillaSeccion.nombre) == func.lower(nombre_clean), PlantillaSeccion.id != plantilla_id,
     )
+    semestre_item = plantilla.plantilla_semestre
+    if semestre_item:
+        mismo_nombre = mismo_nombre.join(PlantillaSemestre).filter(
+            PlantillaSemestre.semestre_id == semestre_item.semestre_id,
+        )
+    else:
+        mismo_nombre = mismo_nombre.filter(~PlantillaSeccion.plantilla_semestre.has())
+    duplicada = mismo_nombre.first()
     if duplicada:
         raise HTTPException(status_code=400, detail="Ya existe otro ítem documental con ese nombre.")
     if plantilla.formato_oficial and not payload.obligatoria:
@@ -832,11 +922,18 @@ def actualizar_plantilla(
         )
     tipos = _normalizar_tipos_permitidos(payload.tipos_permitidos)
     tipos_actuales = _normalizar_tipos_permitidos(plantilla.tipos_permitidos or "pdf")
-    en_uso = (
-        db.query(CarpetaSeccion.id).filter_by(plantilla_id=plantilla.id).first() is not None
-        or db.query(RequisitoHito.plantilla_id).filter_by(plantilla_id=plantilla.id).first() is not None
-    )
-    if en_uso and (payload.obligatoria != plantilla.obligatoria or tipos != tipos_actuales):
+    en_uso = plantilla.id in ids_plantillas_en_uso(db, [plantilla.id])
+    if plantilla.codigo_oficial:
+        semestre_id = semestre_item.semestre_id if semestre_item else db.scalar(
+            select(Semestre.id).where(Semestre.nombre == SEMESTRE_OFICIAL)
+        )
+        if semestre_id is not None:
+            db.query(ConfiguracionCurso).filter_by(
+                semestre_id=semestre_id,
+            ).order_by(ConfiguracionCurso.curso_id).with_for_update().all()
+        if semestre_id is not None and configuracion.semestre_bloqueado(db, semestre_id):
+            raise HTTPException(status_code=409, detail="El semestre ya tiene documentos o entregas registradas.")
+    if en_uso and semestre_item is None and (payload.obligatoria != plantilla.obligatoria or tipos != tipos_actuales):
         raise HTTPException(
             status_code=409,
             detail="No puede cambiar la obligatoriedad ni los formatos permitidos de un ítem documental que ya está en uso.",
@@ -917,6 +1014,30 @@ def consultar_configuracion(curso_id: int, semestre_id: int,
                             db: Session = Depends(get_db)):
     from app.configuracion import consultar
     return consultar(db, curso_id, semestre_id)
+
+
+@router.get("/cursos/{curso_id}/semestres/{semestre_id}/migracion-catalogo")
+def previsualizar_migracion_catalogo(curso_id: int, semestre_id: int,
+                                    _: Usuario = Depends(require_roles(["admin"])),
+                                    db: Session = Depends(get_db)):
+    return migracion_catalogo.previsualizar(db, curso_id, semestre_id, settings.storage_path)
+
+
+@router.post("/cursos/{curso_id}/semestres/{semestre_id}/migracion-catalogo")
+def aplicar_migracion_catalogo(curso_id: int, semestre_id: int, payload: migracion_catalogo.AplicarMigracion,
+                               usuario: Usuario = Depends(require_roles(["admin"])),
+                               db: Session = Depends(get_db)):
+    return migracion_catalogo.aplicar(db, curso_id, semestre_id, payload, usuario, settings.storage_path)
+
+
+@router.get("/cursos/{curso_id}/semestres/{semestre_id}/migracion-catalogo/documentos/{documento_id}")
+def descargar_evidencia_migracion(curso_id: int, semestre_id: int, documento_id: int,
+                                  _: Usuario = Depends(require_roles(["admin"])),
+                                  db: Session = Depends(get_db)):
+    nombre, archivo = migracion_catalogo.archivo_para_revision(
+        db, curso_id, semestre_id, documento_id, settings.storage_path,
+    )
+    return FileResponse(archivo, filename=nombre, media_type="application/octet-stream")
 
 
 @router.put("/cursos/{curso_id}/semestres/{semestre_id}/configuracion")

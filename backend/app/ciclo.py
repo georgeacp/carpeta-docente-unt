@@ -95,6 +95,9 @@ def consultar(db, carpeta):
     hitos = db.query(HitoEntrega).filter_by(curso_id=carpeta.asignacion.curso_id, semestre_id=carpeta.asignacion.semestre_id).order_by(HitoEntrega.orden).all()
     plazos = plazos_vigentes_carpeta(db, carpeta, hitos)
     entregas = db.query(Entrega).filter_by(carpeta_id=carpeta.id).order_by(Entrega.id.desc()).all()
+    aprobadas = {e.hito_id: e for e in entregas if e.estado == "aprobada"}
+    ids_vigentes = {s.id for s in secciones_vigentes(carpeta)}
+    plantillas_por_seccion = {s.id: s.plantilla_id for s in carpeta.secciones}
     director_ids = {e.director_id for e in entregas if e.director_id is not None}
     directores = {u.id: u.nombre for u in db.query(Usuario).filter(Usuario.id.in_(director_ids)).all()}
     prorrogas_carpeta = []
@@ -102,6 +105,8 @@ def consultar(db, carpeta):
     for h in hitos:
         fecha_vigente, prorroga_efectiva, lista_prorrogas = plazos[h.id]
         prorrogas_carpeta.extend(lista_prorrogas)
+        anterior_aprobada = aprobadas.get(h.id)
+        item_ids = [r.plantilla_id for r in h.requisitos]
         hitos_data.append({
             "id": h.id,
             "codigo": h.codigo,
@@ -109,7 +114,14 @@ def consultar(db, carpeta):
             "fecha_limite": fecha_vigente.isoformat(),
             "fecha_limite_original": _utc(h.fecha_limite).isoformat(),
             "prorrogada": prorroga_efectiva is not None,
-            "item_ids": [r.plantilla_id for r in h.requisitos],
+            "item_ids": (
+                [plantillas_por_seccion[d.seccion_id] for d in anterior_aprobada.detalles]
+                if anterior_aprobada and any(
+                    d.seccion_id not in ids_vigentes or plantillas_por_seccion[d.seccion_id] not in item_ids
+                    for d in anterior_aprobada.detalles
+                )
+                else item_ids
+            ),
         })
     prorrogas_carpeta.sort(key=lambda p: (_utc(p.creada_en), p.id), reverse=True)
     return {
@@ -153,6 +165,10 @@ def cargar(db, seccion_id, usuario, nombre, contenido, storage, *, fecha=None):
                     HitoEntrega.semestre_id == asignacion.semestre_id,
                     HitoEntrega.codigo != "cierre",
                     RequisitoHito.plantilla_id == seccion.plantilla_id,
+                    ~db.query(Entrega.id).filter(
+                        Entrega.carpeta_id == carpeta.id, Entrega.hito_id == HitoEntrega.id,
+                        Entrega.estado == "aprobada",
+                    ).exists(),
                 ).first()
                 if requisito_parcial is None:
                     raise ErrorCiclo("Este formato es histórico. Cargue el documento en un formato vigente.")
@@ -203,7 +219,9 @@ def enviar(db, carpeta_id, hito_id, usuario, storage, *, fecha=None):
         candidatas = secciones_vigentes(carpeta) if hito.codigo == "cierre" else carpeta.secciones
         secciones = [
             s for s in candidatas
-            if s.plantilla_id in item_ids or (hito.codigo == "cierre" and s.plantilla.obligatoria)
+            if s.plantilla_id in item_ids or (
+                hito.codigo == "cierre" and s.plantilla.obligatoria and not s.plantilla.codigo_oficial
+            )
         ]
         for seccion in secciones:
             db.expire(seccion, ["documentos"])

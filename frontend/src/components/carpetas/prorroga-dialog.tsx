@@ -5,7 +5,7 @@ import { useSubmission } from "@/hooks/use-submission";
 import { academicDeadline, extractLimaDateAndTime, formatAcademicDeadline } from "@/lib/academic-dates";
 import { SelectField } from "@/components/common/select-field";
 import { Button } from "@/components/tailgrids/core/button";
-import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
+import { Dialog, DialogTitle } from "@/components/common/dialog";
 
 export interface ProrrogaHitoOption {
   id?: number | null;
@@ -61,7 +61,6 @@ function OpenProrrogaDialog({
       onOpenChange={(open) => {
         if (open || !state.pending) onOpenChange(open);
       }}
-      className="max-h-[90vh] overflow-y-auto"
     >
       <ProrrogaDialogForm
         title={title}

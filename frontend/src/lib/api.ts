@@ -9,6 +9,7 @@ export interface Usuario {
   escuela: string;
   categoria?: string;
   activo?: boolean;
+  en_uso?: boolean;
 }
 
 export interface MetricasCarpeta {
@@ -97,6 +98,7 @@ export interface SeccionCarpeta {
   estado: "pendiente" | "entregado" | "observado" | "aprobado";
   plantilla: {
     id: number;
+    formato_base_id?: number;
     orden: number;
     nombre: string;
     descripcion: string;
@@ -220,6 +222,7 @@ export interface CatalogoAdmin {
     obligatoria: boolean;
     tipos_permitidos: string;
     es_oficial?: boolean;
+    semestre_id?: number | null;
     en_uso?: boolean;
   }>;
   asignaciones: CarpetaSummary[];
@@ -237,10 +240,54 @@ export interface FormatoDescargable {
   extension: string;
   tamano_mb: number;
   archivo_vacio: boolean;
+  disponible?: boolean;
   previsualizable: boolean;
   subido_por: string;
   fecha_creacion: string | null;
   fecha_actualizacion: string | null;
+}
+
+export interface ItemCatalogoDocumental {
+  id: number;
+  codigo: string;
+  nombre: string;
+  orden: number;
+  descripcion: string | null;
+  obligatoria: boolean;
+  tipos_permitidos: string;
+  editable: boolean;
+  en_uso?: boolean;
+  formatos: FormatoDescargable[];
+}
+
+export interface CatalogoDocumental {
+  semestre_id: number | null;
+  semestres: { id: number; nombre: string }[];
+  items: ItemCatalogoDocumental[];
+}
+
+export interface MigracionCatalogo {
+  aplicada: boolean;
+  puede_aplicar: boolean;
+  motivo: string | null;
+  token: string;
+  items: { id: number; nombre: string }[];
+  hitos: { id: number; nombre: string }[];
+  carpetas: {
+    id: number;
+    seccion: string;
+    estado: string;
+    pendientes: number[];
+    documentos: {
+      id: number;
+      nombre: string;
+      version: number;
+      item_anterior: string;
+      disponible: boolean;
+      destinos: number[];
+      sugerencia: number | null;
+    }[];
+  }[];
 }
 
 export function tipoVistaPrevia(nombre: string): TipoVistaPrevia {
@@ -585,6 +632,47 @@ export async function apiFetchFormatos(
   return handleResponse<FormatoDescargable[]>(res);
 }
 
+export async function apiFetchCatalogoDocumental(semestreId?: number, signal?: AbortSignal) {
+  const query = semestreId === undefined ? "" : `?semestre_id=${semestreId}`;
+  const res = await request(`/api/formatos/items-documentales${query}`, {
+    headers: getAuthHeaders(),
+    signal,
+    cache: "no-store",
+  });
+  return handleResponse<CatalogoDocumental>(res);
+}
+
+export async function apiPrevisualizarMigracionCatalogo(curso: number, semestre: number, signal?: AbortSignal) {
+  const res = await request(`/api/admin/cursos/${curso}/semestres/${semestre}/migracion-catalogo`, {
+    headers: getAuthHeaders(),
+    signal,
+    cache: "no-store",
+  });
+  return handleResponse<MigracionCatalogo>(res);
+}
+
+export async function apiAplicarMigracionCatalogo(
+  curso: number,
+  semestre: number,
+  token: string,
+  correspondencias: { documento_id: number; plantilla_id: number }[],
+) {
+  const res = await request(`/api/admin/cursos/${curso}/semestres/${semestre}/migracion-catalogo`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+    body: JSON.stringify({ token, correspondencias }),
+  });
+  return handleResponse<{ ok: boolean; cambio_id: number }>(res);
+}
+
+export async function apiDescargarEvidenciaMigracion(curso: number, semestre: number, id: number, nombre: string) {
+  const res = await request(`/api/admin/cursos/${curso}/semestres/${semestre}/migracion-catalogo/documentos/${id}`, {
+    headers: getAuthHeaders(),
+    cache: "no-store",
+  });
+  await descargarArchivo(res, nombre);
+}
+
 export async function apiDescargarFormato(
   formatoId: number,
   nombreArchivo: string,
@@ -838,6 +926,14 @@ export async function apiRestablecerContrasenaUsuario(
       body: JSON.stringify({ password }),
     },
   );
+  return handleResponse<{ ok: boolean; id: number }>(res);
+}
+
+export async function apiEliminarUsuario(usuarioId: number) {
+  const res = await request(`/api/admin/usuarios/${usuarioId}`, {
+    method: "DELETE",
+    headers: { ...getAuthHeaders() },
+  });
   return handleResponse<{ ok: boolean; id: number }>(res);
 }
 

@@ -3,8 +3,10 @@
 import { useNavigationGuard } from "@/context/navigation-guard";
 
 import { SearchIcon } from '@/components/common/header/icons';
+import { dialogBackdropClass, dialogSurfaceClass } from '@/components/common/dialog';
 import { getNavDataByRole } from '@/components/common/sidebar/data';
 import { useAuth } from '@/context/auth-context';
+import { cn } from '@/utils/cn';
 import {
     InputGroup,
     InputGroupAddon,
@@ -135,8 +137,8 @@ export default function SearchBar() {
                 open={open}
                 onOpenChange={setOpen}
                 label="Buscar"
-                overlayClassName='fixed inset-0 z-50 bg-black/50 backdrop-blur-xs transition-opacity duration-200'
-                contentClassName='fixed top-1/2 left-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 rounded-xl border border-card-border bg-card-background text-text-primary shadow-2xl overflow-hidden outline-none max-sm:max-w-[calc(100%-2rem)]'
+                overlayClassName={cn('fixed inset-0 z-50 transition-opacity duration-200', dialogBackdropClass)}
+                contentClassName={cn('fixed top-1/2 left-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border text-text-primary shadow-2xl outline-none max-sm:max-w-[calc(100%-2rem)]', dialogSurfaceClass)}
             >
                 {/* Search Header Input */}
                 <div className='border-b border-card-border p-3.5'>

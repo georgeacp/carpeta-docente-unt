@@ -84,7 +84,6 @@ async function adminForms(browser) {
     asignaciones:'Nueva asignación',
     usuarios:'Nuevo usuario',
     semestres:'Nuevo semestre',
-    plantillas:'Nuevo ítem documental',
   };
   for (const [name, label] of Object.entries(sections)) {
     const listUrl = base + '/admin/' + name;
@@ -131,47 +130,12 @@ async function adminForms(browser) {
   await createCourse.click();
   assert.equal(await page.getByLabel(/^Código/).inputValue(),'');
 
-  const listUrl = base + '/admin/plantillas';
-  const createUrl = listUrl + '/nuevo';
-  await page.goto(createUrl);
-  const name = page.getByLabel('Nombre del ítem documental',{exact:true});
-  await name.fill('Ítem QA de la visita anterior');
-  const formats = page.getByRole('group',{name:'Formatos permitidos',exact:true});
-  const pdf = formats.getByRole('checkbox',{name:'PDF',exact:true});
-  await pdf.uncheck();
-  await formats.getByRole('checkbox',{name:'DOCX',exact:true}).uncheck();
-  const submitItem = page.getByRole('button',{name:'Agregar ítem documental',exact:true});
-  await submitItem.click();
-  const formatError = formats.getByRole('alert');
-  await formatError.waitFor();
-  assert.equal(await pdf.getAttribute('aria-invalid'),'true');
-  assert.equal(await pdf.getAttribute('aria-describedby'),await formatError.getAttribute('id'));
-  await pdf.check();
-  assert.equal(await formatError.count(),0);
-  assert.equal(await pdf.getAttribute('aria-invalid'),null);
-
-  let finishSave;
-  const pendingSave = new Promise(resolve => { finishSave = resolve; });
-  await context.route('**/api/admin/plantillas', async route => {
-    await pendingSave;
-    await route.fulfill({json:{id:99106}});
-  });
-  try {
-    const request = page.waitForRequest('**/api/admin/plantillas');
-    await submitItem.click();
-    await request;
-    await page.getByRole('link',{name:'Volver a Ítems documentales',exact:true}).click();
-    await page.waitForURL(listUrl);
-    await page.goBack();
-    await page.waitForURL(createUrl);
-    await name.fill('Ítem QA de la visita actual');
-    finishSave();
-    await page.getByText('Ítem documental registrado.',{exact:true}).waitFor();
-    await assert.rejects(page.waitForURL(listUrl,{timeout:1000}), {name:'TimeoutError'});
-    assert.equal(await name.inputValue(),'Ítem QA de la visita actual');
-  } finally {
-    finishSave();
-  }
+  await context.route('**/api/formatos/items-documentales', r => r.fulfill({json:{
+    semestre_id:null, semestres:[], items:[],
+  }}));
+  await page.goto(base + '/admin/plantillas/nuevo');
+  await page.waitForURL('**/admin/plantillas');
+  await page.getByRole('heading',{name:'Ítems documentales',exact:true}).waitFor();
   await context.close();
 }
 
@@ -185,12 +149,12 @@ async function semesterDeadline(browser) {
   await page.goto(`${base}/admin`);
   await page.goto(`${base}/admin/semestres`);
   await page.getByRole('button',{name:'Nuevo semestre',exact:true}).click();
-  await page.getByLabel('Fecha de Inicio',{exact:true}).fill('2028-04-01');
-  assert.equal(await page.getByLabel('Fecha de Término',{exact:true}).inputValue(),'2028-08-01');
-  await page.getByLabel('Fecha de Término',{exact:true}).fill('2028-07-30');
+  await page.getByLabel('Fecha de inicio',{exact:true}).fill('2028-04-01');
+  assert.equal(await page.getByLabel('Fecha de término',{exact:true}).inputValue(),'2028-08-01');
+  await page.getByLabel('Fecha de término',{exact:true}).fill('2028-07-30');
   assert.equal(await page.getByLabel('Fecha límite de cierre (hora de Perú)',{exact:true}).inputValue(),'2028-07-30');
   await page.getByLabel('Hora límite (hora de Perú)',{exact:true}).fill('22:30');
-  await page.getByRole('button',{name:'Crear y Activar Semestre',exact:true}).click();
+  await page.getByRole('button',{name:'Crear y activar semestre',exact:true}).click();
   await page.getByRole('dialog',{name:'Nuevo semestre',exact:true}).waitFor({state:'hidden'});
   assert.ok(page.url().endsWith('/admin/semestres'));
   assert.equal(saved.fecha_limite,'2028-07-31T03:30:00.000Z');

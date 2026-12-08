@@ -1,5 +1,5 @@
-import { CatalogCreatePage } from "@/components/admin/catalog-create-page";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <CatalogCreatePage section="plantillas" />;
+  redirect("/admin/plantillas");
 }

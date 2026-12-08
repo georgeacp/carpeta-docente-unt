@@ -1,6 +1,7 @@
 "use client";
 
 import Header from "@/components/common/header";
+import { dialogBackdropClass } from "@/components/common/dialog";
 import Sidebar from "@/components/common/sidebar";
 import {
   SheetContent,
@@ -62,6 +63,7 @@ export default function WithLayout({ children }: { children: ReactNode }) {
       {/*  Mobile sidebar (< xl) — Sheet sliding from the left  */}
 
       <SheetOverlay
+        className={dialogBackdropClass}
         isOpen={isMobileSheetOpen}
         onOpenChange={setIsMobileSheetOpen}
       >

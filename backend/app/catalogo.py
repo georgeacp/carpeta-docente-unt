@@ -3,7 +3,9 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import selectinload
 
 from app.db.ciclo import CambioConfiguracion, ConfiguracionCurso, HitoEntrega, RequisitoHito
-from app.db.models import Asignacion, Carpeta, CarpetaSeccion, FormatoOficial, PlantillaSeccion, Semestre
+from app.db.models import (
+    Asignacion, Carpeta, CarpetaSeccion, FormatoOficial, Inicializacion, PlantillaSeccion, PlantillaSemestre, Semestre,
+)
 
 SEMESTRE_OFICIAL = "2026-II"
 POR_CURSO = "Un formato por cada curso, con el nombre de cada experiencia curricular."
@@ -11,7 +13,7 @@ FORMATOS = (
     ("informacion_general", "INFORMACIÓN GENERAL", "Un formato por cada experiencia curricular.", "pdf,docx"),
     ("carga_horaria", "DECLARACIÓN DE CARGA HORARIA 2026-II", "Solicitarlo en secretaría del departamento.", "pdf,docx"),
     ("silabo", "SILABO POR COMPETENCIAS (SUV), OBJETIVOS (SGA)", None, "pdf,docx"),
-    ("socializacion", "(F2) SOCIALIZACIÓN DE SILABO", POR_CURSO, "pdf,docx"),
+    ("socializacion", "(F2) SOCIALIZACIÓN DE SILABO", POR_CURSO, "pdf,docx,xlsx"),
     ("asistencia", "(F3) ASISTENCIA DEL ESTUDIANTE – FADE", POR_CURSO, "pdf,xlsx"),
     ("calificaciones", "(F4) REPORTE DE CALIFICACIONES", POR_CURSO, "pdf,xlsx"),
     ("guias", "GUÍAS DE APRENDIZAJE", POR_CURSO, "pdf,docx,xlsx"),
@@ -28,107 +30,67 @@ EQUIVALENTES = {
     "6. Instrumentos de evaluación (exámenes, rúbricas, listas de cotejo)": "instrumentos",
 }
 
-SECCIONES_UNT = [
-    {
-        "orden": 1,
-        "nombre": "1. Datos del docente y carga horaria",
-        "descripcion": "Ficha curricular resumida, horario oficial y resolución de carga lectiva y no lectiva visada por el Departamento Académico.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx",
-    },
-    {
-        "orden": 2,
-        "nombre": "2. Sílabo por competencias visado",
-        "descripcion": "Sílabo oficial en formato UNT alineado al currículo vigente, firmado por el docente y visado por la Dirección de Escuela.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx",
-    },
-    {
-        "orden": 3,
-        "nombre": "3. Plan de sesiones y avance de contenidos",
-        "descripcion": "Cronograma detallado de las 16 semanas lectivas y registro de cumplimiento porcentual por unidad.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx,xlsx",
-    },
-    {
-        "orden": 4,
-        "nombre": "4. Registro de asistencia de estudiantes",
-        "descripcion": "Reporte consolidado de asistencia por unidad académica exportado del SUV o plantilla oficial.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,xlsx",
-    },
-    {
-        "orden": 5,
-        "nombre": "5. Registro de notas y registro auxiliar",
-        "descripcion": "Actas promocionales y registro auxiliar detallado de evaluaciones continuas y de unidad.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,xlsx",
-    },
-    {
-        "orden": 6,
-        "nombre": "6. Instrumentos de evaluación (exámenes, rúbricas, listas de cotejo)",
-        "descripcion": "Exámenes parciales/finales aplicados, rúbricas de proyectos y matrices de evaluación por resultados del estudiante.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx,xlsx",
-    },
-    {
-        "orden": 7,
-        "nombre": "7. Material didáctico empleado",
-        "descripcion": "Guías de laboratorio, diapositivas de cátedra, lecturas seleccionadas y recursos publicados en el Aula Virtual UNT.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx,png,jpg",
-    },
-    {
-        "orden": 8,
-        "nombre": "8. Evidencias de estudiantes (muestras de trabajos)",
-        "descripcion": "Muestras representativas (nota alta, promedio y baja) de informes, proyectos integradores o exámenes calificados.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx,png,jpg",
-    },
-    {
-        "orden": 9,
-        "nombre": "9. Informe final del curso y mejora continua",
-        "descripcion": "Análisis estadístico de aprobados/desaprobados, logro de competencias, dificultades encontradas y plan de mejora.",
-        "obligatoria": True,
-        "tipos_permitidos": "pdf,docx",
-    },
-    {
-        "orden": 10,
-        "nombre": "10. Tutoría, investigación formativa y RSU (si aplica)",
-        "descripcion": "Evidencias de consejería académica, vinculación con proyectos de Responsabilidad Social Universitaria o I+D.",
-        "obligatoria": False,
-        "tipos_permitidos": "pdf,docx,png,jpg",
-    },
-]
+def plantillas_oficiales(db, semestre):
+    consulta = select(PlantillaSeccion).order_by(PlantillaSeccion.orden, PlantillaSeccion.id)
+    if semestre.nombre == SEMESTRE_OFICIAL:
+        consulta = consulta.join(FormatoOficial)
+    else:
+        consulta = consulta.join(PlantillaSemestre).where(PlantillaSemestre.semestre_id == semestre.id)
+    return db.scalars(consulta.options(
+        selectinload(PlantillaSeccion.formato_oficial),
+        selectinload(PlantillaSeccion.plantilla_semestre).selectinload(PlantillaSemestre.base),
+    )).all()
 
 
-def plantillas_para_semestre(db, nombre):
-    consulta = select(PlantillaSeccion).options(selectinload(PlantillaSeccion.formato_oficial))
-    consulta = consulta.order_by(PlantillaSeccion.orden, PlantillaSeccion.id)
-    oficiales = PlantillaSeccion.formato_oficial.has()
-    if nombre == SEMESTRE_OFICIAL:
-        vigentes = db.scalars(consulta.where(oficiales)).all()
-        if vigentes:
-            return vigentes
-    return db.scalars(consulta.where(~oficiales)).all()
+def asegurar_catalogo_semestre(db, semestre):
+    if semestre.nombre == SEMESTRE_OFICIAL or plantillas_oficiales(db, semestre):
+        return
+    for orden, (codigo, nombre, descripcion, tipos) in enumerate(FORMATOS, 1):
+        if db.get(FormatoOficial, codigo) is not None:
+            db.add(PlantillaSemestre(
+                semestre_id=semestre.id,
+                codigo=codigo,
+                plantilla=PlantillaSeccion(
+                    nombre=nombre.replace(SEMESTRE_OFICIAL, semestre.nombre) if codigo == "carga_horaria" else nombre,
+                    descripcion=descripcion, orden=orden, obligatoria=True, tipos_permitidos=tipos,
+                ),
+            ))
+    db.flush()
+
+
+def ids_plantillas_en_uso(db, ids):
+    return set(db.scalars(
+        select(CarpetaSeccion.plantilla_id).where(CarpetaSeccion.plantilla_id.in_(ids))
+        .union(select(RequisitoHito.plantilla_id).where(RequisitoHito.plantilla_id.in_(ids)))
+    ))
+
+
+def _plantillas_anteriores(db, curso_id, semestre_id):
+    ids = (
+        select(CarpetaSeccion.plantilla_id)
+        .join(Carpeta).join(Asignacion)
+        .where(Asignacion.curso_id == curso_id, Asignacion.semestre_id == semestre_id)
+        .union(select(RequisitoHito.plantilla_id).join(HitoEntrega).where(
+            HitoEntrega.curso_id == curso_id, HitoEntrega.semestre_id == semestre_id,
+        ))
+    )
+    return db.scalars(
+        select(PlantillaSeccion).where(PlantillaSeccion.id.in_(ids))
+        .order_by(PlantillaSeccion.orden, PlantillaSeccion.id)
+    ).all()
 
 
 def plantillas_para_curso(db, curso_id, semestre):
-    if semestre.nombre == SEMESTRE_OFICIAL:
-        # Las nuevas asignaciones de un curso que conserva carpetas anteriores
-        # necesitan las mismas plantillas que sus requisitos congelados.
-        tiene_formatos = Carpeta.secciones.any(
-            CarpetaSeccion.plantilla.has(PlantillaSeccion.formato_oficial.has())
-        )
-        anterior = select(Carpeta.id).join(Carpeta.asignacion).where(
-            Asignacion.curso_id == curso_id, Asignacion.semestre_id == semestre.id,
-            Carpeta.secciones.any(), ~tiene_formatos,
-        )
-        if db.scalar(anterior.limit(1)) is not None:
-            return plantillas_para_semestre(db, None)
-        if configuracion_guardada(db, curso_id, semestre.id) and not requisitos_oficiales(db, curso_id, semestre.id):
-            return plantillas_para_semestre(db, None)
-    return plantillas_para_semestre(db, semestre.nombre)
+    vigentes = plantillas_oficiales(db, semestre)
+    anteriores = _plantillas_anteriores(db, curso_id, semestre.id)
+    if anteriores and not any(p.codigo_oficial for p in anteriores):
+        return anteriores
+    if vigentes:
+        return vigentes
+    # Compatibilidad con bases anteriores a la inicialización del catálogo.
+    return db.scalars(select(PlantillaSeccion).where(
+        ~PlantillaSeccion.formato_oficial.has(), ~PlantillaSeccion.plantilla_semestre.has(),
+    ).order_by(PlantillaSeccion.orden, PlantillaSeccion.id)).all()
 
 
 def configuracion_guardada(db, curso_id, semestre_id):
@@ -144,7 +106,7 @@ def requisitos_oficiales(db, curso_id, semestre_id):
 
 
 def secciones_vigentes(carpeta):
-    oficiales = [s for s in carpeta.secciones if s.plantilla.formato_oficial]
+    oficiales = [s for s in carpeta.secciones if s.plantilla.codigo_oficial]
     return oficiales or carpeta.secciones
 
 
@@ -157,9 +119,6 @@ def inicializar_catalogo(db):
     from app.configuracion import tiene_evidencia
 
     bloquear_escrituras_catalogo(db)
-    if db.scalar(select(PlantillaSeccion.id).where(~PlantillaSeccion.formato_oficial.has()).limit(1)) is None:
-        for item in SECCIONES_UNT:
-            db.add(PlantillaSeccion(**item))
     oficiales = {f.codigo: f for f in db.scalars(select(FormatoOficial)).all()}
     for orden, (codigo, nombre, descripcion, tipos) in enumerate(FORMATOS, 1):
         if codigo not in oficiales:
@@ -171,6 +130,14 @@ def inicializar_catalogo(db):
             db.add(formato)
             oficiales[codigo] = formato
     db.flush()
+    # Admitir la extensión distribuida sin sobrescribir ediciones posteriores.
+    if db.get(Inicializacion, "catalogo-f2-xlsx") is None:
+        socializacion = oficiales["socializacion"].plantilla
+        if socializacion.tipos_permitidos == "pdf,docx":
+            socializacion.tipos_permitidos = "pdf,docx,xlsx"
+        db.add(Inicializacion(clave="catalogo-f2-xlsx"))
+    for semestre in db.scalars(select(Semestre)).all():
+        asegurar_catalogo_semestre(db, semestre)
 
     equivalentes = {
         p.id: oficiales[EQUIVALENTES[p.nombre]].plantilla

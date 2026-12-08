@@ -4,8 +4,10 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import select, tuple_
+from sqlalchemy.orm import selectinload
 
-from app.db.ciclo import CicloCarpeta, Entrega, HitoEntrega, ProrrogaHito
+from app.db.ciclo import CicloCarpeta, DetalleEntrega, Entrega, HitoEntrega, ProrrogaHito
+from app.db.models import CarpetaSeccion
 from app.prorrogas import resolver_plazos_carpeta
 
 
@@ -14,6 +16,7 @@ class ResumenSeguimiento:
     estado: str = "borrador"
     cierre: datetime | None = None
     indicadores: dict | None = None
+    requisitos_cierre: frozenset[int] | None = None
 
 
 def resumir_carpetas(db, carpetas, ahora):
@@ -31,13 +34,14 @@ def resumir_carpetas(db, carpetas, ahora):
     hitos_por_oferta = defaultdict(list)
     hitos = db.scalars(select(HitoEntrega).where(
         tuple_(HitoEntrega.curso_id, HitoEntrega.semestre_id).in_(set(ofertas.values()))
-    )).all()
+    ).options(selectinload(HitoEntrega.requisitos))).all()
     for hito in hitos:
         hitos_por_oferta[hito.curso_id, hito.semestre_id].append(hito)
     entregas_por_carpeta = defaultdict(list)
     aprobadas_en = {}
+    cierres_aprobados = {}
     entregas = db.execute(
-        select(Entrega.carpeta_id, Entrega.hito_id, Entrega.tardia, Entrega.estado, Entrega.dictaminada_en, HitoEntrega.codigo)
+        select(Entrega.carpeta_id, Entrega.hito_id, Entrega.tardia, Entrega.estado, Entrega.dictaminada_en, HitoEntrega.codigo, Entrega.id)
         .outerjoin(HitoEntrega, Entrega.hito_id == HitoEntrega.id)
         .where(Entrega.carpeta_id.in_(carpetas_ids))
         .order_by(Entrega.dictaminada_en.desc())
@@ -46,6 +50,16 @@ def resumir_carpetas(db, carpetas, ahora):
         entregas_por_carpeta[entrega.carpeta_id].append(entrega)
         if entrega.codigo == "cierre" and entrega.estado == "aprobada":
             aprobadas_en.setdefault(entrega.carpeta_id, entrega.dictaminada_en)
+            cierres_aprobados.setdefault(entrega.carpeta_id, entrega.id)
+
+    requisitos_aprobados = defaultdict(set)
+    if cierres_aprobados:
+        for entrega_id, plantilla_id in db.execute(
+            select(DetalleEntrega.entrega_id, CarpetaSeccion.plantilla_id)
+            .join(CarpetaSeccion, CarpetaSeccion.id == DetalleEntrega.seccion_id)
+            .where(DetalleEntrega.entrega_id.in_(cierres_aprobados.values()))
+        ):
+            requisitos_aprobados[entrega_id].add(plantilla_id)
 
     prorrogas = defaultdict(list)
     if hitos:
@@ -68,7 +82,11 @@ def resumir_carpetas(db, carpetas, ahora):
             for prorroga in prorrogas[hito.id, alcance]
         ]
         plazos = resolver_plazos_carpeta(hitos_carpeta, registros, aprobadas_en.get(carpeta_id))
-        cierre = next((plazos[hito.id][0] for hito in hitos_carpeta if hito.codigo == "cierre"), None)
+        hito_cierre = next((hito for hito in hitos_carpeta if hito.codigo == "cierre"), None)
+        cierre = plazos[hito_cierre.id][0] if hito_cierre else None
+        requisitos_cierre = requisitos_aprobados.get(cierres_aprobados.get(carpeta_id))
+        if requisitos_cierre is None and hito_cierre is not None:
+            requisitos_cierre = {r.plantilla_id for r in hito_cierre.requisitos}
         resumenes[carpeta_id] = ResumenSeguimiento(estado, cierre, {
             "entregas_presentadas": len(entregas_carpeta),
             "entregas_tardias": sum(entrega.tardia for entrega in entregas_carpeta),
@@ -76,7 +94,7 @@ def resumir_carpetas(db, carpetas, ahora):
                 hito.id not in presentados and plazos[hito.id][0] < ahora for hito in hitos_carpeta
             ),
             "pendiente_revision": any(entrega.estado == "pendiente" for entrega in entregas_carpeta),
-        })
+        }, frozenset(requisitos_cierre) if requisitos_cierre is not None else None)
     return resumenes
 
 

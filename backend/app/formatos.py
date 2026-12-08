@@ -213,6 +213,13 @@ def serializar_formato(formato: FormatoDescargable) -> dict:
     }
 
 
+def formato_descargable_disponible(formato, storage):
+    try:
+        return resolver_archivo_formato(formato, storage).stat().st_size > 0
+    except (HTTPException, OSError):
+        return False
+
+
 def _resolver_autor_seed(db: Session, subido_por: int | None) -> int | None:
     if subido_por is not None:
         return subido_por

@@ -1,5 +1,5 @@
-import { CatalogPage } from "@/components/admin/catalog-page";
+import { ItemsDocumentalesPage } from "@/components/formatos/items-documentales-page";
 
 export default function Page() {
-  return <CatalogPage section="plantillas" />;
+  return <ItemsDocumentalesPage administrar />;
 }

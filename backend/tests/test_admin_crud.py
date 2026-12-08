@@ -458,3 +458,90 @@ class AdminCrudTest(unittest.TestCase):
             },
         )
         self.assertEqual(bad_role_switch.status_code, 400)
+
+    def test_eliminar_usuario_guards_and_session_cleanup(self):
+        # Crear usuario sin actividad y generar fila en sesiones_usuario + token activo
+        creado = self.client.post(
+            "/api/admin/usuarios",
+            json={
+                "nombre": "Usuario Temporal",
+                "email": "temporal@example.test",
+                "password": "clave-temporal-segura-2026",
+                "rol": "docente",
+                "escuela": "Sistemas",
+            },
+        )
+        self.assertEqual(creado.status_code, 200, creado.text)
+        nuevo_id = creado.json()["id"]
+
+        reset = self.client.post(
+            f"/api/admin/usuarios/{nuevo_id}/restablecer-contrasena",
+            json={"password": "clave-temporal-rotada-2026"},
+        )
+        self.assertEqual(reset.status_code, 200, reset.text)
+        login_nuevo = self.client.post(
+            "/api/auth/login",
+            json={"email": "temporal@example.test", "password": "clave-temporal-rotada-2026"},
+        )
+        self.assertEqual(login_nuevo.status_code, 200, login_nuevo.text)
+        token_nuevo = login_nuevo.json()["access_token"]
+
+        catalogo = self.client.get("/api/admin/catalogo")
+        self.assertEqual(catalogo.status_code, 200, catalogo.text)
+        por_id = {u["id"]: u for u in catalogo.json()["usuarios"]}
+        self.assertFalse(por_id[nuevo_id]["en_uso"])
+        self.assertTrue(por_id[self.fixture.docente.id]["en_uso"])
+
+        # Auto-eliminación prohibida, con actividad bloqueada 409 e inexistente 404
+        self.assertEqual(self.client.delete(f"/api/admin/usuarios/{self.admin.id}").status_code, 400)
+        self.assertEqual(self.client.delete(f"/api/admin/usuarios/{self.fixture.docente.id}").status_code, 409)
+        self.assertEqual(self.client.delete("/api/admin/usuarios/999999").status_code, 404)
+
+        # Eliminar usuario sin actividad limpia sesión y revoca el token previo
+        eliminado = self.client.delete(f"/api/admin/usuarios/{nuevo_id}")
+        self.assertEqual(eliminado.status_code, 200, eliminado.text)
+        self.assertEqual(eliminado.json(), {"ok": True, "id": nuevo_id})
+        self.db.expire_all()
+        self.assertIsNone(self.db.get(Usuario, nuevo_id))
+
+        self.client.app.dependency_overrides.pop(get_current_user)
+        self.assertEqual(
+            self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {token_nuevo}"}).status_code,
+            401,
+        )
+        self.client.app.dependency_overrides[get_current_user] = lambda: self.admin
+
+        # Protección del último administrador activo y eliminación permitida cuando queda otro
+        segundo_admin = Usuario(
+            nombre="Segundo Admin",
+            email="admin2@example.test",
+            password_hash=get_password_hash("clave-segundo-admin-2026"),
+            rol="admin",
+            escuela="Sistemas",
+            activo=False,
+        )
+        self.db.add(segundo_admin)
+        self.db.commit()
+        self.db.refresh(segundo_admin)
+
+        self.client.app.dependency_overrides[get_current_user] = lambda: segundo_admin
+        ultimo_admin = self.client.delete(f"/api/admin/usuarios/{self.admin.id}")
+        self.assertEqual(ultimo_admin.status_code, 400)
+
+        self.client.app.dependency_overrides[get_current_user] = lambda: self.admin
+        ok_admin = self.client.delete(f"/api/admin/usuarios/{segundo_admin.id}")
+        self.assertEqual(ok_admin.status_code, 200, ok_admin.text)
+
+        otro_admin = Usuario(
+            nombre="Tercer Admin",
+            email="admin3@example.test",
+            password_hash=get_password_hash("clave-tercer-admin-2026"),
+            rol="admin",
+            escuela="Sistemas",
+            activo=True,
+        )
+        self.db.add(otro_admin)
+        self.db.commit()
+        self.db.refresh(otro_admin)
+        ok_otro_admin = self.client.delete(f"/api/admin/usuarios/{otro_admin.id}")
+        self.assertEqual(ok_otro_admin.status_code, 200, ok_otro_admin.text)

@@ -3,7 +3,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/tailgrids/core/button";
-import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
+import { Dialog, DialogTitle } from "@/components/common/dialog";
 
 interface NavigationGuard {
   navigate: (action: () => void) => void;

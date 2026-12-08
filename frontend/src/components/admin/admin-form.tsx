@@ -55,7 +55,7 @@ export function AdminCreateActions({
 }) {
   return (
     <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-      <Button type="button" size="xl" appearance="outline" onPress={onCancel}>
+      <Button type="button" size="xl" variant="ghost" onPress={onCancel}>
         Cancelar
       </Button>
       <Button type="submit" size="xl">{children}</Button>

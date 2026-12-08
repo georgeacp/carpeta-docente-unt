@@ -9,7 +9,7 @@ import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
 import { Card, CardHeader, CardTitle } from "@/components/tailgrids/core/card";
-import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
+import { Dialog, DialogTitle } from "@/components/common/dialog";
 import { TableCell, TableRow } from "@/components/tailgrids/core/table";
 import { TablaAdmin } from "./tabla-admin";
 import {
@@ -114,7 +114,6 @@ export function Semestres({
         onOpenChange={(open) => {
           if (!open) setEditando(null);
         }}
-        className="max-h-[90vh] overflow-y-auto"
       >
         {editando && (
           <EditSemestreDialog
@@ -189,7 +188,7 @@ function EditSemestreDialog({
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="edit-sem-inicio" className="mb-1 block text-sm font-medium text-text-secondary">
-              Inicio
+              Fecha de inicio
             </label>
             <input
               id="edit-sem-inicio"
@@ -210,7 +209,7 @@ function EditSemestreDialog({
           </div>
           <div>
             <label htmlFor="edit-sem-fin" className="mb-1 block text-sm font-medium text-text-secondary">
-              Término (4 meses)
+              Fecha de término
             </label>
             <input
               id="edit-sem-fin"
@@ -230,7 +229,7 @@ function EditSemestreDialog({
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="edit-sem-lim-fecha" className="mb-1 block text-sm font-medium text-text-secondary">
-              Fecha límite (Perú)
+              Fecha límite de cierre (hora de Perú)
             </label>
             <input
               id="edit-sem-lim-fecha"
@@ -244,7 +243,7 @@ function EditSemestreDialog({
           </div>
           <div>
             <label htmlFor="edit-sem-lim-hora" className="mb-1 block text-sm font-medium text-text-secondary">
-              Hora límite (Perú)
+              Hora límite (hora de Perú)
             </label>
             <input
               id="edit-sem-lim-hora"

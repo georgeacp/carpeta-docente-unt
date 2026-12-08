@@ -9,6 +9,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
 from app.db.base import Base
@@ -86,6 +87,13 @@ class PlantillaSeccion(Base):
     tipos_permitidos = Column(String(120), default="pdf,docx,xlsx,png,jpg")
 
     formato_oficial = relationship("FormatoOficial", uselist=False, back_populates="plantilla")
+    plantilla_semestre = relationship("PlantillaSemestre", uselist=False, back_populates="plantilla")
+
+    @property
+    def codigo_oficial(self):
+        if self.plantilla_semestre:
+            return self.plantilla_semestre.codigo
+        return self.formato_oficial.codigo if self.formato_oficial else None
 
 
 class FormatoOficial(Base):
@@ -94,6 +102,17 @@ class FormatoOficial(Base):
     codigo = Column(String(32), primary_key=True)
     plantilla_id = Column(Integer, ForeignKey("plantilla_secciones.id"), unique=True, nullable=False)
     plantilla = relationship("PlantillaSeccion", back_populates="formato_oficial")
+
+
+class PlantillaSemestre(Base):
+    __tablename__ = "plantillas_semestre"
+    __table_args__ = (UniqueConstraint("plantilla_id"),)
+
+    semestre_id = Column(Integer, ForeignKey("semestres.id"), primary_key=True)
+    codigo = Column(String(32), ForeignKey("formatos_oficiales.codigo"), primary_key=True)
+    plantilla_id = Column(Integer, ForeignKey("plantilla_secciones.id"), nullable=False)
+    plantilla = relationship("PlantillaSeccion", back_populates="plantilla_semestre")
+    base = relationship("FormatoOficial")
 
 
 class Carpeta(Base):

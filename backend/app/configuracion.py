@@ -36,8 +36,8 @@ def predeterminados(db, curso_id, semestre):
             fecha = utc(semestre.fecha_limite)
         items = []
         for plantilla in plantillas:
-            if plantilla.formato_oficial:
-                if codigo != "inicio" or plantilla.formato_oficial.codigo in FORMATOS_INICIO:
+            if plantilla.codigo_oficial:
+                if codigo != "inicio" or plantilla.codigo_oficial in FORMATOS_INICIO:
                     items.append(plantilla.id)
                 continue
             titulo = plantilla.nombre.lower()
@@ -56,6 +56,16 @@ def tiene_evidencia(db, curso_id, semestre_id):
     carpetas = db.query(Carpeta.id).join(Asignacion).filter(Asignacion.curso_id == curso_id, Asignacion.semestre_id == semestre_id)
     documentos = db.query(Documento.id).join(CarpetaSeccion).filter(CarpetaSeccion.carpeta_id.in_(carpetas))
     return documentos.first() is not None or db.query(Entrega.id).filter(Entrega.carpeta_id.in_(carpetas)).first() is not None
+
+
+def semestre_bloqueado(db, semestre_id):
+    carpetas = db.query(Carpeta.id).join(Asignacion).filter(Asignacion.semestre_id == semestre_id)
+    documentos = db.query(Documento.id).join(CarpetaSeccion).filter(CarpetaSeccion.carpeta_id.in_(carpetas))
+    return (
+        db.query(ConfiguracionCurso.curso_id).filter_by(semestre_id=semestre_id, bloqueada=True).first() is not None
+        or documentos.first() is not None
+        or db.query(Entrega.id).filter(Entrega.carpeta_id.in_(carpetas)).first() is not None
+    )
 
 
 def asegurar(db, curso_id, semestre_id):
@@ -127,7 +137,7 @@ def guardar(db, curso_id, semestre_id, payload, usuario):
             if hito.fecha_limite < anterior_fecha:
                 raise ErrorCiclo("Las fechas deben estar ordenadas desde el inicio del semestre.", 400)
             anterior_fecha = hito.fecha_limite
-        obligatorios = {p.id for p in plantillas.values() if p.obligatoria}
+        obligatorios = {p.id for p in plantillas.values() if p.obligatoria and not p.codigo_oficial}
         if not obligatorios <= set(datos["cierre"].item_ids):
             raise ErrorCiclo("El cierre debe incluir todos los ítems obligatorios.", 400)
         if control is None:
