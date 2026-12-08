@@ -43,6 +43,8 @@ async function catalogoDocente(browser) {
     await page.goto(base + "/formatos");
     await page.waitForURL("**/items-documentales");
     await page.getByRole("table", { name: "Ítems documentales" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: /Semestre/ }).count(), 0);
+    assert.equal(await page.getByRole("link", { name: "Formatos sin vincular" }).count(), 0);
     assert.equal(await page.getByRole("row").count(), 11);
     assert.equal(await page.getByRole("link", { name: "Formatos", exact: true }).count(), 0);
     const sinArchivo = page.getByRole("button", { name: "Descargar plantilla de Declaración de carga horaria", exact: true });
@@ -113,6 +115,8 @@ async function administracion(browser) {
     const page = await context.newPage();
     await page.goto(base + "/admin/plantillas");
     await page.getByRole("table", { name: "Ítems documentales" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: /Semestre/ }).count(), 0);
+    assert.equal(await page.getByRole("link", { name: "Formatos sin vincular" }).count(), 0);
     assert.equal(await page.getByRole("row").count(), 11);
     const archivoVacio = page.getByRole("button", { name: "Descargar Plantilla de socialización", exact: true });
     assert.equal(await archivoVacio.getAttribute("title"), "Archivo pendiente de reemplazo");
@@ -158,9 +162,6 @@ async function administracion(browser) {
     const nuevo = page.getByRole("dialog", { name: "Nuevo formato", exact: true });
     await nuevo.getByText("Sílabo por competencias", { exact: true }).waitFor();
     await nuevo.getByRole("button", { name: "Cancelar", exact: true }).click();
-    await page.getByRole("button", { name: /Semestre/ }).click();
-    await page.getByRole("option", { name: "2027-I", exact: true }).click();
-    await page.getByRole("table", { name: "Ítems documentales" }).waitFor();
     const tema = page.getByRole("button", { name: "Tema", exact: true });
     if (await page.locator("html").getAttribute("data-theme") !== "dark") await tema.click();
     await page.locator("html[data-theme='dark']").waitFor();

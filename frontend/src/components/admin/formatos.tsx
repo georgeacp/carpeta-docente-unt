@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { SelectField, type SelectOption } from "@/components/common/select-field";
 import { Button } from "@/components/tailgrids/core/button";
 import { Dialog, DialogTitle } from "@/components/common/dialog";
 import { useSubmission } from "@/hooks/use-submission";
@@ -22,21 +21,17 @@ export function FormatoFormDialog({
   onOpenChange,
   initial,
   itemFijo,
-  plantillaOptions,
   onSaved,
 }: {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   initial?: FormatoDescargable;
+  itemFijo: { id: number; nombre: string };
   onSaved: () => void;
-} & (
-  | { itemFijo: SelectOption; plantillaOptions?: never }
-  | { itemFijo?: never; plantillaOptions: SelectOption[] | undefined; initial: FormatoDescargable }
-)) {
+}) {
   const state = useSubmission();
   const [titulo, setTitulo] = useState(initial?.titulo ?? "");
   const [descripcion, setDescripcion] = useState(initial?.descripcion ?? "");
-  const [plantillaId, setPlantillaId] = useState(String(initial?.plantilla_id ?? ""));
   const [archivo, setArchivo] = useState<File | null>(null);
 
   const isEdit = Boolean(initial);
@@ -47,7 +42,7 @@ export function FormatoFormDialog({
       if (!isEdit && !archivo) {
         throw new Error("Selecciona un archivo para registrar el formato.");
       }
-      const destino = itemFijo ? Number(itemFijo.id) : plantillaId ? Number(plantillaId) : null;
+      const destino = Number(itemFijo.id);
       if (isEdit && initial) {
         await apiActualizarFormato(initial.id, {
           titulo,
@@ -121,12 +116,7 @@ export function FormatoFormDialog({
           />
         </div>
 
-        {itemFijo ? (
-          <p className="text-sm text-text-secondary">{itemFijo.nombre}</p>
-        ) : (
-          <SelectField label="Ítem documental" value={plantillaId} onChange={setPlantillaId}
-            options={plantillaOptions ?? []} emptyLabel="Sin vincular" disabled={state.pending || !plantillaOptions} />
-        )}
+        <p className="text-sm text-text-secondary">{itemFijo.nombre}</p>
 
         <div>
           <label

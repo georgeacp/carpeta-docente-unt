@@ -1,20 +1,20 @@
 "use client";
 
-import Link from "next/link";
-import { Fragment, useCallback, useState } from "react";
+import { Fragment, useState } from "react";
 import { Download1, PenToSquare, Trash1, Upload1 } from "@tailgrids/icons";
 import { toast } from "sonner";
 import { DeleteFormatoDialog, FormatoFormDialog } from "@/components/admin/formatos";
 import { EditPlantillaDialog } from "@/components/admin/plantillas";
 import { TablaAdmin } from "@/components/admin/tabla-admin";
+import { Breadcrumbs } from "@/components/common/breadcrumbs";
 import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { Dialog } from "@/components/common/dialog";
 import { RequestError } from "@/components/common/request-error";
-import { SelectField } from "@/components/common/select-field";
 import { TableActionGroup, TableIconAction } from "@/components/common/table-actions";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Card } from "@/components/tailgrids/core/card";
 import { TableCell, TableRow } from "@/components/tailgrids/core/table";
+import { useAuth } from "@/context/auth-context";
 import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { apiDescargarFormato, apiFetchCatalogoDocumental, type FormatoDescargable, type ItemCatalogoDocumental } from "@/lib/api";
 
@@ -24,47 +24,44 @@ type Edicion =
   | { tipo: "eliminar"; formato: FormatoDescargable };
 
 export function ItemsDocumentalesPage({ administrar = false }: { administrar?: boolean }) {
-  const [semestre, setSemestre] = useState<number>();
+  const { usuario } = useAuth();
   const [edicion, setEdicion] = useState<Edicion | null>(null);
-  const load = useCallback((signal: AbortSignal) => apiFetchCatalogoDocumental(semestre, signal), [semestre]);
-  const { data, error, loading, isPlaceholderData, reload } = useInstitutionalQuery(["items-documentales", administrar, semestre ?? "activo"], load, 30_000, true);
+  const { data, error, loading, reload } = useInstitutionalQuery(
+    ["items-documentales", administrar],
+    apiFetchCatalogoDocumental,
+    30_000,
+  );
   const invalidate = useInstitutionalInvalidation();
   const close = () => setEdicion(null);
   const onSaved = () => {
-    setEdicion((actual) => actual === edicion ? null : actual);
+    setEdicion((actual) => (actual === edicion ? null : actual));
     invalidate("items-documentales", "formatos", "admin-catalog", "admin-config");
     void reload();
   };
 
   const esCatalogoBase = data?.semestres.find((s) => s.id === data.semestre_id)?.nombre === "2026-II";
+  const seccionRaiz = administrar
+    ? "Gestión académica"
+    : usuario?.rol === "revisor"
+      ? "Dirección de Escuela"
+      : "Docencia";
 
   return (
     <div className="mt-6 space-y-5 px-4 lg:px-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="text-2xl font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
           Ítems documentales
         </h1>
-        {administrar && (
-          <Link href="/admin/formatos" className="text-sm font-medium text-text-primary underline">
-            Formatos sin vincular
-          </Link>
-        )}
-        {!!data?.semestres.length && (
-          <SelectField
-            label="Semestre"
-            value={semestre ?? data.semestre_id ?? ""}
-            onChange={(valor) => {
-              close();
-              setSemestre(Number(valor));
-            }}
-            options={data.semestres}
-            className="w-full sm:w-52"
-          />
-        )}
+        <Breadcrumbs
+          items={[
+            { label: seccionRaiz },
+            { label: "Ítems documentales" },
+          ]}
+        />
       </header>
       {error && <RequestError error={error} pending={loading} stale={!!data} onRetry={reload} />}
-      {loading && (!data || isPlaceholderData) && <ContentSkeleton layout="table" />}
-      {data && !isPlaceholderData && (
+      {loading && !data && <ContentSkeleton layout="items-table" />}
+      {data && (
         <Card className="p-3 sm:p-5">
           <TablaAdmin
             titulo="Ítems documentales"
@@ -78,7 +75,7 @@ export function ItemsDocumentalesPage({ administrar = false }: { administrar?: b
               { id: "tipos", titulo: "Tipos de archivo admitidos", clase: "hidden lg:table-cell" },
               { id: "descarga", titulo: "Plantillas", clase: administrar ? "max-lg:w-48 lg:min-w-56" : "max-lg:w-24" },
             ]}
-            vacio="Este semestre aún no tiene ítems documentales."
+            vacio="Aún no hay ítems documentales registrados."
             fila={(item) => <FilaItem key={item.id} item={item} administrar={administrar} onEdit={setEdicion} />}
           />
         </Card>
