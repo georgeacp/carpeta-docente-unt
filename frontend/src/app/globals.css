@@ -680,6 +680,16 @@
   --badge-neutral-icon-color: #d4d4d8;
 }
 
+:root,
+[data-theme="dark"] {
+  --button-disabled-background: var(--background-gray-secondary_alt);
+  --button-disabled-border: var(--border-secondary-alt);
+  --button-disabled-text: var(--text-tertiary);
+  --button-outline-disabled-background: var(--button-disabled-background);
+  --button-outline-disabled-border: var(--button-disabled-border);
+  --button-outline-disabled-text: var(--button-disabled-text);
+}
+
 @layer base {
   ::selection {
     color: var(--text-primary);
@@ -694,6 +704,19 @@
   input,
   textarea {
     caret-color: var(--brand-500);
+  }
+
+  input:is([type="checkbox"], [type="radio"]):not(:checked) {
+    background-color: var(--checkbox-background);
+  }
+
+  input:is([type="checkbox"], [type="radio"]):checked {
+    color: var(--checkbox-checked-background);
+  }
+
+  input:is([type="checkbox"], [type="radio"]):focus {
+    --tw-ring-color: var(--brand-500);
+    --tw-ring-offset-color: var(--background-white-primary);
   }
 
   [role="progressbar"] > div > div {

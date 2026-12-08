@@ -9,7 +9,7 @@ import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
 import { Card, CardHeader, CardTitle } from "@/components/tailgrids/core/card";
-import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
+import { Dialog, DialogTitle } from "@/components/common/dialog";
 import { TableCell, TableRow } from "@/components/tailgrids/core/table";
 import { TablaAdmin } from "./tabla-admin";
 import { CatalogoAdmin, apiActualizarCurso } from "@/lib/api";
@@ -160,7 +160,7 @@ function EditCursoDialog({
         </div>
         <div>
           <label htmlFor="edit-cur-nombre" className="mb-1 block text-sm font-medium text-text-secondary">
-            Nombre de la Asignatura
+            Nombre de la asignatura
           </label>
           <input
             id="edit-cur-nombre"

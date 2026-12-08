@@ -185,12 +185,12 @@ async function semesterDeadline(browser) {
   await page.goto(`${base}/admin`);
   await page.goto(`${base}/admin/semestres`);
   await page.getByRole('button',{name:'Nuevo semestre',exact:true}).click();
-  await page.getByLabel('Fecha de Inicio',{exact:true}).fill('2028-04-01');
-  assert.equal(await page.getByLabel('Fecha de Término',{exact:true}).inputValue(),'2028-08-01');
-  await page.getByLabel('Fecha de Término',{exact:true}).fill('2028-07-30');
+  await page.getByLabel('Fecha de inicio',{exact:true}).fill('2028-04-01');
+  assert.equal(await page.getByLabel('Fecha de término',{exact:true}).inputValue(),'2028-08-01');
+  await page.getByLabel('Fecha de término',{exact:true}).fill('2028-07-30');
   assert.equal(await page.getByLabel('Fecha límite de cierre (hora de Perú)',{exact:true}).inputValue(),'2028-07-30');
   await page.getByLabel('Hora límite (hora de Perú)',{exact:true}).fill('22:30');
-  await page.getByRole('button',{name:'Crear y Activar Semestre',exact:true}).click();
+  await page.getByRole('button',{name:'Crear y activar semestre',exact:true}).click();
   await page.getByRole('dialog',{name:'Nuevo semestre',exact:true}).waitFor({state:'hidden'});
   assert.ok(page.url().endsWith('/admin/semestres'));
   assert.equal(saved.fecha_limite,'2028-07-31T03:30:00.000Z');

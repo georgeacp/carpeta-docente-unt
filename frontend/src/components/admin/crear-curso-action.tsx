@@ -54,12 +54,13 @@ function CrearCursoForm({ onCreated, onCancel }: { onCreated: () => void; onCanc
             htmlFor="admin-curCodigo"
             className="mb-1 block text-sm font-medium text-text-secondary"
           >
-            Código (Ej. ING-601)
+            Código
           </label>
           <input
             id="admin-curCodigo"
             aria-describedby="curso-feedback"
             type="text"
+            placeholder="Ej. ING-601"
             value={curCodigo}
             onChange={(e) => setCurCodigo(e.target.value)}
             required

@@ -22,9 +22,10 @@ async function main() {
         '/admin/cursos':'Nuevo curso',
         '/admin/asignaciones':'Nueva asignación',
         '/admin/semestres':'Nuevo semestre',
+        '/admin/usuarios':'Nuevo usuario',
       };
       const routes = role === 'admin'
-        ? ['/admin/cursos', '/admin/asignaciones', '/admin/semestres', '/profile/account']
+        ? ['/admin/cursos', '/admin/asignaciones', '/admin/semestres', '/admin/usuarios', '/profile/account']
         : [`/${role}/carpeta/1`, '/profile/account'];
       for(const route of routes) {
         await page.goto(base+route);
@@ -57,11 +58,33 @@ async function main() {
         if (createLabel) {
           await page.getByRole('button',{name:createLabel,exact:true}).click();
           const dialog = page.getByRole('dialog',{name:createLabel,exact:true});
-          const color = await dialog.evaluate(el=>getComputedStyle(el).backgroundColor);
-          assert.equal(color,'rgb(23, 23, 24)');
+          await dialog.waitFor();
+          const appearance = (element) => {
+            const panel = getComputedStyle(element);
+            const backdrop = getComputedStyle(element.parentElement.parentElement);
+            return { surface: panel.backgroundColor, overlay: backdrop.backgroundColor, blur: backdrop.backdropFilter };
+          };
+          const createAppearance = await dialog.evaluate(appearance);
+          assert.equal(createAppearance.surface, 'rgb(9, 9, 11)');
+          assert.match(createAppearance.overlay, /0[, ]+0[, ]+0(?:, | \/ )0\.7\)$/);
+          assert.match(createAppearance.blur, /blur\(/);
+          if (route === '/admin/usuarios') {
+            await dialog.getByLabel('Nombre completo', {exact:true}).waitFor();
+            await dialog.getByLabel('Correo institucional', {exact:true}).waitFor();
+          }
           await page.screenshot({path:path.join(output,captureName+'-dialog-dark.png')});
           await page.keyboard.press('Escape');
           await dialog.waitFor({state:'hidden'});
+          if (route === '/admin/usuarios') {
+            await page.getByRole('button',{name:`Editar usuario ${user.nombre}`,exact:true}).click();
+            const edit = page.getByRole('dialog',{name:'Editar usuario',exact:true});
+            assert.equal(await edit.getByLabel('Nombre completo',{exact:true}).inputValue(),user.nombre);
+            assert.equal(await edit.getByLabel('Correo institucional',{exact:true}).inputValue(),user.email);
+            assert.deepEqual(await edit.evaluate(appearance),createAppearance);
+            await page.screenshot({path:path.join(output,'admin-usuarios-edit-dark.png')});
+            await edit.getByRole('button',{name:'Cerrar',exact:true}).click();
+            await edit.waitFor({state:'hidden'});
+          }
         }
         if (route === '/admin/cursos') {
           const account = page.getByRole('button',{name:'Mi cuenta',exact:true});

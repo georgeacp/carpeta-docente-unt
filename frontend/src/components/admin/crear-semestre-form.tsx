@@ -81,12 +81,13 @@ export function CrearSemestreForm({
           htmlFor="admin-semNombre"
           className="mb-1 block text-sm font-medium text-text-secondary"
         >
-          Denominación (Ej. 2027-I)
+          Denominación
         </label>
         <input
           id="admin-semNombre"
           aria-describedby="semestre-feedback"
           type="text"
+          placeholder="Ej. 2027-I"
           value={semNombre}
           onChange={(e) => setSemNombre(e.target.value)}
           required
@@ -98,7 +99,7 @@ export function CrearSemestreForm({
           htmlFor="admin-semInicio"
           className="mb-1 block text-sm font-medium text-text-secondary"
         >
-          Fecha de Inicio
+          Fecha de inicio
         </label>
         <input
           id="admin-semInicio"
@@ -115,7 +116,7 @@ export function CrearSemestreForm({
           htmlFor="admin-semFin"
           className="mb-1 block text-sm font-medium text-text-secondary"
         >
-          Fecha de Término
+          Fecha de término
         </label>
         <input
           id="admin-semFin"
@@ -193,7 +194,7 @@ export function CrearSemestreForm({
           Al activar este semestre se desactivará el semestre vigente.
         </p>
       </div>
-      <AdminCreateActions onCancel={onCancel}>Crear y Activar Semestre</AdminCreateActions>
+      <AdminCreateActions onCancel={onCancel}>Crear y activar semestre</AdminCreateActions>
     </AdminForm>
   );
 }

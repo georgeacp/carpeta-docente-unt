@@ -71,7 +71,7 @@ export function CrearUsuarioForm({
           htmlFor="admin-usrNombre"
           className="mb-1 block text-sm font-medium text-text-secondary"
         >
-          Grado y Apellidos/Nombres
+          Nombre completo
         </label>
         <input
           id="admin-usrNombre"
@@ -83,13 +83,13 @@ export function CrearUsuarioForm({
           className={inputClass}
         />
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="sm:col-span-2">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
           <label
             htmlFor="admin-usrEmail"
             className="mb-1 block text-sm font-medium text-text-secondary"
           >
-            Correo @unitru.edu.pe
+            Correo institucional
           </label>
           <input
             id="admin-usrEmail"
@@ -137,11 +137,11 @@ export function CrearUsuarioForm({
         minLength={12}
         validationBehavior="native"
       >
-        <FieldLabel>Contraseña inicial (mínimo 12 caracteres)</FieldLabel>
-        <Input aria-describedby="usuario-feedback" className="min-h-11 w-full" />
+        <FieldLabel className="text-sm font-medium text-text-secondary">Contraseña inicial (mínimo 12 caracteres)</FieldLabel>
+        <Input aria-describedby="usuario-feedback" className={inputClass} />
         <FieldError />
       </TextField>
-      <AdminCreateActions onCancel={onCancel}>Registrar Usuario</AdminCreateActions>
+      <AdminCreateActions onCancel={onCancel}>Registrar usuario</AdminCreateActions>
     </AdminForm>
   );
 }

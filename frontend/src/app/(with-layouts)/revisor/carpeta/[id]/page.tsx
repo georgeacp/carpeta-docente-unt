@@ -1,5 +1,7 @@
 "use client";
 
+import { dialogBackdropClass } from "@/components/common/dialog";
+
 import { useNavigationGuard } from "@/context/navigation-guard";
 import { RequestError } from "@/components/common/request-error";
 import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
@@ -350,7 +352,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
       </div>}
 
       {/* Sheet Lateral de Historial de carpeta */}
-      <SheetOverlay isOpen={drawerOpen} onOpenChange={setDrawerOpen}>
+      <SheetOverlay className={dialogBackdropClass} isOpen={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent
           side="right"
           className="w-96 max-w-full border-l border-card-border bg-card-surface-area p-5 overflow-y-auto"

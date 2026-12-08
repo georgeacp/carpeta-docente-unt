@@ -5,8 +5,7 @@ import { toast } from "sonner";
 import { Download1, ExpandSquare4, Eye, RefreshCircle1Clockwise } from "@tailgrids/icons";
 import { TableActionGroup, TableIconAction } from "@/components/common/table-actions";
 import { Button } from "@/components/tailgrids/core/button";
-import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
-import { Backdrop } from "@/components/tailgrids/core/overlay";
+import { Dialog, DialogTitle } from "@/components/common/dialog";
 import { Spinner } from "@/components/tailgrids/core/spinner";
 import {
   apiDescargarDocumento,
@@ -254,21 +253,19 @@ export function VisorDocumentoModal({
   onDescargar,
 }: VisorDocumentoModalProps) {
   return (
-    <Backdrop isOpen={isOpen} onOpenChange={onOpenChange} isDismissable>
-      <Dialog className="max-w-5xl max-h-[92vh] overflow-y-auto border-card-border bg-card-background p-4 shadow-xl sm:p-6">
-        <DialogTitle className="mb-4 break-words pr-8 text-text-primary">
-          {nombre}
-        </DialogTitle>
-        <VisorDocumentoInline
-          nombre={nombre}
-          origen={origen}
-          revision={revision}
-          archivoVacio={archivoVacio}
-          onDescargar={onDescargar}
-          altura="modal"
-        />
-      </Dialog>
-    </Backdrop>
+    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} isDismissable className="max-w-5xl">
+      <DialogTitle className="mb-4 break-words pr-8">
+        {nombre}
+      </DialogTitle>
+      <VisorDocumentoInline
+        nombre={nombre}
+        origen={origen}
+        revision={revision}
+        archivoVacio={archivoVacio}
+        onDescargar={onDescargar}
+        altura="modal"
+      />
+    </Dialog>
   );
 }
 

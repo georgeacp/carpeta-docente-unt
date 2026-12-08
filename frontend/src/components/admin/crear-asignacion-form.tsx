@@ -68,7 +68,7 @@ export function CrearAsignacionForm({
       <SelectField
         id="admin-asigDocenteId"
         aria-describedby="asignacion-feedback"
-        label="Docente"
+        label="Docente responsable"
         value={asigDocenteId}
         onChange={(v) => setAsigDocenteId(Number(v))}
         required
@@ -81,7 +81,7 @@ export function CrearAsignacionForm({
       <SelectField
         id="admin-asigCursoId"
         aria-describedby="asignacion-feedback"
-        label="Curso / Asignatura"
+        label="Curso"
         value={asigCursoId}
         onChange={(v) => setAsigCursoId(Number(v))}
         required
@@ -96,7 +96,7 @@ export function CrearAsignacionForm({
       <SelectField
         id="admin-asigSemestreId"
         aria-describedby="asignacion-feedback"
-        label="Semestre Académico"
+        label="Semestre académico"
         value={asigSemestreId}
         onChange={(v) => setAsigSemestreId(Number(v))}
         required
@@ -113,12 +113,13 @@ export function CrearAsignacionForm({
           htmlFor="admin-asigSeccion"
           className="mb-1 block text-sm font-medium text-text-secondary"
         >
-          Sección (Ej. A, B, Única)
+          Sección
         </label>
         <input
           id="admin-asigSeccion"
           aria-describedby="asignacion-feedback"
           type="text"
+          placeholder="Ej. A, B o Única"
           value={asigSeccion}
           onChange={(e) => setAsigSeccion(e.target.value)}
           required

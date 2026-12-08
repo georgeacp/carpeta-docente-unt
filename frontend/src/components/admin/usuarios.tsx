@@ -11,7 +11,7 @@ import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
 import { Card, CardHeader, CardTitle } from "@/components/tailgrids/core/card";
-import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
+import { Dialog, DialogTitle } from "@/components/common/dialog";
 import { TableCell, TableRow } from "@/components/tailgrids/core/table";
 import { TablaAdmin } from "./tabla-admin";
 import {
@@ -62,8 +62,8 @@ export function Usuarios({
         <TablaAdmin titulo="Usuarios institucionales" datos={catalogo.usuarios} clase="min-w-[770px]"
           inicial={[{ id: "nombre", desc: false }]}
           columnas={[
-            { id: "nombre", titulo: "Nombre", valor: (u) => u.nombre },
-            { id: "correo", titulo: "Correo" },
+            { id: "nombre", titulo: "Nombre completo", valor: (u) => u.nombre },
+            { id: "correo", titulo: "Correo institucional" },
             { id: "rol", titulo: "Rol", valor: (u) => u.rol },
             { id: "estado", titulo: "Estado" },
             { id: "acciones", titulo: "Acciones", clase: "text-right" },
@@ -140,7 +140,6 @@ export function Usuarios({
         onOpenChange={(open) => {
           if (!open) setEditando(null);
         }}
-        className="max-h-[90vh] overflow-y-auto"
       >
         {editando && (
           <EditUsuarioDialog
