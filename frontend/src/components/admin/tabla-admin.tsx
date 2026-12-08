@@ -62,7 +62,7 @@ export function PaginacionTabla({ pagina, porPagina, total, cantidad, cambiar, o
     `${botonPaginacion} bg-background-gray-secondary_alt text-text-primary hover:bg-background-gray-tertiary disabled:bg-background-gray-secondary_alt/60 disabled:text-text-tertiary`;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-card-border px-4 py-3.5 sm:px-6">
-      <nav aria-label="Paginación de la tabla" className="flex min-w-0 flex-wrap items-center gap-1.5 lg:flex-nowrap">
+      <nav aria-label="Paginación de la tabla" className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap">
         <button
           type="button"
           aria-label="Página anterior"

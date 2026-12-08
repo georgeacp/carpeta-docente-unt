@@ -78,7 +78,6 @@ export default function DocenteCarpetaDetallePage() {
 function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   const { usuario } = useAuth();
   const search = useSearchParams();
-  const seccionParam = Number(search.get("seccion"));
   const volverParam = search.get("volver");
   const backHref = buildDocenteBackHref(volverParam);
   const apartado = [
@@ -144,8 +143,8 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
     invalidate("my-folders", "review-folders", "revisor-folder");
   };
 
+  const seccionParam = Number(search.get("seccion"));
   const [seccionInicialId] = useState(seccionParam);
-
   const [filtroLista, setFiltroLista] = useState<
     "todas" | "observado" | "pendiente" | "aprobado" | "anteriores" | null
   >(null);
@@ -199,12 +198,11 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   }
 
   const { curso, semestre, metricas, secciones, historial } = carpeta;
+  const esEnlaceHistoricoInicial =
+    seccionParam === seccionInicialId &&
+    secciones.some((s) => s.id === seccionInicialId && s.historica);
   const filtroEfectivo =
-    filtroLista ??
-    (seccionParam === seccionInicialId &&
-    secciones.some((s) => s.id === seccionInicialId && s.historica)
-      ? "anteriores"
-      : "todas");
+    filtroLista ?? (esEnlaceHistoricoInicial ? "anteriores" : "todas");
 
   const seccionesFiltradas = secciones.filter((s) => {
     if (filtroEfectivo === "anteriores") return s.historica;
@@ -215,7 +213,9 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   });
 
   const seccionActiva =
-    seccionesFiltradas.find((s) => s.id === seccionParam) ??
+    (Number.isInteger(seccionParam) && seccionParam > 0
+      ? seccionesFiltradas.find((s) => s.id === seccionParam)
+      : undefined) ??
     seccionesFiltradas.find((s) => s.estado === "observado") ??
     seccionesFiltradas[0];
 
