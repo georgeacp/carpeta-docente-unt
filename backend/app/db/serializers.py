@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import joinedload, object_session, selectinload
 
 from app.catalogo import secciones_vigentes
-from app.db.models import Asignacion, Carpeta, CarpetaSeccion, PlantillaSeccion
+from app.db.models import Asignacion, Carpeta, CarpetaSeccion, PlantillaSeccion, PlantillaSemestre
 from app.seguimiento import ResumenSeguimiento, resumir_carpetas
 
 
@@ -28,6 +28,7 @@ def serialize_carpetas_summary(db, consulta) -> list[dict]:
         ),
         selectinload(Carpeta.secciones).options(
             joinedload(CarpetaSeccion.plantilla).joinedload(PlantillaSeccion.formato_oficial),
+            joinedload(CarpetaSeccion.plantilla).joinedload(PlantillaSeccion.plantilla_semestre).joinedload(PlantillaSemestre.base),
             selectinload(CarpetaSeccion.documentos),
         ),
     ).all()
@@ -43,7 +44,10 @@ def _serializar_resumen(carpeta: Carpeta, seguimiento: ResumenSeguimiento, ahora
     semestre = asignacion.semestre
 
     vigentes = secciones_vigentes(carpeta)
-    obligatorias = [s for s in vigentes if s.plantilla.obligatoria]
+    obligatorias = [s for s in vigentes if s.plantilla.obligatoria and (
+        not s.plantilla.codigo_oficial or seguimiento.requisitos_cierre is None
+        or s.plantilla_id in seguimiento.requisitos_cierre
+    )]
     total_obligatorias = len(obligatorias)
 
     # RF8: Avance porcentual de la carpeta (secciones obligatorias con documento entregado/aprobado)
@@ -160,6 +164,7 @@ def serialize_carpeta_detail(carpeta: Carpeta) -> dict:
                 "historica": sec.id not in vigentes,
                 "plantilla": {
                     "id": sec.plantilla.id,
+                    "formato_base_id": sec.plantilla.plantilla_semestre.base.plantilla_id if sec.plantilla.plantilla_semestre else sec.plantilla.id,
                     "orden": sec.plantilla.orden,
                     "nombre": sec.plantilla.nombre,
                     "descripcion": sec.plantilla.descripcion,

@@ -21,6 +21,7 @@ import {
 import { ApiError } from "@/lib/api-error";
 import { academicDeadline } from "@/lib/academic-dates";
 import { ProrrogasConfiguracion } from "./prorrogas-configuracion";
+import { MigracionCatalogoAction } from "./migracion-catalogo";
 
 const input =
   "min-h-11 w-full rounded-lg border border-input-border bg-input-background px-3 py-2 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-brand-500 sm:text-sm";
@@ -119,6 +120,12 @@ function ConfigurationLoader({
       <Button appearance="outline" isDisabled={loading || saving} onPress={refresh}>
         Actualizar
       </Button>
+      {catalogo.semestres.some((s) => s.id === semestre && s.nombre === "2026-II") && (
+        <MigracionCatalogoAction curso={curso} semestre={semestre} onApplied={() => {
+          invalidate("admin-catalog", "admin-config", "migracion-catalogo", "report-preview", "carpetas", "carpeta");
+          void refresh();
+        }} />
+      )}
       {error && (
         <RequestError
           error={error}
@@ -258,7 +265,7 @@ function ConfigurationEditor({
                   isSelected={hito.item_ids.includes(item.id)}
                   isDisabled={
                     disabled ||
-                    (hito.codigo === "cierre" && item.obligatoria && vigentes.has(item.id) && hito.item_ids.includes(item.id))
+                    (hito.codigo === "cierre" && !item.es_oficial && item.obligatoria && vigentes.has(item.id) && hito.item_ids.includes(item.id))
                   }
                   onChange={(selected) =>
                     setHitos(

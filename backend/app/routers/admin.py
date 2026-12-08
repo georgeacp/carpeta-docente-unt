@@ -3,14 +3,15 @@ from typing import Annotated, Literal
 from datetime import date, datetime, time, timezone
 import unicodedata
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import FileResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from zoneinfo import ZoneInfo
 from sqlalchemy import func, or_, select, union
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app import configuracion, descargas_reportes, prorrogas, reportes
-from app.catalogo import SEMESTRE_OFICIAL, bloquear_escrituras_catalogo
+from app import configuracion, descargas_reportes, migracion_catalogo, prorrogas, reportes
+from app.catalogo import SEMESTRE_OFICIAL, asegurar_catalogo_semestre, bloquear_escrituras_catalogo
 from app.ciclo import inicializar_carpeta
 from app.core.security import (
     bloquear_usuario,
@@ -19,9 +20,11 @@ from app.core.security import (
     rotar_sesion_usuario,
     validar_politica_contrasena,
 )
+from app.core.config import settings
 from app.db.ciclo import (
     CambioConfiguracion,
     CicloCarpeta,
+    ConfiguracionCurso,
     DetalleEntrega,
     Entrega,
     HitoEntrega,
@@ -40,6 +43,7 @@ from app.db.models import (
     HistorialAccion,
     Observacion,
     PlantillaSeccion,
+    PlantillaSemestre,
     Semestre,
     Usuario,
     utc_now,
@@ -226,7 +230,8 @@ def obtener_catalogo_completo(
     cursos = db.query(Curso).order_by(Curso.ciclo.asc(), Curso.codigo.asc()).all()
     usuarios = db.query(Usuario).order_by(Usuario.rol.asc(), Usuario.nombre.asc()).all()
     plantillas = db.query(PlantillaSeccion).options(
-        selectinload(PlantillaSeccion.formato_oficial)
+        selectinload(PlantillaSeccion.formato_oficial),
+        selectinload(PlantillaSeccion.plantilla_semestre),
     ).order_by(PlantillaSeccion.orden.asc(), PlantillaSeccion.id.asc()).all()
     en_uso_ids = set(db.scalars(select(CarpetaSeccion.plantilla_id).distinct())) | set(
         db.scalars(select(RequisitoHito.plantilla_id).distinct())
@@ -276,7 +281,7 @@ def obtener_catalogo_completo(
                 "descripcion": p.descripcion,
                 "obligatoria": p.obligatoria,
                 "tipos_permitidos": p.tipos_permitidos,
-                "es_oficial": bool(p.formato_oficial),
+                "es_oficial": bool(p.codigo_oficial),
                 "en_uso": p.id in en_uso_ids,
             }
             for p in plantillas
@@ -307,6 +312,8 @@ def crear_semestre(
         activo=payload.activo,
     )
     db.add(nuevo)
+    db.flush()
+    asegurar_catalogo_semestre(db, nuevo)
     db.commit()
     db.refresh(nuevo)
     return {
@@ -849,7 +856,7 @@ def _serializar_plantilla(db: Session, plantilla: PlantillaSeccion) -> dict:
         "descripcion": plantilla.descripcion,
         "obligatoria": plantilla.obligatoria,
         "tipos_permitidos": plantilla.tipos_permitidos,
-        "es_oficial": bool(plantilla.formato_oficial),
+        "es_oficial": bool(plantilla.codigo_oficial),
         "en_uso": en_uso,
     }
 
@@ -894,11 +901,17 @@ def actualizar_plantilla(
     if plantilla is None:
         raise HTTPException(status_code=404, detail="Ítem documental no encontrado.")
     nombre_clean = payload.nombre.strip()
-    duplicada = (
-        db.query(PlantillaSeccion)
-        .filter(func.lower(PlantillaSeccion.nombre) == func.lower(nombre_clean), PlantillaSeccion.id != plantilla_id)
-        .first()
+    mismo_nombre = db.query(PlantillaSeccion).filter(
+        func.lower(PlantillaSeccion.nombre) == func.lower(nombre_clean), PlantillaSeccion.id != plantilla_id,
     )
+    semestre_item = plantilla.plantilla_semestre
+    if semestre_item:
+        mismo_nombre = mismo_nombre.join(PlantillaSemestre).filter(
+            PlantillaSemestre.semestre_id == semestre_item.semestre_id,
+        )
+    else:
+        mismo_nombre = mismo_nombre.filter(~PlantillaSeccion.plantilla_semestre.has())
+    duplicada = mismo_nombre.first()
     if duplicada:
         raise HTTPException(status_code=400, detail="Ya existe otro ítem documental con ese nombre.")
     if plantilla.formato_oficial and not payload.obligatoria:
@@ -912,7 +925,17 @@ def actualizar_plantilla(
         db.query(CarpetaSeccion.id).filter_by(plantilla_id=plantilla.id).first() is not None
         or db.query(RequisitoHito.plantilla_id).filter_by(plantilla_id=plantilla.id).first() is not None
     )
-    if en_uso and (payload.obligatoria != plantilla.obligatoria or tipos != tipos_actuales):
+    if plantilla.codigo_oficial:
+        semestre_id = semestre_item.semestre_id if semestre_item else db.scalar(
+            select(Semestre.id).where(Semestre.nombre == SEMESTRE_OFICIAL)
+        )
+        if semestre_id is not None:
+            db.query(ConfiguracionCurso).filter_by(
+                semestre_id=semestre_id,
+            ).order_by(ConfiguracionCurso.curso_id).with_for_update().all()
+        if semestre_id is not None and configuracion.semestre_bloqueado(db, semestre_id):
+            raise HTTPException(status_code=409, detail="El semestre ya tiene documentos o entregas registradas.")
+    if en_uso and semestre_item is None and (payload.obligatoria != plantilla.obligatoria or tipos != tipos_actuales):
         raise HTTPException(
             status_code=409,
             detail="No puede cambiar la obligatoriedad ni los formatos permitidos de un ítem documental que ya está en uso.",
@@ -993,6 +1016,30 @@ def consultar_configuracion(curso_id: int, semestre_id: int,
                             db: Session = Depends(get_db)):
     from app.configuracion import consultar
     return consultar(db, curso_id, semestre_id)
+
+
+@router.get("/cursos/{curso_id}/semestres/{semestre_id}/migracion-catalogo")
+def previsualizar_migracion_catalogo(curso_id: int, semestre_id: int,
+                                    _: Usuario = Depends(require_roles(["admin"])),
+                                    db: Session = Depends(get_db)):
+    return migracion_catalogo.previsualizar(db, curso_id, semestre_id, settings.storage_path)
+
+
+@router.post("/cursos/{curso_id}/semestres/{semestre_id}/migracion-catalogo")
+def aplicar_migracion_catalogo(curso_id: int, semestre_id: int, payload: migracion_catalogo.AplicarMigracion,
+                               usuario: Usuario = Depends(require_roles(["admin"])),
+                               db: Session = Depends(get_db)):
+    return migracion_catalogo.aplicar(db, curso_id, semestre_id, payload, usuario, settings.storage_path)
+
+
+@router.get("/cursos/{curso_id}/semestres/{semestre_id}/migracion-catalogo/documentos/{documento_id}")
+def descargar_evidencia_migracion(curso_id: int, semestre_id: int, documento_id: int,
+                                  _: Usuario = Depends(require_roles(["admin"])),
+                                  db: Session = Depends(get_db)):
+    nombre, archivo = migracion_catalogo.archivo_para_revision(
+        db, curso_id, semestre_id, documento_id, settings.storage_path,
+    )
+    return FileResponse(archivo, filename=nombre, media_type="application/octet-stream")
 
 
 @router.put("/cursos/{curso_id}/semestres/{semestre_id}/configuracion")

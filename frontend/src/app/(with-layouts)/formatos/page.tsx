@@ -1,5 +1,5 @@
-import { FormatosCatalogo } from "@/components/formatos/formatos-catalogo";
+import { redirect } from "next/navigation";
 
 export default function FormatosPage() {
-  return <FormatosCatalogo />;
+  redirect("/items-documentales");
 }

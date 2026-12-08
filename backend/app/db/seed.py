@@ -1,11 +1,12 @@
 from sqlalchemy.orm import Session
 
-from app.catalogo import plantillas_para_curso
+from app.catalogo import asegurar_catalogo_semestre, plantillas_para_curso
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, HistorialAccion
 
 
 def crear_carpeta_para_asignacion(db: Session, asignacion: Asignacion, actor_id: int, *, plantillas=None) -> Carpeta:
     if plantillas is None:
+        asegurar_catalogo_semestre(db, asignacion.semestre)
         plantillas = plantillas_para_curso(db, asignacion.curso_id, asignacion.semestre)
     if not plantillas:
         from app.ciclo import ErrorCiclo

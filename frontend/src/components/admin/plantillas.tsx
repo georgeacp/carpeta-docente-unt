@@ -2,17 +2,10 @@
 
 import { useState } from "react";
 import { adminInputClass as inputClass } from "./admin-form";
-import { CatalogCreateAction } from "./catalog-create-action";
-import { TableActionGroup, TableIconAction } from "@/components/common/table-actions";
-import { PenToSquare } from "@tailgrids/icons";
 import { TIPOS_DISPONIBLES } from "./crear-plantilla-form";
 import { useSubmission } from "@/hooks/use-submission";
-import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
-import { Card, CardHeader, CardTitle } from "@/components/tailgrids/core/card";
-import { Dialog, DialogTitle } from "@/components/tailgrids/core/dialog";
-import { TableCell, TableRow } from "@/components/tailgrids/core/table";
-import { TablaAdmin } from "./tabla-admin";
+import { DialogTitle } from "@/components/common/dialog";
 import {
   CatalogoAdmin,
   apiActualizarPlantilla,
@@ -28,97 +21,7 @@ function parseTipos(raw: string): string[] {
     .filter(Boolean);
 }
 
-export function Plantillas({
-  catalogo,
-  onUpdated,
-}: {
-  catalogo: CatalogoAdmin;
-  onUpdated: () => void;
-}) {
-  const [editando, setEditando] = useState<PlantillaItem | null>(null);
-
-  return (
-    <>
-      <Card>
-        <CardHeader className="mb-5">
-          <CardTitle>Catálogo de ítems documentales</CardTitle>
-          <CatalogCreateAction section="plantillas" catalogo={catalogo} onCreated={onUpdated} />
-        </CardHeader>
-        <TablaAdmin titulo="Catálogo de ítems documentales" datos={catalogo.plantillas} clase="min-w-[680px]"
-          inicial={[{ id: "orden", desc: false }]}
-          columnas={[
-            { id: "orden", titulo: "Orden", valor: (p) => p.orden },
-            { id: "item", titulo: "Ítem documental", valor: (p) => p.nombre },
-            { id: "exigencia", titulo: "Exigencia" },
-            { id: "formatos", titulo: "Formatos" },
-            { id: "acciones", titulo: "Acciones", clase: "text-right" },
-          ]}
-          vacio="Aún no hay registros. Use la acción de creación para agregar el primero."
-          fila={(p) => (
-              <TableRow key={p.id}>
-                <TableCell className="tabular-nums text-text-secondary">
-                  {p.orden}
-                </TableCell>
-                <TableCell>
-                  <div className="font-medium text-text-primary">{p.nombre}</div>
-                  {p.descripcion && (
-                    <div className="mt-0.5 text-xs text-text-tertiary">{p.descripcion}</div>
-                  )}
-                  {p.es_oficial && (
-                    <div className="mt-1.5">
-                      <Badge color="primary" size="sm" className="px-2.5">
-                        Formato oficial 2026-II
-                      </Badge>
-                    </div>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Badge color={p.obligatoria ? "warning" : "gray"} size="sm" className="px-2.5">
-                    {p.obligatoria ? "Obligatorio" : "Opcional"}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-xs font-medium uppercase tracking-wide text-text-secondary">
-                  {p.tipos_permitidos}
-                </TableCell>
-                <TableCell className="text-right">
-                  <TableActionGroup>
-                    <TableIconAction
-                      label="Editar ítem documental"
-                      ariaLabel={`Editar ítem ${p.nombre}`}
-                      icon={<PenToSquare size={18} aria-hidden="true" focusable="false" />}
-                      onClick={() => setEditando({ ...p })}
-                    />
-                  </TableActionGroup>
-                </TableCell>
-              </TableRow>
-            )}
-        />
-      </Card>
-
-      <Dialog
-        isOpen={editando !== null}
-        onOpenChange={(open) => {
-          if (!open) setEditando(null);
-        }}
-        className="max-h-[90vh] overflow-y-auto"
-      >
-        {editando && (
-          <EditPlantillaDialog
-            key={editando.id}
-            item={editando}
-            onClose={() => setEditando(null)}
-            onSaved={() => {
-              setEditando((actual) => actual === editando ? null : actual);
-              onUpdated();
-            }}
-          />
-        )}
-      </Dialog>
-    </>
-  );
-}
-
-function EditPlantillaDialog({
+export function EditPlantillaDialog({
   item,
   onClose,
   onSaved,
@@ -164,7 +67,7 @@ function EditPlantillaDialog({
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <div>
           <label htmlFor="edit-plt-nombre" className="mb-1 block text-sm font-medium text-text-secondary">
-            Nombre
+            Nombre del ítem documental
           </label>
           <input
             id="edit-plt-nombre"
@@ -177,7 +80,7 @@ function EditPlantillaDialog({
         </div>
         <div>
           <label htmlFor="edit-plt-desc" className="mb-1 block text-sm font-medium text-text-secondary">
-            Descripción
+            Descripción e indicaciones
           </label>
           <textarea
             id="edit-plt-desc"
@@ -212,7 +115,7 @@ function EditPlantillaDialog({
                 onChange={(e) => setObligatoria(e.target.checked)}
                 className="size-4 rounded border-input-border"
               />
-              Obligatorio
+              Ítem obligatorio
             </label>
           </div>
         </div>

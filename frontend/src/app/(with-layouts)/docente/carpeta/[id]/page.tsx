@@ -183,14 +183,14 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
     seccionesFiltradas.find((s) => s.estado === "observado") ??
     seccionesFiltradas[0];
   const soloConsulta = seccionActiva?.historica && !carpeta.ciclo?.hitos.some(
-    (hito) => hito.codigo !== "cierre" && hito.item_ids.includes(seccionActiva.plantilla.id),
+    (hito) => hito.codigo !== "cierre" && hito.item_ids.includes(seccionActiva.plantilla.id) &&
+      !carpeta.ciclo?.entregas.some((entrega) => entrega.hito_id === hito.id && entrega.estado === "aprobada"),
   );
-  const formatosSeccion =
-    !soloConsulta && seccionActiva
-      ? (formatos ?? []).filter(
-          (fmt) => fmt.plantilla_id === seccionActiva.plantilla.id,
-        )
-      : [];
+  const descargables = (formatos ?? []).filter((fmt) => fmt.disponible ?? !fmt.archivo_vacio);
+  const propios = descargables.filter((fmt) => fmt.plantilla_id === seccionActiva?.plantilla.id);
+  const formatosSeccion = soloConsulta || !seccionActiva ? [] : propios.length
+    ? propios
+    : descargables.filter((fmt) => fmt.plantilla_id === seccionActiva.plantilla.formato_base_id);
 
   const formatosPermitidos =
     (seccionActiva?.plantilla.tipos_permitidos ?? "pdf,docx,xlsx")

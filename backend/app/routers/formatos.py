@@ -4,13 +4,16 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.catalogo import plantillas_oficiales
+from app.configuracion import semestre_bloqueado
 from app.core.config import settings
 from app.core.security import get_current_user, require_roles
 from app.db.database import get_db
-from app.db.models import FormatoDescargable, Usuario, utc_now
+from app.db.models import FormatoDescargable, Semestre, Usuario, utc_now
 from app.formatos import (
     MIME_PREVISUALIZABLE,
     eliminar_archivo_formato,
+    formato_descargable_disponible,
     guardar_archivo_formato,
     parsear_plantilla_id,
     resolver_archivo_formato,
@@ -44,7 +47,66 @@ def listar_formatos(
     if plantilla_id is not None:
         consulta = consulta.where(FormatoDescargable.plantilla_id == plantilla_id)
     formatos = db.scalars(consulta).all()
-    return [serializar_formato(formato) for formato in formatos]
+    return [_formato_con_disponibilidad(formato) for formato in formatos]
+
+
+def _formato_con_disponibilidad(formato):
+    return {
+        **serializar_formato(formato),
+        "disponible": formato_descargable_disponible(formato, settings.storage_path),
+    }
+
+
+@router.get("/items-documentales")
+def consultar_items_documentales(
+    semestre_id: int | None = Query(default=None, gt=0),
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    semestres = db.scalars(select(Semestre).order_by(Semestre.inicio.desc(), Semestre.id.desc())).all()
+    por_id = {s.id: s for s in semestres}
+    semestre = por_id.get(semestre_id) if semestre_id is not None else next(
+        (s for s in semestres if s.activo), semestres[0] if semestres else None,
+    )
+    if semestre_id is not None and semestre is None:
+        raise HTTPException(status_code=404, detail="Semestre no encontrado.")
+    plantillas = plantillas_oficiales(db, semestre) if semestre else []
+    editable = bool(semestre and current_user.rol == "admin" and not semestre_bloqueado(db, semestre.id))
+    ids_base = {p.id: p.plantilla_semestre.base.plantilla_id if p.plantilla_semestre else p.id for p in plantillas}
+    formatos_por_item = {}
+    for formato in db.scalars(
+        select(FormatoDescargable)
+        .where(FormatoDescargable.plantilla_id.in_(set(ids_base) | set(ids_base.values())))
+        .options(selectinload(FormatoDescargable.plantilla), selectinload(FormatoDescargable.autor))
+        .order_by(FormatoDescargable.titulo, FormatoDescargable.id)
+    ):
+        formato_data = _formato_con_disponibilidad(formato)
+        formatos_por_item.setdefault(formato.plantilla_id, []).append(formato_data)
+    return {
+        "semestre_id": semestre.id if semestre else None,
+        "semestres": [{"id": s.id, "nombre": s.nombre} for s in semestres],
+        "items": [{
+            "id": p.id,
+            "codigo": p.codigo_oficial,
+            "nombre": p.nombre,
+            "orden": p.orden,
+            "descripcion": p.descripcion,
+            "obligatoria": p.obligatoria,
+            "tipos_permitidos": p.tipos_permitidos,
+            "editable": editable,
+            "formatos": _formatos_del_item(formatos_por_item, p.id, ids_base[p.id], current_user.rol == "admin"),
+        } for p in plantillas],
+    }
+
+
+def _formatos_del_item(grupos, item_id, base_id, administrar):
+    propios = grupos.get(item_id, [])
+    visibles = [f for f in propios if f["disponible"]]
+    if item_id != base_id and not visibles:
+        visibles.extend(f for f in grupos.get(base_id, []) if f["disponible"])
+    if administrar:
+        visibles.extend(f for f in propios if not f["disponible"])
+    return visibles
 
 
 @router.get("/{formato_id}/descargar")

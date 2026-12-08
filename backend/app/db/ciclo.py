@@ -24,6 +24,15 @@ class CambioConfiguracion(Base):
     nueva = Column(Text, nullable=False)
 
 
+class MigracionCatalogo(Base):
+    __tablename__ = "migraciones_catalogo"
+
+    curso_id = Column(Integer, ForeignKey("cursos.id"), primary_key=True)
+    semestre_id = Column(Integer, ForeignKey("semestres.id"), primary_key=True)
+    solicitud = Column(String(64), nullable=False)
+    cambio_id = Column(Integer, ForeignKey("cambios_configuracion.id"), nullable=False)
+
+
 class CicloCarpeta(Base):
     __tablename__ = "ciclos_carpeta"
     carpeta_id = Column(Integer, ForeignKey("carpetas.id"), primary_key=True)
