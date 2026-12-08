@@ -76,8 +76,7 @@ def _estado(db, curso_id, semestre_id, storage):
         select(HitoEntrega).where(HitoEntrega.curso_id == curso_id, HitoEntrega.semestre_id == semestre_id)
         .options(selectinload(HitoEntrega.requisitos)).order_by(HitoEntrega.orden)
     ).all()
-    # Los requisitos son compartidos con asignaciones futuras; las aprobaciones
-    # existentes se conservan en las entregas y sus detalles.
+    # Los requisitos se comparten con futuras carpetas; las aprobaciones conservan sus detalles.
     hitos_anteriores = [
         h for h in hitos if any(r.plantilla_id not in ids_oficiales for r in h.requisitos)
     ]
@@ -91,7 +90,7 @@ def _estado(db, curso_id, semestre_id, storage):
         opciones = []
         if carpeta.id in abiertos_ids:
             for seccion in carpeta.secciones:
-                if seccion.plantilla.codigo_oficial:
+                if not _es_plantilla_anterior(seccion.plantilla):
                     continue
                 sugerencia = por_codigo.get(EQUIVALENTES.get(seccion.plantilla.nombre))
                 for doc in seccion.documentos:
@@ -151,6 +150,10 @@ def previsualizar(db, curso_id, semestre_id, storage):
     return _estado(db, curso_id, semestre_id, storage)[0]
 
 
+def _es_plantilla_anterior(plantilla):
+    return not plantilla.codigo_oficial
+
+
 def archivo_para_revision(db, curso_id, semestre_id, documento_id, storage):
     _, semestre = configuracion.referencias(db, curso_id, semestre_id)
     doc = db.scalar(select(Documento).join(CarpetaSeccion).join(Carpeta).join(Asignacion).where(
@@ -158,7 +161,7 @@ def archivo_para_revision(db, curso_id, semestre_id, documento_id, storage):
     ))
     raiz = Path(storage).resolve()
     if (semestre.nombre != SEMESTRE_OFICIAL or doc is None
-            or doc.carpeta_seccion.plantilla.codigo_oficial or not _archivo_disponible(doc, raiz)):
+            or not _es_plantilla_anterior(doc.carpeta_seccion.plantilla) or not _archivo_disponible(doc, raiz)):
         raise ErrorCiclo("La evidencia anterior no está disponible para este curso.", 404)
     return doc.nombre, (raiz / doc.ruta).resolve()
 

@@ -29,13 +29,14 @@ export function ItemsDocumentalesPage({ administrar = false }: { administrar?: b
   const load = useCallback((signal: AbortSignal) => apiFetchCatalogoDocumental(semestre, signal), [semestre]);
   const { data, error, loading, isPlaceholderData, reload } = useInstitutionalQuery(["items-documentales", administrar, semestre ?? "activo"], load, 30_000, true);
   const invalidate = useInstitutionalInvalidation();
-  const esBase = data?.semestres.find((s) => s.id === data.semestre_id)?.nombre === "2026-II";
   const close = () => setEdicion(null);
   const onSaved = () => {
     setEdicion((actual) => actual === edicion ? null : actual);
     invalidate("items-documentales", "formatos", "admin-catalog", "admin-config");
     void reload();
   };
+
+  const esCatalogoBase = data?.semestres.find((s) => s.id === data.semestre_id)?.nombre === "2026-II";
 
   return (
     <div className="mt-6 space-y-5 px-4 lg:px-6">
@@ -44,8 +45,8 @@ export function ItemsDocumentalesPage({ administrar = false }: { administrar?: b
           Ítems documentales
         </h1>
         {administrar && (
-          <Link href="/admin/formatos" className="text-sm text-text-primary underline">
-            Formatos sin ítem
+          <Link href="/admin/formatos" className="text-sm font-medium text-text-primary underline">
+            Formatos sin vincular
           </Link>
         )}
         {!!data?.semestres.length && (
@@ -88,8 +89,8 @@ export function ItemsDocumentalesPage({ administrar = false }: { administrar?: b
             item={{
               ...edicion.item,
               descripcion: edicion.item.descripcion ?? "",
-              es_oficial: esBase,
-              en_uso: esBase && edicion.item.en_uso,
+              es_oficial: esCatalogoBase,
+              en_uso: esCatalogoBase && edicion.item.en_uso,
             }}
             onClose={close}
             onSaved={onSaved}

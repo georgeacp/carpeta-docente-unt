@@ -34,6 +34,15 @@ class MigracionCatalogoTest(unittest.TestCase):
         self.admin.rol = "admin"
         self.oferta = (self.carpeta.asignacion.curso_id, self.carpeta.asignacion.semestre_id)
 
+    def crear_semestre_futuro(self):
+        semestre = Semestre(
+            nombre="2027-I", inicio=date(2027, 4, 1), fin=date(2027, 7, 31),
+            fecha_limite=datetime(2027, 7, 31, tzinfo=timezone.utc), activo=False,
+        )
+        self.db.add(semestre)
+        self.db.flush()
+        return semestre
+
     def test_migra_el_curso_y_revisa_de_nuevo_sin_mover_el_historial(self):
         f = self.fixture
         inicio = f.hitos[0]
@@ -86,9 +95,6 @@ class MigracionCatalogoTest(unittest.TestCase):
         item = next(p for p in plantillas_oficiales(self.db, self.carpeta.asignacion.semestre)
                     if p.codigo_oficial == "silabo")
         origen_id = anterior["detalles"][0]["documento_id"]
-        nombre, archivo = migracion_catalogo.archivo_para_revision(self.db, *self.oferta, origen_id, f.root)
-        self.assertEqual(nombre, "evidencia.pdf")
-        self.assertTrue(archivo.is_file())
         pares = [{"documento_id": origen_id, "plantilla_id": item.id}]
         with patch.object(self.db, "commit", side_effect=IntegrityError("", {}, Exception("QA"))):
             with self.assertRaisesRegex(ciclo.ErrorCiclo, "No se pudo aplicar"):
@@ -102,24 +108,27 @@ class MigracionCatalogoTest(unittest.TestCase):
         for carpeta in (self.carpeta, segunda):
             self.assertEqual(sum(bool(s.plantilla.codigo_oficial) for s in carpeta.secciones), len(FORMATOS))
             self.assertEqual(ciclo.consultar(self.db, carpeta)["hitos"][0]["item_ids"], inicio["item_ids"])
-        asignacion_nueva = Asignacion(docente_id=self.docente.id, curso_id=self.oferta[0],
-                                      semestre_id=self.oferta[1], seccion="QA-C")
-        self.db.add(asignacion_nueva)
+        tercera_asignacion = Asignacion(docente_id=self.docente.id, curso_id=self.oferta[0],
+                                       semestre_id=self.oferta[1], seccion="QA-C")
+        self.db.add(tercera_asignacion)
         self.db.flush()
-        nueva_carpeta = crear_carpeta_para_asignacion(self.db, asignacion_nueva, self.admin.id)
-        ciclo.inicializar_carpeta(self.db, nueva_carpeta)
+        tercera = crear_carpeta_para_asignacion(self.db, tercera_asignacion, self.admin.id)
+        ciclo.inicializar_carpeta(self.db, tercera)
         self.db.commit()
-        inicio_nuevo = ciclo.consultar(self.db, nueva_carpeta)["hitos"][0]
+        inicio_nuevo = ciclo.consultar(self.db, tercera)["hitos"][0]
         self.assertEqual(
             set(inicio_nuevo["item_ids"]),
-            {s.plantilla_id for s in nueva_carpeta.secciones if s.plantilla.codigo_oficial in FORMATOS_INICIO},
+            {s.plantilla_id for s in tercera.secciones if s.plantilla.codigo_oficial in FORMATOS_INICIO},
         )
-        for seccion in nueva_carpeta.secciones:
+        for seccion in tercera.secciones:
             if seccion.plantilla_id in inicio_nuevo["item_ids"]:
                 f.cargar(seccion)
-        envio = ciclo.enviar(self.db, nueva_carpeta.id, inicio_nuevo["id"], self.docente, f.root)
-        self.assertEqual(envio.estado, "pendiente")
-        self.assertEqual(len(envio.detalles), len(FORMATOS_INICIO))
+        primera_entrega = ciclo.enviar(self.db, tercera.id, inicio_nuevo["id"], self.docente, f.root)
+        self.assertEqual(primera_entrega.estado, "pendiente")
+        self.assertEqual(
+            {detalle.seccion_id for detalle in primera_entrega.detalles},
+            {s.id for s in tercera.secciones if s.plantilla.codigo_oficial in FORMATOS_INICIO},
+        )
 
         nuevo_item = next(s for s in self.carpeta.secciones if s.plantilla_id == item.id)
         nuevo_doc = nuevo_item.documentos[0]
@@ -135,28 +144,30 @@ class MigracionCatalogoTest(unittest.TestCase):
         ciclo.concluir(self.db, nueva.id, self.director)
         self.assertEqual(nueva.estado, "aprobada")
 
-    def test_no_ofrece_copias_de_otro_semestre_para_reutilizar(self):
+    def test_previa_y_descarga_distinguen_evidencia_anterior_de_copias_oficiales(self):
         f = self.fixture
-        f.cargar(self.carpeta.secciones[0])  # Evita que el arranque migre la oferta.
-        futuro = Semestre(nombre="2027-I", inicio=date(2027, 4, 1), fin=date(2027, 8, 1),
-                          fecha_limite=datetime(2027, 8, 1, tzinfo=timezone.utc))
-        self.db.add(futuro)
-        self.db.flush()
+        anterior = f.cargar(self.carpeta.secciones[0])
+        futuro = self.crear_semestre_futuro()
         inicializar_catalogo(self.db)
         copia = next(p for p in plantillas_oficiales(self.db, futuro) if p.codigo_oficial == "carga_horaria")
-        seccion = CarpetaSeccion(carpeta=self.carpeta, plantilla=copia)
+        seccion = CarpetaSeccion(carpeta=self.carpeta, plantilla=copia, estado="pendiente")
         self.db.add(seccion)
         self.db.commit()
-        documento = f.cargar(seccion)
+        documento_copia = f.cargar(seccion)
         catalogo = formatos.consultar_items_documentales(semestre_id=futuro.id, current_user=self.admin, db=self.db)
         item = next(i for i in catalogo["items"] if i["id"] == copia.id)
         self.assertIs(item["en_uso"], True)
-        vista = migracion_catalogo.previsualizar(self.db, *self.oferta, f.root)
-        self.assertNotIn(documento.id, {d["id"] for d in vista["carpetas"][0]["documentos"]})
-        with self.assertRaisesRegex(ciclo.ErrorCiclo, "no está disponible"):
-            migracion_catalogo.archivo_para_revision(self.db, *self.oferta, documento.id, f.root)
+
+        previa = migracion_catalogo.previsualizar(self.db, *self.oferta, f.root)
+        disponibles = [doc["id"] for doc in previa["carpetas"][0]["documentos"] if doc["disponible"]]
+        self.assertEqual(disponibles, [anterior.id])
+        _, ruta = migracion_catalogo.archivo_para_revision(self.db, *self.oferta, anterior.id, f.root)
+        self.assertTrue(ruta.is_file())
+        with self.assertRaises(ciclo.ErrorCiclo):
+            migracion_catalogo.archivo_para_revision(self.db, *self.oferta, documento_copia.id, f.root)
 
     def test_catalogo_descarga_la_plantilla_utilizable_y_conserva_la_indicacion(self):
+        futuro = self.crear_semestre_futuro()
         inicializar_catalogo(self.db)
         items = plantillas_oficiales(self.db, self.carpeta.asignacion.semestre)
         silabo = next(p for p in items if p.codigo_oficial == "silabo")
@@ -176,7 +187,11 @@ class MigracionCatalogoTest(unittest.TestCase):
             self.assertEqual(len(respuesta["items"]), len(FORMATOS))
             declaracion = next(i for i in respuesta["items"] if i["codigo"] == "carga_horaria")
             self.assertEqual(declaracion["nombre"], "DECLARACIÓN DE CARGA HORARIA 2026-II")
-            self.assertIs(declaracion["en_uso"], True)
+            self.assertTrue(declaracion["en_uso"])
+            items_futuros = client.get(f"/api/formatos/items-documentales?semestre_id={futuro.id}").json()["items"]
+            declaracion_futura = next(i for i in items_futuros if i["codigo"] == "carga_horaria")
+            self.assertEqual(declaracion_futura["nombre"], "DECLARACIÓN DE CARGA HORARIA 2027-I")
+            self.assertFalse(declaracion_futura["en_uso"])
             self.assertIn("secretaría", declaracion["descripcion"])
             self.assertEqual(declaracion["formatos"], [])
             item = next(i for i in respuesta["items"] if i["codigo"] == "silabo")

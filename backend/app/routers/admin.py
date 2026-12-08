@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app import configuracion, descargas_reportes, migracion_catalogo, prorrogas, reportes
-from app.catalogo import SEMESTRE_OFICIAL, asegurar_catalogo_semestre, bloquear_escrituras_catalogo, plantilla_en_uso
+from app.catalogo import SEMESTRE_OFICIAL, asegurar_catalogo_semestre, bloquear_escrituras_catalogo, ids_plantillas_en_uso
 from app.ciclo import inicializar_carpeta
 from app.core.security import (
     bloquear_usuario,
@@ -236,6 +236,7 @@ def obtener_catalogo_completo(
     en_uso_ids = set(db.scalars(select(CarpetaSeccion.plantilla_id).distinct())) | set(
         db.scalars(select(RequisitoHito.plantilla_id).distinct())
     )
+    semestre_base_id = next((s.id for s in semestres if s.nombre == SEMESTRE_OFICIAL), None)
     usuarios_en_uso_ids = _usuarios_con_actividad_ids(db)
 
     return {
@@ -282,6 +283,9 @@ def obtener_catalogo_completo(
                 "obligatoria": p.obligatoria,
                 "tipos_permitidos": p.tipos_permitidos,
                 "es_oficial": bool(p.codigo_oficial),
+                "semestre_id": p.plantilla_semestre.semestre_id if p.plantilla_semestre else (
+                    semestre_base_id if p.formato_oficial else None
+                ),
                 "en_uso": p.id in en_uso_ids,
             }
             for p in plantillas
@@ -845,7 +849,7 @@ def eliminar_asignacion(
 
 
 def _serializar_plantilla(db: Session, plantilla: PlantillaSeccion) -> dict:
-    en_uso = db.scalar(select(plantilla_en_uso(plantilla.id)))
+    en_uso = plantilla.id in ids_plantillas_en_uso(db, [plantilla.id])
     return {
         "id": plantilla.id,
         "orden": plantilla.orden,
@@ -918,7 +922,7 @@ def actualizar_plantilla(
         )
     tipos = _normalizar_tipos_permitidos(payload.tipos_permitidos)
     tipos_actuales = _normalizar_tipos_permitidos(plantilla.tipos_permitidos or "pdf")
-    en_uso = db.scalar(select(plantilla_en_uso(plantilla.id)))
+    en_uso = plantilla.id in ids_plantillas_en_uso(db, [plantilla.id])
     if plantilla.codigo_oficial:
         semestre_id = semestre_item.semestre_id if semestre_item else db.scalar(
             select(Semestre.id).where(Semestre.nombre == SEMESTRE_OFICIAL)

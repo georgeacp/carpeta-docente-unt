@@ -81,18 +81,18 @@ If there are no changes, run the checks at the start of step 3. If they find `ME
 First, check for an operation in progress. Run each command alone. Do not chain them with `&&`. In a subdirectory, run every command in this step as `git -C <root> ...`. `git rev-parse --show-toplevel` prints the root.
 
 ```bash
-git rev-parse -q --verify --symbolic-full-name MERGE_HEAD
-git rev-parse -q --verify --symbolic-full-name CHERRY_PICK_HEAD
-git rev-parse -q --verify --symbolic-full-name REVERT_HEAD
+git rev-parse -q --verify MERGE_HEAD
+git rev-parse -q --verify CHERRY_PICK_HEAD
+git rev-parse -q --verify REVERT_HEAD
 git diff --name-only --diff-filter=U --no-relative
 git status --long
 ```
 
-A `rev-parse` command prints a ref name if its operation is in progress. If not, the command prints nothing and exits with status 1. The `git diff` command lists unmerged files. It finds conflicts that have no ref, for example from `git stash pop`. `git status --long` shows the other cases.
+A `rev-parse` command prints a commit ID if its operation is in progress. If not, the command prints nothing and exits with status 1. The `git diff` command lists unmerged files. It finds conflicts that have no ref, for example from `git stash pop`. `git status --long` shows the other cases.
 
 **If an operation is in progress or there are unmerged files**, do not unstage files. Do not split the commit. The index holds the result of the operation. If you unstage a file, Git drops the changes of the other side or removes a conflict entry.
 
-- Stop and tell the user if the check for `CHERRY_PICK_HEAD` or `REVERT_HEAD` succeeds. Also stop if `git status --long` reports a rebase or an am session.
+- Stop and tell the user if `CHERRY_PICK_HEAD` or `REVERT_HEAD` resolves, or if `git status --long` shows a rebase or am session in progress.
 - Run `git status --porcelain=v2`. A line that starts with `u` shows an unmerged file. You can resolve the file only if all these conditions are true:
   - The line starts with `u UU N...` or `u AA N...`.
   - Each mode on the line is `100644`, `100755`, or `000000`.
@@ -111,7 +111,7 @@ git add -- path/to/file1 path/to/file2
 - Show these paths to the user. Ask if they belong to the commit. Stage only the approved paths with `git add -- <paths>`.
 - Git quotes some paths, for example paths with non-ASCII characters. `git add` fails for a quoted path. Ask the user about these files.
 
-**If there is no operation and no unmerged file**, put one logical change in each commit. If the staged files contain more than one change, first unstage the files of the other changes. Keep hunks that are already correctly staged. Use `git add -- <paths>` only when all changes in those files belong to this commit. For example:
+**If there is no operation and no unmerged file**, put one logical change in each commit. If the staged files contain more than one change, unstage only paths whose staged changes belong entirely to other commits. Preserve the staged fragments that belong to this commit. Use `git add` by path only when all changes in that path belong to this commit:
 
 ```bash
 git reset -q -- path/to/other-file1 path/to/other-file2
@@ -120,11 +120,11 @@ git add -- '*.test.*'
 git add -- src/components/
 ```
 
-- For a file shared by multiple commits, mark a new untracked file with `git add -N -- <path>` first. Save `git diff -- <path>` to a temporary patch and keep only the unstaged hunks for this commit. If the index already contains unrelated hunks for that file, use a separate patch from `git diff --staged -- <path>` containing just those hunks; check and apply it with `git apply --cached --reverse --check <patch>` and `git apply --cached --reverse <patch>` before generating the unstaged patch. Check each patch against the current index before applying it.
-- Apply the selected unstaged hunks with `git apply --cached --check <patch>` followed by `git apply --cached <patch>`. Keep the diff headers and context; if editing hunk lengths, pass `--recount` to both commands. Verify the staged and unstaged diffs afterwards to confirm the selection and that the remaining changes are still in the working tree.
 - Put a glob in quotes. Without quotes, the shell expands the glob and does not find the files in subdirectories.
+- For a file with changes for different commits, mark a new untracked file with `git add -N -- path/to/file` first. Save `git diff -- path/to/file` to a temporary patch. Keep only the hunks for this commit, adjusting context if a hunk contains mixed changes. Run `git apply --cached --check --recount <patch>` and, if it succeeds, `git apply --cached --recount <patch>`. Both commands use the index as the baseline and leave the working tree intact.
+- If the index already contains unrelated fragments of a mixed file, remove them before generating the patch with the unstaged changes. Use `git diff --cached -- path/to/file` to prepare a patch containing only those fragments. Check and apply it with the same commands and the additional `--reverse` flag to remove only those fragments from the index.
 - Do not use `git add -p` or `git add -i`. These commands wait for input from a person.
-- Examine the list of staged files with `git diff --staged --name-only`. Do not commit secrets, for example `.env` files, `credentials.json`, or private keys.
+- Verify the selected fragments with `git diff --staged` and confirm with `git diff` that the remaining changes are still in the working tree. Do not commit secrets, for example `.env` files, `credentials.json`, or private keys.
 
 ### 4. Write the message
 
@@ -136,7 +136,7 @@ Get each part from the diff:
 
 ### 5. Commit
 
-When step 3 finds `MERGE_HEAD`, run `git commit --no-edit` with no paths and no `--cleanup` option. This keeps the message that Git prepared. Do not write a new `-m` message. The message can keep the `Conflicts:` comment lines from Git. Do not remove them.
+When step 3 finds `MERGE_HEAD` and allows you to continue, run `git commit --no-edit` with no paths and no `--cleanup` option. This keeps the message that Git prepared. Do not write a new `-m` message. The message can keep the `Conflicts:` comment lines from Git. Do not remove them.
 
 In all other cases:
 

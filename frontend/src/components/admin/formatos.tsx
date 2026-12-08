@@ -22,21 +22,22 @@ export function FormatoFormDialog({
   onOpenChange,
   initial,
   itemFijo,
-  opciones,
+  plantillaOptions,
   onSaved,
 }: {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   initial?: FormatoDescargable;
   itemFijo?: SelectOption;
-  opciones?: SelectOption[];
+  plantillaOptions?: SelectOption[];
   onSaved: () => void;
 }) {
   const state = useSubmission();
   const [titulo, setTitulo] = useState(initial?.titulo ?? "");
   const [descripcion, setDescripcion] = useState(initial?.descripcion ?? "");
-  const [itemId, setItemId] = useState(String(initial?.plantilla_id ?? ""));
   const [archivo, setArchivo] = useState<File | null>(null);
+
+  const [plantilla, setPlantilla] = useState(String(initial?.plantilla_id ?? ""));
 
   const isEdit = Boolean(initial);
 
@@ -46,7 +47,7 @@ export function FormatoFormDialog({
       if (!isEdit && !archivo) {
         throw new Error("Selecciona un archivo para registrar el formato.");
       }
-      const plantillaId = itemFijo ? Number(itemFijo.id) : itemId ? Number(itemId) : null;
+      const plantillaId = itemFijo ? Number(itemFijo.id) : plantilla ? Number(plantilla) : null;
       if (isEdit && initial) {
         await apiActualizarFormato(initial.id, {
           titulo,
@@ -123,8 +124,8 @@ export function FormatoFormDialog({
         {itemFijo ? (
           <p className="text-sm text-text-secondary">{itemFijo.nombre}</p>
         ) : (
-          <SelectField label="Ítem documental" value={itemId} onChange={setItemId}
-            options={opciones ?? []} emptyLabel="Sin ítem" disabled={state.pending || !opciones} />
+          <SelectField label="Ítem documental" value={plantilla} onChange={setPlantilla}
+            options={plantillaOptions ?? []} emptyLabel="Sin vincular" disabled={state.pending || !plantillaOptions} />
         )}
 
         <div>
