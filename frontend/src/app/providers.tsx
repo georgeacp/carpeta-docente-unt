@@ -24,7 +24,14 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         }
       },
     });
-    return new QueryClient({ queryCache });
+    return new QueryClient({
+      queryCache,
+      defaultOptions: {
+        queries: {
+          refetchOnWindowFocus: false,
+        },
+      },
+    });
   });
 
   return (

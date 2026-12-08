@@ -1,8 +1,10 @@
 """Configuración compartida por curso y semestre; se congela al cargar evidencia."""
 import json
+from collections import defaultdict
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import or_, select, tuple_
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -52,10 +54,26 @@ def predeterminados(db, curso_id, semestre):
     return resultado
 
 
+def _ofertas_con_evidencia(db, ofertas):
+    if not ofertas:
+        return set()
+    documentos = (
+        select(Documento.id).select_from(Documento).join(CarpetaSeccion)
+        .where(CarpetaSeccion.carpeta_id == Carpeta.id).correlate(Carpeta).exists()
+    )
+    entregas = select(Entrega.id).where(Entrega.carpeta_id == Carpeta.id).correlate(Carpeta).exists()
+    return {
+        (curso_id, semestre_id)
+        for curso_id, semestre_id in db.execute(
+            select(Asignacion.curso_id, Asignacion.semestre_id).join(Carpeta)
+            .where(tuple_(Asignacion.curso_id, Asignacion.semestre_id).in_(ofertas), or_(documentos, entregas))
+            .distinct()
+        )
+    }
+
+
 def tiene_evidencia(db, curso_id, semestre_id):
-    carpetas = db.query(Carpeta.id).join(Asignacion).filter(Asignacion.curso_id == curso_id, Asignacion.semestre_id == semestre_id)
-    documentos = db.query(Documento.id).join(CarpetaSeccion).filter(CarpetaSeccion.carpeta_id.in_(carpetas))
-    return documentos.first() is not None or db.query(Entrega.id).filter(Entrega.carpeta_id.in_(carpetas)).first() is not None
+    return bool(_ofertas_con_evidencia(db, [(curso_id, semestre_id)]))
 
 
 def semestre_bloqueado(db, semestre_id):
@@ -68,26 +86,56 @@ def semestre_bloqueado(db, semestre_id):
     )
 
 
+def asegurar_ofertas(db, semestres_por_oferta):
+    """Completa las configuraciones e hitos que falten en la transacción del llamador."""
+    if not semestres_por_oferta:
+        return {}
+    ofertas = list(semestres_por_oferta)
+    controles = {
+        (control.curso_id, control.semestre_id): control
+        for control in db.scalars(select(ConfiguracionCurso).where(
+            tuple_(ConfiguracionCurso.curso_id, ConfiguracionCurso.semestre_id).in_(ofertas)
+        ))
+    }
+    codigos_existentes = defaultdict(set)
+    for curso_id, semestre_id, codigo in db.execute(
+        select(HitoEntrega.curso_id, HitoEntrega.semestre_id, HitoEntrega.codigo)
+        .where(tuple_(HitoEntrega.curso_id, HitoEntrega.semestre_id).in_(ofertas))
+    ):
+        codigos_existentes[curso_id, semestre_id].add(codigo)
+
+    ofertas_abiertas = [oferta for oferta in ofertas if oferta not in controles or not controles[oferta].bloqueada]
+    ofertas_con_evidencia = _ofertas_con_evidencia(db, ofertas_abiertas)
+    codigos_hitos = {codigo for codigo, _, _ in HITOS}
+    for oferta, semestre in semestres_por_oferta.items():
+        curso_id, semestre_id = oferta
+        control = controles.get(oferta)
+        if control is None:
+            control = ConfiguracionCurso(curso_id=curso_id, semestre_id=semestre_id, bloqueada=oferta in ofertas_con_evidencia)
+            controles[oferta] = control
+            db.add(control)
+        elif oferta in ofertas_con_evidencia:
+            control.bloqueada = True
+
+        faltantes = codigos_hitos - codigos_existentes[oferta]
+        if faltantes:
+            for dato in predeterminados(db, curso_id, semestre):
+                if dato["codigo"] not in faltantes:
+                    continue
+                db.add(HitoEntrega(
+                    curso_id=curso_id, semestre_id=semestre_id, codigo=dato["codigo"], nombre=dato["nombre"],
+                    orden=dato["orden"], fecha_limite=datetime.fromisoformat(dato["fecha_limite"]),
+                    requisitos=[RequisitoHito(plantilla_id=item) for item in dato["item_ids"]],
+                ))
+    db.flush()
+    return controles
+
+
 def asegurar(db, curso_id, semestre_id):
     """Solo desde transacciones de escritura o inicialización; nunca desde GET."""
     _, semestre = referencias(db, curso_id, semestre_id)
-    control = db.get(ConfiguracionCurso, (curso_id, semestre_id))
-    if control is None:
-        control = ConfiguracionCurso(curso_id=curso_id, semestre_id=semestre_id, bloqueada=tiene_evidencia(db, curso_id, semestre_id))
-        db.add(control)
-        db.flush()
-    elif not control.bloqueada and tiene_evidencia(db, curso_id, semestre_id):
-        control.bloqueada = True
-    for dato in predeterminados(db, curso_id, semestre):
-        hito = db.query(HitoEntrega).filter_by(curso_id=curso_id, semestre_id=semestre_id, codigo=dato["codigo"]).first()
-        if hito is None:
-            hito = HitoEntrega(curso_id=curso_id, semestre_id=semestre_id, codigo=dato["codigo"], nombre=dato["nombre"], orden=dato["orden"], fecha_limite=datetime.fromisoformat(dato["fecha_limite"]))
-            db.add(hito)
-            db.flush()
-            for item in dato["item_ids"]:
-                db.add(RequisitoHito(hito_id=hito.id, plantilla_id=item))
-    db.flush()
-    return control
+    oferta = (curso_id, semestre_id)
+    return asegurar_ofertas(db, {oferta: semestre})[oferta]
 
 
 def consultar(db, curso_id, semestre_id):

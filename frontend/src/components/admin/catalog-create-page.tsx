@@ -2,9 +2,9 @@
 
 import { titulosCatalogo } from "@/lib/academic-labels";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { Breadcrumbs } from "@/components/common/breadcrumbs";
 import { RequestError } from "@/components/common/request-error";
 import { Card } from "@/components/tailgrids/core/card";
 import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
@@ -33,16 +33,17 @@ export function CatalogCreatePage({ section }: { section: CatalogCreationSection
 
   return (
     <div className="mt-6 space-y-5 px-4 lg:px-6">
-      <header className="space-y-2">
-        <Link
-          href={listHref}
-          className="inline-flex min-h-10 items-center rounded-sm text-sm text-text-secondary underline underline-offset-4 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
-        >
-          {`Volver a ${titulosCatalogo[section]}`}
-        </Link>
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
           {titulosCreacion[section]}
         </h1>
+        <Breadcrumbs
+          items={[
+            { label: "Gestión académica" },
+            { label: titulosCatalogo[section], href: listHref },
+            { label: titulosCreacion[section] },
+          ]}
+        />
       </header>
       <div className="max-w-2xl space-y-4">
         {error && <RequestError error={error} onRetry={reload} stale={!!data} pending={loading} />}

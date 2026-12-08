@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/tailgrids/core/skeleton";
 import { cn } from "@/utils/cn";
 
 interface SummaryItem {
@@ -29,9 +30,10 @@ export function SummaryStrip({
             )}
           >
             {loading ? (
-              <span className="inline-block h-9 w-16 rounded bg-background-gray-secondary motion-safe:animate-pulse">
+              <>
+                <Skeleton className="h-9 w-16 rounded-md bg-card-border motion-reduce:animate-none" />
                 <span className="sr-only">Cargando</span>
-              </span>
+              </>
             ) : (
               item.value
             )}

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { Dialog, DialogTitle } from "@/components/common/dialog";
 import { RequestError } from "@/components/common/request-error";
 import { SelectField } from "@/components/common/select-field";
@@ -63,7 +64,13 @@ function VistaMigracion({ curso, semestre, hasDraft, onClose, onApplied }: {
       showCloseButton={!state.pending} isKeyboardDismissDisabled={state.pending} className="max-w-3xl">
       <DialogTitle className="pr-8">Migración de ítems documentales</DialogTitle>
       {error && <RequestError error={error} pending={loading} onRetry={reload} stale={!!data} />}
-      {loading && <p className="mt-4 text-sm text-text-secondary" role="status">Cargando vista previa…</p>}
+      {loading && !data ? (
+        <div className="mt-4">
+          <ContentSkeleton layout="list" />
+        </div>
+      ) : loading ? (
+        <p className="mt-4 text-sm text-text-secondary" role="status">Actualizando vista previa…</p>
+      ) : null}
       {data && (
         <CorrespondenciasMigracion key={data.token} vista={data} pending={state.pending || loading}
           hasDraft={hasDraft}

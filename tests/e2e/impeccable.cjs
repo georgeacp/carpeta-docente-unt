@@ -169,15 +169,25 @@ async function recovery(browser) {
     await context.route('**/api/formatos', r => r.fulfill({json:[]}));
     let code=500;
     await context.route('**/api/carpetas/*',r => code === 0 ? r.abort('failed') : r.fulfill({status:code,json:code===200?folder:{detail:'QA fallo'}}));
+    await context.route('**/api/carpetas/mis-carpetas', r => r.fulfill({json:[]}));
+    await context.route('**/api/revision/carpetas*', r => r.fulfill({json:{carpetas:[]}}));
     const page=await context.newPage();page.setDefaultNavigationTimeout(120000);
+    const now = new Date();
+    await page.clock.setFixedTime(now);
     for (const [status,title] of [[401,'Tu sesión ha caducado'],[403,'No tienes acceso'],[404,'No se encontró el recurso'],[500,'No se pudo cargar la información'],[0,'No se pudo cargar la información']]) {
       code=status;await page.goto(`${base}/${role}/carpeta/1`);
       await page.getByRole('alert').getByText(title,{exact:true}).waitFor();
       assert.equal(await page.getByRole('button',{name:'Volver a intentar',exact:true}).count(),status===500||status===0?1:0);
     }
     code=200;await page.getByRole('button',{name:'Volver a intentar',exact:true}).click();
-    await page.getByRole('button',{name:'Actualizar carpeta',exact:true}).waitFor();
-    code=500;await page.getByRole('button',{name:'Actualizar carpeta',exact:true}).click();
+    await page.getByRole('button',{name:/^Ver historial/}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Actualizar carpeta'}).count(),0);
+    await page.clock.setFixedTime(new Date(now.getTime() + 31000));
+    await page.getByRole('navigation',{name:'Ruta de navegación'})
+      .getByRole('link',{name:role === 'docente' ? 'Mis carpetas' : 'Entregas pendientes',exact:true}).click();
+    await page.waitForURL(`**/${role}`);
+    code=500;
+    await page.goBack();
     await page.getByText('Se muestran los últimos datos disponibles; no se pudieron actualizar.',{exact:true}).waitFor();
     assert.ok(await page.getByText(folder.curso.nombre,{exact:false}).count());
     code=200;await page.getByRole('button',{name:'Volver a intentar',exact:true}).click();

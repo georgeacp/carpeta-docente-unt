@@ -18,7 +18,7 @@ export default function AccountPage() {
   const { data: usuario, loading, error, reload } =
     useInstitutionalQuery(["profile"], refreshUsuario, 60_000);
 
-  if (loading && !usuario) return <ContentSkeleton layout="form" />;
+  if (loading && !usuario) return <ContentSkeleton layout="profile" />;
 
   if (error && !usuario) {
     if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {

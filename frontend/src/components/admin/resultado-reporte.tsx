@@ -104,7 +104,7 @@ export function ResultadoReporte({
 
   if (!datos) {
     return error && !loading ? <RequestError error={error} onRetry={reload} />
-      : <ContentSkeleton />;
+      : <ContentSkeleton layout="report-result" />;
   }
 
   return (

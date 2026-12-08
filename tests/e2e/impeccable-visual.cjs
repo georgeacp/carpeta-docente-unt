@@ -33,7 +33,7 @@ async function main() {
         const createLabel = createLabels[route];
         if(route.includes('profile')) await page.getByText(user.email,{exact:true}).waitFor();
         else if(createLabel) await page.getByRole('button',{name:createLabel,exact:true}).waitFor();
-        else await page.getByRole('button',{name:'Actualizar carpeta',exact:true}).waitFor();
+        else await page.getByRole('button',{name:/^Ver historial/}).waitFor();
         for(const width of [360,768,1440]) {
           await page.setViewportSize({width,height:width === 360 ? 640 : 1000});
           assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`Overflow ${route} ${width}`);

@@ -145,7 +145,7 @@ function ConfigurationLoader({
         />
       )}
       {loading && !data ? (
-        <ContentSkeleton layout="form" />
+        <ContentSkeleton layout="config-milestones" />
       ) : (
         data && (
           <>

@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -57,12 +58,13 @@ def listar_mis_carpetas(
     if curso_id:
         query = query.filter(Asignacion.curso_id == curso_id)
     from app.seguimiento import filtrar
-    return filtrar(serialize_carpetas_summary(db, query), estado_global, q)
+    return filtrar(serialize_carpetas_summary(db, query, vista="docente"), estado_global, q)
 
 
 @router.get("/{carpeta_id}")
 def obtener_detalle_carpeta(
     carpeta_id: int,
+    vista: Literal["docente", "revision"] = "docente",
     current_user: Usuario = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -70,7 +72,12 @@ def obtener_detalle_carpeta(
     if carpeta is None:
         raise HTTPException(status_code=404, detail="Carpeta docente no encontrada.")
     ciclo.autorizar(carpeta, current_user)
-    return serialize_carpeta_detail(carpeta)
+    incluir_pendientes = (
+        vista == "revision"
+        and current_user.rol == "revisor"
+        and current_user.escuela == carpeta.asignacion.curso.escuela
+    )
+    return serialize_carpeta_detail(carpeta, incluir_evaluaciones_pendientes=incluir_pendientes)
 
 
 @router.post("/secciones/{seccion_id}/documentos")

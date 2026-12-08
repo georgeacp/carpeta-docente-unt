@@ -19,10 +19,12 @@ export function FolderFilters({
   carpetas,
   filters,
   director = false,
+  showStatus = true,
 }: {
   carpetas: CarpetaSummary[];
   filters: ReturnType<typeof useFolderFilters>;
   director?: boolean;
+  showStatus?: boolean;
 }) {
   const semestres = [
     ...new Map(carpetas.map((c) => [c.semestre.id, c.semestre])).values(),
@@ -56,14 +58,16 @@ export function FolderFilters({
           options={semestres.map((s) => ({ id: s.id, nombre: s.nombre }))}
           labelClassName="font-normal text-text-secondary"
         />
-        <SelectField
-          label="Estado"
-          value={filters.get("estado")}
-          onChange={(v) => filters.set("estado", v)}
-          emptyLabel="Todos"
-          options={estadosCarpeta}
-          labelClassName="font-normal text-text-secondary"
-        />
+        {showStatus && (
+          <SelectField
+            label="Estado"
+            value={filters.get("estado")}
+            onChange={(v) => filters.set("estado", v)}
+            emptyLabel="Todos"
+            options={estadosCarpeta}
+            labelClassName="font-normal text-text-secondary"
+          />
+        )}
         {director && (
           <>
             <SelectField

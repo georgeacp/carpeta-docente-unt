@@ -9,12 +9,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.catalogo import secciones_vigentes
 from app.db.ciclo import CicloCarpeta, DetalleEntrega, Entrega, HitoEntrega, RequisitoHito
-from app.db.models import Carpeta, CarpetaSeccion, Documento, HistorialAccion, Usuario, utc_now
+from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Documento, HistorialAccion, Semestre, Usuario, utc_now
 
 
 class ErrorCiclo(ValueError):
@@ -82,12 +83,23 @@ def inicializar_carpeta(db, carpeta):
 
 def inicializar(db):
     """Inicialización aditiva e idempotente: no inventa envíos históricos."""
-    for carpeta in db.query(Carpeta).all():
-        inicializar_carpeta(db, carpeta)
+    from app.configuracion import asegurar_ofertas
+
+    semestres_por_oferta = {}
+    carpetas = db.execute(
+        select(Carpeta.id, Asignacion.curso_id, Semestre, CicloCarpeta.carpeta_id)
+        .select_from(Carpeta).join(Carpeta.asignacion).join(Asignacion.semestre)
+        .outerjoin(CicloCarpeta, CicloCarpeta.carpeta_id == Carpeta.id)
+    )
+    for carpeta_id, curso_id, semestre, ciclo_id in carpetas:
+        semestres_por_oferta[curso_id, semestre.id] = semestre
+        if ciclo_id is None:
+            db.add(CicloCarpeta(carpeta_id=carpeta_id))
+    asegurar_ofertas(db, semestres_por_oferta)
     db.commit()
 
 
-def consultar(db, carpeta):
+def consultar(db, carpeta, *, incluir_evaluaciones_pendientes=False):
     from app.prorrogas import _serializar, plazos_vigentes_carpeta
 
     control = db.get(CicloCarpeta, carpeta.id)
@@ -114,6 +126,7 @@ def consultar(db, carpeta):
             "fecha_limite": fecha_vigente.isoformat(),
             "fecha_limite_original": _utc(h.fecha_limite).isoformat(),
             "prorrogada": prorroga_efectiva is not None,
+            "secciones_entrega": [seccion.id for seccion in secciones_para_entrega(carpeta, h)],
             "item_ids": (
                 [plantillas_por_seccion[d.seccion_id] for d in anterior_aprobada.detalles]
                 if anterior_aprobada and any(
@@ -133,7 +146,18 @@ def consultar(db, carpeta):
             "id": e.id, "hito_id": e.hito_id, "hito": e.hito.nombre, "numero": e.numero, "estado": e.estado,
             "enviada_en": _utc(e.enviada_en).isoformat(), "fecha_limite": _utc(e.fecha_limite).isoformat(), "tardia": e.tardia,
             "director_id": e.director_id, "director_nombre": directores.get(e.director_id), "dictaminada_en": _utc(e.dictaminada_en).isoformat() if e.dictaminada_en else None,
-            "detalles": [{"id": d.id, "seccion_id": d.seccion_id, "documento_id": d.documento_id, "titulo": d.titulo, "nombre": d.nombre, "version": d.version, "obligatorio": d.obligatorio, "dictamen": d.dictamen, "comentario": d.comentario, "subsanada_en_entrega_id": d.subsanada_en_entrega_id} for d in e.detalles],
+            "detalles": [{
+                "id": d.id,
+                "seccion_id": d.seccion_id,
+                "documento_id": d.documento_id,
+                "titulo": d.titulo,
+                "nombre": d.nombre,
+                "version": d.version,
+                "obligatorio": d.obligatorio,
+                "dictamen": "pendiente" if e.estado == "pendiente" and not incluir_evaluaciones_pendientes else d.dictamen,
+                "comentario": None if e.estado == "pendiente" and not incluir_evaluaciones_pendientes else d.comentario,
+                "subsanada_en_entrega_id": d.subsanada_en_entrega_id,
+            } for d in e.detalles],
         } for e in entregas],
     }
 
@@ -196,6 +220,21 @@ def cargar(db, seccion_id, usuario, nombre, contenido, storage, *, fecha=None):
         raise
 
 
+def secciones_para_entrega(carpeta, hito):
+    item_ids = {requisito.plantilla_id for requisito in hito.requisitos}
+    candidatas = secciones_vigentes(carpeta) if hito.codigo == "cierre" else carpeta.secciones
+    return [
+        seccion for seccion in candidatas
+        if seccion.plantilla_id in item_ids or (
+            hito.codigo == "cierre" and seccion.plantilla.obligatoria and not seccion.plantilla.codigo_oficial
+        )
+    ]
+
+
+def hito_permitido_con_observacion(hito, hito_observado_id):
+    return hito_observado_id is None or hito.id == hito_observado_id or hito.codigo == "cierre"
+
+
 def enviar(db, carpeta_id, hito_id, usuario, storage, *, fecha=None):
     carpeta = _carpeta(db, carpeta_id)
     autorizar(carpeta, usuario, propietario=True)
@@ -213,16 +252,10 @@ def enviar(db, carpeta_id, hito_id, usuario, storage, *, fecha=None):
             raise ErrorCiclo("Este hito ya tiene una entrega aprobada. Continúe con otro hito.")
         otra_observada = db.query(Entrega).filter_by(carpeta_id=carpeta_id, estado="observada").order_by(Entrega.id.desc()).first()
         # El cierre puede omitir parciales; un parcial observado se corrige antes de otro parcial.
-        if control.estado == "observada" and otra_observada and otra_observada.hito_id != hito_id and hito.codigo != "cierre":
+        hito_observado_id = otra_observada.hito_id if control.estado == "observada" and otra_observada else None
+        if not hito_permitido_con_observacion(hito, hito_observado_id):
             raise ErrorCiclo("Reenvíe el hito observado o presente el cierre integral.")
-        item_ids = {r.plantilla_id for r in hito.requisitos}
-        candidatas = secciones_vigentes(carpeta) if hito.codigo == "cierre" else carpeta.secciones
-        secciones = [
-            s for s in candidatas
-            if s.plantilla_id in item_ids or (
-                hito.codigo == "cierre" and s.plantilla.obligatoria and not s.plantilla.codigo_oficial
-            )
-        ]
+        secciones = secciones_para_entrega(carpeta, hito)
         for seccion in secciones:
             db.expire(seccion, ["documentos"])
         if not secciones:

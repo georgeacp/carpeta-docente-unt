@@ -33,6 +33,26 @@ export interface MetricasCarpeta {
 
 export interface CarpetaSummary {
   id: number;
+  entrega_pendiente?: {
+    id: number;
+    hito: string;
+    numero: number;
+    enviada_en: string;
+    dias_en_espera: number;
+    documentos_evaluados: number;
+    documentos_total: number;
+  } | null;
+  accion_principal?: {
+    tipo: "observaciones" | "preparar" | "presentar";
+    hito_id: number;
+    hito: string;
+    fecha_limite: string;
+    prorrogada: boolean;
+    vencida: boolean;
+    documentos_faltantes: number;
+    seccion_id?: number | null;
+    observaciones_pendientes?: number;
+  } | null;
   seguimiento?: {
     entregas_presentadas: number;
     entregas_tardias: number;
@@ -132,6 +152,7 @@ export interface HitoEntrega {
   fecha_limite_original?: string;
   prorrogada?: boolean;
   item_ids: number[];
+  secciones_entrega?: number[];
 }
 
 export interface ProrrogaItem {
@@ -441,8 +462,10 @@ export async function apiFetchUsuario(signal?: AbortSignal): Promise<Usuario> {
 export async function apiFetchCarpetaDetalle(
   id: number,
   signal?: AbortSignal,
+  vista: "docente" | "revision" = "docente",
 ): Promise<CarpetaDetail> {
-  const res = await request(`/api/carpetas/${id}`, {
+  const query = vista === "revision" ? "?vista=revision" : "";
+  const res = await request(`/api/carpetas/${id}${query}`, {
     signal,
     headers: { ...getAuthHeaders() },
   });
@@ -632,9 +655,8 @@ export async function apiFetchFormatos(
   return handleResponse<FormatoDescargable[]>(res);
 }
 
-export async function apiFetchCatalogoDocumental(semestreId?: number, signal?: AbortSignal) {
-  const query = semestreId === undefined ? "" : `?semestre_id=${semestreId}`;
-  const res = await request(`/api/formatos/items-documentales${query}`, {
+export async function apiFetchCatalogoDocumental(signal?: AbortSignal) {
+  const res = await request("/api/formatos/items-documentales", {
     headers: getAuthHeaders(),
     signal,
     cache: "no-store",

@@ -11,7 +11,7 @@ from app import ciclo, prorrogas, reportes
 from app.core.security import get_current_user, get_password_hash
 from app.db.database import get_db
 from app.db.models import Asignacion, Carpeta, CarpetaSeccion, Curso, PlantillaSeccion, Usuario
-from app.db.serializers import serialize_carpeta_summary
+from app.db.serializers import serialize_carpeta_summary, serialize_carpetas_summary
 from app.routers import admin, carpetas, revision
 
 
@@ -95,6 +95,12 @@ class ProrrogasTest(unittest.TestCase):
         # Seguimiento y reporte ya no lo cuentan como vencido
         resumen_despues = serialize_carpeta_summary(self.fixture.carpeta)
         self.assertEqual(resumen_despues["seguimiento"]["hitos_vencidos_sin_presentacion"], 0)
+        resumen_docente = serialize_carpetas_summary(self.db, self.db.query(Carpeta), vista="docente")[0]
+        accion = resumen_docente["accion_principal"]
+        self.assertEqual(accion["hito_id"], hito_id)
+        self.assertEqual(accion["fecha_limite"], futuro.isoformat())
+        self.assertTrue(accion["prorrogada"])
+        self.assertFalse(accion["vencida"])
         rep_despues = reportes.generar(self.db, reportes.FiltrosReporte(tipo="pendientes", hito="inicio"))
         self.assertEqual(rep_despues.resumen["Vencidos sin entrega"], 0)
 

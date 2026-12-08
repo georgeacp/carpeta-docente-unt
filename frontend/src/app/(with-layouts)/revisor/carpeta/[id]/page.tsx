@@ -2,6 +2,7 @@
 
 import { dialogBackdropClass } from "@/components/common/dialog";
 
+import { Breadcrumbs } from "@/components/common/breadcrumbs";
 import { useNavigationGuard } from "@/context/navigation-guard";
 import { RequestError } from "@/components/common/request-error";
 import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
@@ -40,7 +41,7 @@ import {
 import { formatAcademicDeadline } from "@/lib/academic-dates";
 import { formatFileSize } from "@/utils/format-file-size";
 import { cn } from "@/utils/cn";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useCallback, useState } from "react";
 
 export default function RevisorCarpetaDetallePage() {
@@ -51,14 +52,13 @@ export default function RevisorCarpetaDetallePage() {
 }
 
 function CarpetaContent({ carpetaId }: { carpetaId: number }) {
-  const router = useRouter();
   const { navigate } = useNavigationGuard();
   const [area, setArea] = useState<"review" | "library">("review");
 
   const load = useCallback((signal: AbortSignal) => {
     if (!Number.isInteger(carpetaId) || carpetaId <= 0) return Promise.reject(new ApiError(404, "Carpeta no encontrada."));
 
-    return apiFetchCarpetaDetalle(carpetaId, signal);
+    return apiFetchCarpetaDetalle(carpetaId, signal, "revision");
   }, [carpetaId]);
 
   const { data: carpeta, setData: setCachedCarpeta, error, loading, reload } = useInstitutionalQuery<CarpetaDetail>(["revisor-folder", carpetaId], load);
@@ -80,7 +80,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   if (loading && !carpeta) {
     return (
       <div className="mt-6 px-4 lg:px-6">
-        <ContentSkeleton layout="detail" />
+        <ContentSkeleton layout="review-detail" />
       </div>
     );
   }
@@ -110,32 +110,30 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   return (
     <div className="mt-6 space-y-5 px-4 lg:px-6">
       {error && <RequestError error={error} onRetry={reload} stale pending={loading} backHref="/revisor" />}
-      <Button appearance="outline" isDisabled={loading} onPress={() => navigate(reload)}>{loading ? "Consultando…" : "Actualizar carpeta"}</Button>
       {/* Cabecera Superior del Dictaminador */}
-      <div className="border-b border-card-border pb-6">
+      <div className="space-y-4 border-b border-card-border pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h1 className="text-xl leading-7 font-medium text-text-primary md:text-2xl md:leading-8">
+            Revisión: {curso.nombre} (Sección {carpeta.seccion} ·{" "}
+            {semestre.nombre})
+          </h1>
+          <Breadcrumbs
+            items={[
+              { label: "Dirección de Escuela" },
+              { label: "Entregas pendientes", href: "/revisor" },
+              { label: curso.codigo },
+            ]}
+          />
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="ghost"
-                appearance="outline"
-                size="xs"
-                className="min-h-11"
-                onPress={() => navigate(() => router.push("/revisor"))}
-              >
-                Volver a revisión
-              </Button>
-              <Badge color="primary" size="sm">
-                {curso.codigo}
-              </Badge>
-              <Badge color="warning" size="sm" wrap>
-                Docente: {docente.nombre}
-              </Badge>
-            </div>
-            <h1 className="text-xl leading-7 font-medium text-text-primary md:text-2xl md:leading-8">
-              Revisión: {curso.nombre} (Sección {carpeta.seccion} ·{" "}
-              {semestre.nombre})
-            </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge color="primary" size="sm">
+              {curso.codigo}
+            </Badge>
+            <Badge color="warning" size="sm" wrap>
+              Docente: {docente.nombre}
+            </Badge>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
