@@ -224,7 +224,10 @@ class CatalogoReportesTest(unittest.TestCase):
             ciclo.inicializar_carpeta(db, carpeta_oficial)
             db.commit()
 
-            self.assertEqual([s.plantilla.nombre for s in carpeta_futuro.secciones], [formato[1] for formato in FORMATOS])
+            self.assertEqual([s.plantilla.nombre for s in carpeta_futuro.secciones], [
+                "DECLARACIÓN DE CARGA HORARIA 2027-I" if codigo == "carga_horaria" else nombre
+                for codigo, nombre, _, _ in FORMATOS
+            ])
             self.assertEqual([s.plantilla.nombre for s in carpeta_oficial.secciones], [formato[1] for formato in FORMATOS])
             config = configuracion.consultar(db, curso.id, sem_futuro.id)
             self.assertEqual(set(config["hitos"][2]["item_ids"]), {s.plantilla_id for s in carpeta_futuro.secciones})

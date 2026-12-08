@@ -255,6 +255,7 @@ export interface ItemCatalogoDocumental {
   obligatoria: boolean;
   tipos_permitidos: string;
   editable: boolean;
+  en_uso?: boolean;
   formatos: FormatoDescargable[];
 }
 

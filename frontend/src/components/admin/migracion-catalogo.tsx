@@ -50,7 +50,7 @@ function VistaMigracion({ curso, semestre, onClose, onApplied }: {
         throw error;
       }
       onApplied();
-      toast.success("Se migraron los hitos pendientes del curso.");
+      toast.success("Se actualizaron los requisitos de los hitos del curso.");
     });
   };
   return (

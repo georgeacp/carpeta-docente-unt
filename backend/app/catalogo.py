@@ -1,5 +1,5 @@
 """Catálogo de la Carta Circular 005-2026 para las semanas 01 a 08."""
-from sqlalchemy import select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.orm import selectinload
 
 from app.db.ciclo import CambioConfiguracion, ConfiguracionCurso, HitoEntrega, RequisitoHito
@@ -47,6 +47,8 @@ def asegurar_catalogo_semestre(db, semestre):
         return
     for orden, (codigo, nombre, descripcion, tipos) in enumerate(FORMATOS, 1):
         if db.get(FormatoOficial, codigo) is not None:
+            if codigo == "carga_horaria":
+                nombre = f"DECLARACIÓN DE CARGA HORARIA {semestre.nombre}"
             db.add(PlantillaSemestre(
                 semestre_id=semestre.id,
                 codigo=codigo,
@@ -56,6 +58,13 @@ def asegurar_catalogo_semestre(db, semestre):
                 ),
             ))
     db.flush()
+
+
+def plantilla_en_uso(plantilla_id):
+    return or_(
+        select(CarpetaSeccion.id).where(CarpetaSeccion.plantilla_id == plantilla_id).correlate_except(CarpetaSeccion).exists(),
+        select(RequisitoHito.plantilla_id).where(RequisitoHito.plantilla_id == plantilla_id).correlate_except(RequisitoHito).exists(),
+    )
 
 
 def _plantillas_anteriores(db, curso_id, semestre_id):
