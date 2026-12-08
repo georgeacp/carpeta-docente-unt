@@ -9,6 +9,7 @@ export interface Usuario {
   escuela: string;
   categoria?: string;
   activo?: boolean;
+  en_uso?: boolean;
 }
 
 export interface MetricasCarpeta {
@@ -838,6 +839,14 @@ export async function apiRestablecerContrasenaUsuario(
       body: JSON.stringify({ password }),
     },
   );
+  return handleResponse<{ ok: boolean; id: number }>(res);
+}
+
+export async function apiEliminarUsuario(usuarioId: number) {
+  const res = await request(`/api/admin/usuarios/${usuarioId}`, {
+    method: "DELETE",
+    headers: { ...getAuthHeaders() },
+  });
   return handleResponse<{ ok: boolean; id: number }>(res);
 }
 

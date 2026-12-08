@@ -5,7 +5,8 @@ import unicodedata
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from zoneinfo import ZoneInfo
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, union
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app import configuracion, descargas_reportes, prorrogas, reportes
@@ -18,7 +19,16 @@ from app.core.security import (
     rotar_sesion_usuario,
     validar_politica_contrasena,
 )
-from app.db.ciclo import CicloCarpeta, Entrega, HitoEntrega, ProrrogaHito, RequisitoHito
+from app.db.ciclo import (
+    CambioConfiguracion,
+    CicloCarpeta,
+    DetalleEntrega,
+    Entrega,
+    HitoEntrega,
+    ProrrogaHito,
+    RequisitoHito,
+    SesionUsuario,
+)
 from app.db.database import get_db
 from app.db.models import (
     Asignacion,
@@ -26,7 +36,9 @@ from app.db.models import (
     CarpetaSeccion,
     Curso,
     Documento,
+    FormatoDescargable,
     HistorialAccion,
+    Observacion,
     PlantillaSeccion,
     Semestre,
     Usuario,
@@ -219,6 +231,7 @@ def obtener_catalogo_completo(
     en_uso_ids = set(db.scalars(select(CarpetaSeccion.plantilla_id).distinct())) | set(
         db.scalars(select(RequisitoHito.plantilla_id).distinct())
     )
+    usuarios_en_uso_ids = _usuarios_con_actividad_ids(db)
 
     return {
         "semestres": [
@@ -251,6 +264,7 @@ def obtener_catalogo_completo(
                 "escuela": u.escuela,
                 "categoria": u.categoria,
                 "activo": u.activo,
+                "en_uso": u.id in usuarios_en_uso_ids,
             }
             for u in usuarios
         ],
@@ -491,6 +505,37 @@ def _validar_estado_usuario(db, usuario: Usuario, current_user: Usuario, activo:
             )
 
 
+def _usuarios_con_actividad_ids(db: Session) -> set[int]:
+    consulta = union(
+        select(Asignacion.docente_id),
+        select(Documento.subido_por),
+        select(Observacion.revisor_id),
+        select(HistorialAccion.usuario_id),
+        select(FormatoDescargable.subido_por),
+        select(CambioConfiguracion.usuario_id),
+        select(Entrega.enviada_por),
+        select(Entrega.director_id).where(Entrega.director_id.is_not(None)),
+        select(ProrrogaHito.otorgada_por),
+        select(DetalleEntrega.evaluado_por).where(DetalleEntrega.evaluado_por.is_not(None)),
+    )
+    return set(db.scalars(consulta))
+
+
+def _usuario_tiene_actividad(db: Session, usuario_id: int) -> bool:
+    consultas = (
+        select(Asignacion.id).where(Asignacion.docente_id == usuario_id),
+        select(Documento.id).where(Documento.subido_por == usuario_id),
+        select(Observacion.id).where(Observacion.revisor_id == usuario_id),
+        select(HistorialAccion.id).where(HistorialAccion.usuario_id == usuario_id),
+        select(FormatoDescargable.id).where(FormatoDescargable.subido_por == usuario_id),
+        select(CambioConfiguracion.id).where(CambioConfiguracion.usuario_id == usuario_id),
+        select(Entrega.id).where(or_(Entrega.enviada_por == usuario_id, Entrega.director_id == usuario_id)),
+        select(ProrrogaHito.id).where(ProrrogaHito.otorgada_por == usuario_id),
+        select(DetalleEntrega.id).where(DetalleEntrega.evaluado_por == usuario_id),
+    )
+    return any(db.scalar(consulta.limit(1)) is not None for consulta in consultas)
+
+
 @router.patch("/usuarios/{usuario_id}")
 def actualizar_estado_usuario(
     usuario_id: int,
@@ -584,6 +629,37 @@ def restablecer_contrasena_usuario(
     rotar_sesion_usuario(db, usuario.id)
     db.commit()
     return {"ok": True, "id": usuario.id}
+
+
+@router.delete("/usuarios/{usuario_id}")
+def eliminar_usuario(
+    usuario_id: int,
+    current_user: Usuario = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    bloquear_escrituras_catalogo(db)
+    usuario = bloquear_usuario(db, usuario_id)
+    if usuario is None:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+    if usuario.id == current_user.id:
+        raise HTTPException(status_code=400, detail="No puede eliminar su propia cuenta.")
+    _validar_estado_usuario(db, usuario, current_user, activo=False, rol=usuario.rol)
+    if _usuario_tiene_actividad(db, usuario.id):
+        raise HTTPException(
+            status_code=409,
+            detail="No se puede eliminar un usuario con asignaciones, documentos, entregas o registros históricos. Desactive la cuenta en su lugar.",
+        )
+    try:
+        db.query(SesionUsuario).filter(SesionUsuario.usuario_id == usuario.id).delete(synchronize_session=False)
+        db.delete(usuario)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="No se puede eliminar un usuario con asignaciones, documentos, entregas o registros históricos. Desactive la cuenta en su lugar.",
+        )
+    return {"ok": True, "id": usuario_id}
 
 
 @router.post("/asignaciones")

@@ -6,7 +6,7 @@ import { adminInputClass as inputClass } from "./admin-form";
 import { SelectField } from "@/components/common/select-field";
 import { CatalogCreateAction } from "./catalog-create-action";
 import { TableActionGroup, TableIconAction } from "@/components/common/table-actions";
-import { CheckCircle1, Locked3, PenToSquare, XmarkCircle } from "@tailgrids/icons";
+import { CheckCircle1, Locked3, PenToSquare, Trash1, XmarkCircle } from "@tailgrids/icons";
 import { useSubmission } from "@/hooks/use-submission";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -19,6 +19,7 @@ import {
   Usuario,
   apiActualizarEstadoUsuario,
   apiActualizarUsuario,
+  apiEliminarUsuario,
   apiRestablecerContrasenaUsuario,
 } from "@/lib/api";
 import {
@@ -38,6 +39,11 @@ export function Usuarios({
   const { usuario: cuenta } = useAuth();
   const [editando, setEditando] = useState<Usuario | null>(null);
   const [reseteando, setReseteando] = useState<Usuario | null>(null);
+  const [eliminando, setEliminando] = useState<Usuario | null>(null);
+
+  const adminsActivos = catalogo.usuarios.filter(
+    (item) => item.rol === "admin" && (item.activo ?? true),
+  ).length;
 
   const cambiarEstadoUsuario = async (u: Usuario) => {
     try {
@@ -59,7 +65,7 @@ export function Usuarios({
           <CardTitle>Usuarios institucionales</CardTitle>
           <CatalogCreateAction section="usuarios" catalogo={catalogo} onCreated={onUpdated} />
         </CardHeader>
-        <TablaAdmin titulo="Usuarios institucionales" datos={catalogo.usuarios} clase="min-w-[770px]"
+        <TablaAdmin titulo="Usuarios institucionales" datos={catalogo.usuarios} clase="min-w-[820px]"
           inicial={[{ id: "nombre", desc: false }]}
           columnas={[
             { id: "nombre", titulo: "Nombre completo", valor: (u) => u.nombre },
@@ -72,6 +78,16 @@ export function Usuarios({
           fila={(u) => {
               const activo = u.activo ?? true;
               const esCuentaPropia = cuenta?.id === u.id;
+              const esUltimoAdminActivo = u.rol === "admin" && activo && adminsActivos <= 1;
+              const enUso = u.en_uso ?? false;
+              const noEliminable = esCuentaPropia || esUltimoAdminActivo || enUso;
+              const motivoNoEliminable = esCuentaPropia
+                ? "No puedes eliminar tu propia cuenta"
+                : esUltimoAdminActivo
+                  ? "Debe permanecer al menos un administrador activo"
+                  : enUso
+                    ? "Tiene asignaciones o historial registrado; desactiva la cuenta en su lugar"
+                    : undefined;
               const rolLabel = u.rol.charAt(0).toUpperCase() + u.rol.slice(1);
               return (
                 <TableRow key={u.id}>
@@ -127,6 +143,15 @@ export function Usuarios({
                         disabledReason="No puedes desactivar tu propia cuenta"
                         onClick={() => void cambiarEstadoUsuario(u)}
                       />
+                      <TableIconAction
+                        label="Eliminar usuario"
+                        ariaLabel={`Eliminar usuario ${u.nombre}`}
+                        icon={<Trash1 size={18} aria-hidden="true" focusable="false" />}
+                        tone="danger"
+                        disabled={noEliminable}
+                        disabledReason={motivoNoEliminable}
+                        onClick={() => setEliminando(u)}
+                      />
                     </TableActionGroup>
                   </TableCell>
                 </TableRow>
@@ -168,6 +193,25 @@ export function Usuarios({
             onClose={() => setReseteando(null)}
             onSaved={() => {
               setReseteando(null);
+              onUpdated();
+            }}
+          />
+        )}
+      </Dialog>
+
+      <Dialog
+        isOpen={eliminando !== null}
+        onOpenChange={(open) => {
+          if (!open) setEliminando(null);
+        }}
+      >
+        {eliminando && (
+          <DeleteUsuarioDialog
+            key={eliminando.id}
+            item={eliminando}
+            onClose={() => setEliminando(null)}
+            onDeleted={() => {
+              setEliminando(null);
               onUpdated();
             }}
           />
@@ -380,6 +424,48 @@ function ResetPasswordDialog({
           </Button>
         </div>
       </form>
+    </>
+  );
+}
+
+function DeleteUsuarioDialog({
+  item,
+  onClose,
+  onDeleted,
+}: {
+  item: Usuario;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const state = useSubmission();
+
+  const confirmar = async () => {
+    await state.run(async () => {
+      await apiEliminarUsuario(item.id);
+      toast.success(`Usuario ${item.nombre} eliminado.`);
+      onDeleted();
+    });
+  };
+
+  return (
+    <>
+      <DialogTitle>Eliminar usuario</DialogTitle>
+      <p className="mt-2 text-sm text-text-secondary">
+        Se eliminará permanentemente la cuenta de {item.nombre} ({item.email}). Esta acción no se puede deshacer.
+      </p>
+      {state.error && (
+        <p role="alert" className="mt-3 text-sm text-badge-warning-text">
+          {state.error}
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="ghost" className="min-h-11" isDisabled={state.pending} onPress={onClose}>
+          Cancelar
+        </Button>
+        <Button type="button" variant="danger" className="min-h-11" isDisabled={state.pending} onPress={() => void confirmar()}>
+          {state.pending ? "Eliminando…" : "Confirmar eliminación"}
+        </Button>
+      </div>
     </>
   );
 }
