@@ -101,7 +101,7 @@ function DetailSkeleton() {
               ))}
             </div>
 
-            <div className="divide-y divide-card-border">
+            <div className="max-h-64 divide-y divide-card-border overflow-hidden lg:max-h-none">
               {[0, 1, 2, 3, 4].map((item) => (
                 <div key={item} className="space-y-2 px-4 py-3.5">
                   <Block className="h-4 w-4/5" />
@@ -522,7 +522,7 @@ function ConfigMilestonesSkeleton() {
       <Block className="h-10 w-44 rounded-lg" />
       <div className={cn(cardClass, "space-y-4 p-5")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Block className="h-5 w-56 max-w-full" />
             <Block className="h-3.5 w-80 max-w-full" />
           </div>
