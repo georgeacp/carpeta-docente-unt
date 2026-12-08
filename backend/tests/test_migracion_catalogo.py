@@ -115,14 +115,14 @@ class MigracionCatalogoTest(unittest.TestCase):
         tercera = crear_carpeta_para_asignacion(self.db, tercera_asignacion, self.admin.id)
         ciclo.inicializar_carpeta(self.db, tercera)
         self.db.commit()
+        for seccion in tercera.secciones:
+            if seccion.plantilla.codigo_oficial in FORMATOS_INICIO:
+                f.cargar(seccion)
         inicio_nuevo = ciclo.consultar(self.db, tercera)["hitos"][0]
         self.assertEqual(
             set(inicio_nuevo["item_ids"]),
             {s.plantilla_id for s in tercera.secciones if s.plantilla.codigo_oficial in FORMATOS_INICIO},
         )
-        for seccion in tercera.secciones:
-            if seccion.plantilla_id in inicio_nuevo["item_ids"]:
-                f.cargar(seccion)
         primera_entrega = ciclo.enviar(self.db, tercera.id, inicio_nuevo["id"], self.docente, f.root)
         self.assertEqual(primera_entrega.estado, "pendiente")
         self.assertEqual(
@@ -154,9 +154,6 @@ class MigracionCatalogoTest(unittest.TestCase):
         self.db.add(seccion)
         self.db.commit()
         documento_copia = f.cargar(seccion)
-        catalogo = formatos.consultar_items_documentales(semestre_id=futuro.id, current_user=self.admin, db=self.db)
-        item = next(i for i in catalogo["items"] if i["id"] == copia.id)
-        self.assertIs(item["en_uso"], True)
 
         previa = migracion_catalogo.previsualizar(self.db, *self.oferta, f.root)
         disponibles = [doc["id"] for doc in previa["carpetas"][0]["documentos"] if doc["disponible"]]
@@ -165,6 +162,33 @@ class MigracionCatalogoTest(unittest.TestCase):
         self.assertTrue(ruta.is_file())
         with self.assertRaises(ciclo.ErrorCiclo):
             migracion_catalogo.archivo_para_revision(self.db, *self.oferta, documento_copia.id, f.root)
+
+    def test_catalogo_informa_el_uso_de_la_plantilla_que_se_edita(self):
+        inicializar_catalogo(self.db)
+        base = formatos.consultar_items_documentales(self.oferta[1], self.admin, self.db)
+        silabo = next(i for i in base["items"] if i["codigo"] == "silabo")
+        self.assertTrue(silabo["en_uso"])
+        self.assertFalse(silabo["editable"])
+
+        futuro = self.crear_semestre_futuro()
+        inicializar_catalogo(self.db)
+        copia = next(i for i in formatos.consultar_items_documentales(futuro.id, self.admin, self.db)["items"]
+                     if i["codigo"] == "silabo")
+        self.assertNotEqual(copia["id"], silabo["id"])
+        self.assertFalse(copia["en_uso"])
+        self.assertTrue(copia["editable"])
+
+        asignacion = Asignacion(docente_id=self.docente.id, curso_id=self.oferta[0],
+                               semestre_id=futuro.id, seccion="QA-F")
+        self.db.add(asignacion)
+        self.db.flush()
+        carpeta = crear_carpeta_para_asignacion(self.db, asignacion, self.admin.id)
+        ciclo.inicializar_carpeta(self.db, carpeta)
+        self.db.commit()
+        copia = next(i for i in formatos.consultar_items_documentales(futuro.id, self.admin, self.db)["items"]
+                     if i["codigo"] == "silabo")
+        self.assertTrue(copia["en_uso"])
+        self.assertTrue(copia["editable"])
 
     def test_catalogo_descarga_la_plantilla_utilizable_y_conserva_la_indicacion(self):
         futuro = self.crear_semestre_futuro()

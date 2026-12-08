@@ -94,7 +94,7 @@ def consultar_items_documentales(
             "descripcion": p.descripcion,
             "obligatoria": p.obligatoria,
             "tipos_permitidos": p.tipos_permitidos,
-            "editable": editable,
+            "editable": editable and (p.plantilla_semestre is not None or p.id not in en_uso_ids),
             "en_uso": p.id in en_uso_ids,
             "formatos": _formatos_del_item(formatos_por_item, p.id, ids_base[p.id], current_user.rol == "admin"),
         } for p in plantillas],
