@@ -12,49 +12,47 @@ import { TableCell, TableRow } from "@/components/tailgrids/core/table";
 import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { apiFetchCatalogoAdmin, apiFetchFormatos, type FormatoDescargable } from "@/lib/api";
 
-export function AdminFormatos() {
+export function FormatosSinVincular() {
   const formatos = useInstitutionalQuery(["formatos"], (signal) => apiFetchFormatos(undefined, signal));
   const catalogo = useInstitutionalQuery(["admin-catalog"], apiFetchCatalogoAdmin);
   const invalidate = useInstitutionalInvalidation();
-  const [edicion, setEdicion] = useState<{ tipo: "editar" | "eliminar"; formato: FormatoDescargable } | null>(null);
-
-  const onOpenChange = (open: boolean) => { if (!open) setEdicion(null); };
-  const onSaved = () => {
-    setEdicion((actual) => actual === edicion ? null : actual);
-    invalidate("formatos", "items-documentales");
-  };
+  const [editando, setEditando] = useState<FormatoDescargable | null>(null);
+  const [eliminando, setEliminando] = useState<FormatoDescargable | null>(null);
+  const semestres = new Map(catalogo.data?.semestres.map(({ id, nombre }) => [id, nombre]));
+  const plantillaOptions = (catalogo.data?.plantillas ?? []).map(({ id, nombre, semestre_id }) => ({
+    id,
+    nombre: `${nombre} (${semestres.get(semestre_id ?? 0) ?? "catálogo anterior"})`,
+  }));
+  const actualizar = () => invalidate("formatos", "items-documentales");
 
   return (
     <div className="mt-6 space-y-5 px-4 lg:px-6">
       <h1 className="text-2xl font-medium text-text-primary">Formatos sin vincular</h1>
-      {formatos.error && <RequestError error={formatos.error} pending={formatos.loading} onRetry={formatos.reload} />}
-      {catalogo.error && <RequestError error={catalogo.error} pending={catalogo.loading} onRetry={catalogo.reload} />}
+      {formatos.error && <RequestError error={formatos.error} onRetry={formatos.reload} pending={formatos.loading} />}
+      {catalogo.error && <RequestError error={catalogo.error} onRetry={catalogo.reload} pending={catalogo.loading} />}
       {formatos.loading && !formatos.data && <ContentSkeleton layout="table" />}
       {formatos.data && (
         <Card className="p-3 sm:p-5">
           <TablaAdmin
             titulo="Formatos sin vincular"
-            inicial={[{ id: "titulo", desc: false }]}
             datos={formatos.data.filter((formato) => formato.plantilla_id === null)}
+            inicial={[{ id: "titulo", desc: false }]}
             columnas={[
               { id: "titulo", titulo: "Formato", valor: (formato) => formato.titulo },
-              { id: "acciones", titulo: "Acciones" },
+              { id: "archivo", titulo: "Archivo", valor: (formato) => formato.nombre_archivo },
+              { id: "acciones", titulo: "Acciones", clase: "text-right" },
             ]}
             vacio="No hay formatos sin vincular."
             fila={(formato) => (
               <TableRow key={formato.id}>
-                <TableCell>
-                  <p className="font-medium text-text-primary">{formato.titulo}</p>
-                  <p className="text-sm text-text-secondary">{formato.nombre_archivo}</p>
-                </TableCell>
-                <TableCell>
+                <TableCell>{formato.titulo}</TableCell>
+                <TableCell>{formato.nombre_archivo}</TableCell>
+                <TableCell className="text-right">
                   <TableActionGroup>
-                    <TableIconAction label={`Editar ${formato.titulo}`} disabled={!catalogo.data}
-                      icon={<PenToSquare size={16} aria-hidden="true" />}
-                      onClick={() => setEdicion({ tipo: "editar", formato })} />
-                    <TableIconAction label={`Eliminar ${formato.titulo}`} tone="danger"
-                      icon={<Trash1 size={16} aria-hidden="true" />}
-                      onClick={() => setEdicion({ tipo: "eliminar", formato })} />
+                    <TableIconAction label={`Editar ${formato.titulo}`} icon={<PenToSquare size={18} aria-hidden="true" />}
+                      onClick={() => setEditando(formato)} />
+                    <TableIconAction label={`Eliminar ${formato.titulo}`} icon={<Trash1 size={18} aria-hidden="true" />}
+                      tone="danger" onClick={() => setEliminando(formato)} />
                   </TableActionGroup>
                 </TableCell>
               </TableRow>
@@ -62,12 +60,15 @@ export function AdminFormatos() {
           />
         </Card>
       )}
-      {edicion?.tipo === "editar" && (
-        <FormatoFormDialog isOpen onOpenChange={onOpenChange} initial={edicion.formato}
-          plantillaOptions={catalogo.data?.plantillas ?? []} onSaved={onSaved} />
+      {editando && (
+        <FormatoFormDialog isOpen initial={editando} plantillaOptions={plantillaOptions}
+          onOpenChange={(open) => { if (!open) setEditando(null); }}
+          onSaved={() => { setEditando((actual) => actual === editando ? null : actual); actualizar(); }} />
       )}
-      {edicion?.tipo === "eliminar" && (
-        <DeleteFormatoDialog formato={edicion.formato} onOpenChange={onOpenChange} onDeleted={onSaved} />
+      {eliminando && (
+        <DeleteFormatoDialog formato={eliminando}
+          onOpenChange={(open) => { if (!open) setEliminando(null); }}
+          onDeleted={() => { setEliminando((actual) => actual === eliminando ? null : actual); actualizar(); }} />
       )}
     </div>
   );

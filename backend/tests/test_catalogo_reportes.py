@@ -226,7 +226,7 @@ class CatalogoReportesTest(unittest.TestCase):
 
             nombres_futuros = [
                 "DECLARACIÓN DE CARGA HORARIA 2027-I" if codigo == "carga_horaria" else nombre
-                for codigo, nombre, *_ in FORMATOS
+                for codigo, nombre, _, _ in FORMATOS
             ]
             self.assertEqual([s.plantilla.nombre for s in carpeta_futuro.secciones], nombres_futuros)
             self.assertEqual([s.plantilla.nombre for s in carpeta_oficial.secciones], [formato[1] for formato in FORMATOS])

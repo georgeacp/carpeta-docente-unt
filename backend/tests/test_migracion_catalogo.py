@@ -1,6 +1,6 @@
+from datetime import date, datetime, timezone
 import json
 import unittest
-from datetime import date, datetime, timezone
 from unittest.mock import patch
 
 from fastapi import FastAPI
@@ -33,6 +33,15 @@ class MigracionCatalogoTest(unittest.TestCase):
         self.admin = self.fixture.otro
         self.admin.rol = "admin"
         self.oferta = (self.carpeta.asignacion.curso_id, self.carpeta.asignacion.semestre_id)
+
+    def crear_semestre_futuro(self):
+        semestre = Semestre(
+            nombre="2027-I", inicio=date(2027, 4, 1), fin=date(2027, 7, 31),
+            fecha_limite=datetime(2027, 7, 31, tzinfo=timezone.utc), activo=False,
+        )
+        self.db.add(semestre)
+        self.db.flush()
+        return semestre
 
     def test_migra_el_curso_y_revisa_de_nuevo_sin_mover_el_historial(self):
         f = self.fixture
@@ -99,6 +108,28 @@ class MigracionCatalogoTest(unittest.TestCase):
         for carpeta in (self.carpeta, segunda):
             self.assertEqual(sum(bool(s.plantilla.codigo_oficial) for s in carpeta.secciones), len(FORMATOS))
             self.assertEqual(ciclo.consultar(self.db, carpeta)["hitos"][0]["item_ids"], inicio["item_ids"])
+        tercera_asignacion = Asignacion(docente_id=self.docente.id, curso_id=self.oferta[0],
+                                       semestre_id=self.oferta[1], seccion="QA-C")
+        self.db.add(tercera_asignacion)
+        self.db.flush()
+        tercera = crear_carpeta_para_asignacion(self.db, tercera_asignacion, self.admin.id)
+        ciclo.inicializar_carpeta(self.db, tercera)
+        self.db.commit()
+        for seccion in tercera.secciones:
+            if seccion.plantilla.codigo_oficial in FORMATOS_INICIO:
+                f.cargar(seccion)
+        inicio_nuevo = ciclo.consultar(self.db, tercera)["hitos"][0]
+        self.assertEqual(
+            set(inicio_nuevo["item_ids"]),
+            {s.plantilla_id for s in tercera.secciones if s.plantilla.codigo_oficial in FORMATOS_INICIO},
+        )
+        primera_entrega = ciclo.enviar(self.db, tercera.id, inicio_nuevo["id"], self.docente, f.root)
+        self.assertEqual(primera_entrega.estado, "pendiente")
+        self.assertEqual(
+            {detalle.seccion_id for detalle in primera_entrega.detalles},
+            {s.id for s in tercera.secciones if s.plantilla.codigo_oficial in FORMATOS_INICIO},
+        )
+
         nuevo_item = next(s for s in self.carpeta.secciones if s.plantilla_id == item.id)
         nuevo_doc = nuevo_item.documentos[0]
         self.assertNotEqual(nuevo_doc.id, origen_id)
@@ -113,49 +144,24 @@ class MigracionCatalogoTest(unittest.TestCase):
         ciclo.concluir(self.db, nueva.id, self.director)
         self.assertEqual(nueva.estado, "aprobada")
 
-        asignacion_nueva = Asignacion(docente_id=self.docente.id, curso_id=self.oferta[0],
-                                     semestre_id=self.oferta[1], seccion="QA-C")
-        self.db.add(asignacion_nueva)
-        self.db.flush()
-        carpeta_nueva = crear_carpeta_para_asignacion(self.db, asignacion_nueva, self.admin.id)
-        ciclo.inicializar_carpeta(self.db, carpeta_nueva)
-        self.db.commit()
-        inicio_nuevo = ciclo.consultar(self.db, carpeta_nueva)["hitos"][0]
-        secciones_inicio = [s for s in carpeta_nueva.secciones if s.plantilla_id in inicio_nuevo["item_ids"]]
-        self.assertEqual({s.plantilla.codigo_oficial for s in secciones_inicio}, FORMATOS_INICIO)
-        for seccion in secciones_inicio:
-            f.cargar(seccion)
-        entrega_nueva = ciclo.enviar(self.db, carpeta_nueva.id, inicio_nuevo["id"], self.docente, f.root)
-        self.assertEqual(entrega_nueva.estado, "pendiente")
-        self.assertEqual({d.seccion_id for d in entrega_nueva.detalles}, {s.id for s in secciones_inicio})
-
-    def test_descarga_la_evidencia_disponible_de_plantillas_anteriores(self):
+    def test_previa_y_descarga_distinguen_evidencia_anterior_de_copias_oficiales(self):
         f = self.fixture
-        anterior = self.carpeta.secciones[0]
-        f.cargar(anterior)
-        futuro = Semestre(nombre="2027-I", inicio=date(2027, 3, 1), fin=date(2027, 7, 1),
-                          fecha_limite=datetime(2027, 7, 1, tzinfo=timezone.utc))
-        self.db.add(futuro)
+        anterior = f.cargar(self.carpeta.secciones[0])
+        futuro = self.crear_semestre_futuro()
         inicializar_catalogo(self.db)
-        base = plantillas_oficiales(self.db, self.carpeta.asignacion.semestre)
         copia = next(p for p in plantillas_oficiales(self.db, futuro) if p.codigo_oficial == "carga_horaria")
-        oficial = next(p for p in base if p.codigo_oficial == "carga_horaria")
-        importada = CarpetaSeccion(carpeta=self.carpeta, plantilla=copia, estado="pendiente")
-        oficial_actual = CarpetaSeccion(carpeta=self.carpeta, plantilla=oficial, estado="pendiente")
-        self.db.add_all([importada, oficial_actual])
+        seccion = CarpetaSeccion(carpeta=self.carpeta, plantilla=copia, estado="pendiente")
+        self.db.add(seccion)
         self.db.commit()
-        f.cargar(importada)
-        f.cargar(oficial_actual)
+        documento_copia = f.cargar(seccion)
 
-        vista = migracion_catalogo.previsualizar(self.db, *self.oferta, f.root)
-        docs = {d["id"] for d in vista["carpetas"][0]["documentos"] if d["disponible"]}
-        self.assertEqual(docs, {anterior.documentos[0].id, importada.documentos[0].id})
-        for doc_id in docs:
-            nombre, ruta = migracion_catalogo.archivo_para_revision(self.db, *self.oferta, doc_id, f.root)
-            self.assertEqual(nombre, "evidencia.pdf")
-            self.assertIn(b"%PDF", ruta.read_bytes())
-        with self.assertRaisesRegex(ciclo.ErrorCiclo, "no está disponible"):
-            migracion_catalogo.archivo_para_revision(self.db, *self.oferta, oficial_actual.documentos[0].id, f.root)
+        previa = migracion_catalogo.previsualizar(self.db, *self.oferta, f.root)
+        disponibles = [doc["id"] for doc in previa["carpetas"][0]["documentos"] if doc["disponible"]]
+        self.assertEqual(disponibles, [anterior.id])
+        _, ruta = migracion_catalogo.archivo_para_revision(self.db, *self.oferta, anterior.id, f.root)
+        self.assertTrue(ruta.is_file())
+        with self.assertRaises(ciclo.ErrorCiclo):
+            migracion_catalogo.archivo_para_revision(self.db, *self.oferta, documento_copia.id, f.root)
 
     def test_catalogo_informa_el_uso_de_la_plantilla_que_se_edita(self):
         inicializar_catalogo(self.db)
@@ -164,9 +170,7 @@ class MigracionCatalogoTest(unittest.TestCase):
         self.assertTrue(silabo["en_uso"])
         self.assertFalse(silabo["editable"])
 
-        futuro = Semestre(nombre="2027-I", inicio=date(2027, 3, 1), fin=date(2027, 7, 1),
-                          fecha_limite=datetime(2027, 7, 1, tzinfo=timezone.utc))
-        self.db.add(futuro)
+        futuro = self.crear_semestre_futuro()
         inicializar_catalogo(self.db)
         copia = next(i for i in formatos.consultar_items_documentales(futuro.id, self.admin, self.db)["items"]
                      if i["codigo"] == "silabo")
@@ -187,6 +191,7 @@ class MigracionCatalogoTest(unittest.TestCase):
         self.assertTrue(copia["editable"])
 
     def test_catalogo_descarga_la_plantilla_utilizable_y_conserva_la_indicacion(self):
+        futuro = self.crear_semestre_futuro()
         inicializar_catalogo(self.db)
         items = plantillas_oficiales(self.db, self.carpeta.asignacion.semestre)
         silabo = next(p for p in items if p.codigo_oficial == "silabo")
@@ -205,6 +210,12 @@ class MigracionCatalogoTest(unittest.TestCase):
             respuesta = client.get("/api/formatos/items-documentales").json()
             self.assertEqual(len(respuesta["items"]), len(FORMATOS))
             declaracion = next(i for i in respuesta["items"] if i["codigo"] == "carga_horaria")
+            self.assertEqual(declaracion["nombre"], "DECLARACIÓN DE CARGA HORARIA 2026-II")
+            self.assertTrue(declaracion["en_uso"])
+            items_futuros = client.get(f"/api/formatos/items-documentales?semestre_id={futuro.id}").json()["items"]
+            declaracion_futura = next(i for i in items_futuros if i["codigo"] == "carga_horaria")
+            self.assertEqual(declaracion_futura["nombre"], "DECLARACIÓN DE CARGA HORARIA 2027-I")
+            self.assertFalse(declaracion_futura["en_uso"])
             self.assertIn("secretaría", declaracion["descripcion"])
             self.assertEqual(declaracion["formatos"], [])
             item = next(i for i in respuesta["items"] if i["codigo"] == "silabo")

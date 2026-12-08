@@ -58,7 +58,7 @@ def asegurar_catalogo_semestre(db, semestre):
     db.flush()
 
 
-def plantillas_en_uso(db, ids):
+def ids_plantillas_en_uso(db, ids):
     return set(db.scalars(
         select(CarpetaSeccion.plantilla_id).where(CarpetaSeccion.plantilla_id.in_(ids))
         .union(select(RequisitoHito.plantilla_id).where(RequisitoHito.plantilla_id.in_(ids)))

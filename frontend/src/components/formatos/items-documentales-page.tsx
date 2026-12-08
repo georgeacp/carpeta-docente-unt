@@ -36,7 +36,7 @@ export function ItemsDocumentalesPage({ administrar = false }: { administrar?: b
     void reload();
   };
 
-  const esBase = data?.semestres.find((s) => s.id === data.semestre_id)?.nombre === "2026-II";
+  const esCatalogoBase = data?.semestres.find((s) => s.id === data.semestre_id)?.nombre === "2026-II";
 
   return (
     <div className="mt-6 space-y-5 px-4 lg:px-6">
@@ -45,7 +45,7 @@ export function ItemsDocumentalesPage({ administrar = false }: { administrar?: b
           Ítems documentales
         </h1>
         {administrar && (
-          <Link href="/admin/formatos" className="text-sm font-medium text-brand-600 underline">
+          <Link href="/admin/formatos" className="text-sm font-medium text-text-primary underline">
             Formatos sin vincular
           </Link>
         )}
@@ -86,7 +86,12 @@ export function ItemsDocumentalesPage({ administrar = false }: { administrar?: b
       {edicion?.tipo === "item" && (
         <Dialog isOpen onOpenChange={(open) => { if (!open) close(); }}>
           <EditPlantillaDialog
-            item={{ ...edicion.item, descripcion: edicion.item.descripcion ?? "", es_oficial: esBase, en_uso: esBase && edicion.item.en_uso }}
+            item={{
+              ...edicion.item,
+              descripcion: edicion.item.descripcion ?? "",
+              es_oficial: esCatalogoBase,
+              en_uso: esCatalogoBase && edicion.item.en_uso,
+            }}
             onClose={close}
             onSaved={onSaved}
           />

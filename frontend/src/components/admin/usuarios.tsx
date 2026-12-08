@@ -41,6 +41,25 @@ export function Usuarios({
   const [reseteando, setReseteando] = useState<Usuario | null>(null);
   const [eliminando, setEliminando] = useState<Usuario | null>(null);
 
+  const eliminacion = useSubmission();
+  const cerrarEliminacion = () => {
+    if (!eliminacion.pending) setEliminando(null);
+  };
+
+  const confirmarEliminacion = async () => {
+    if (!eliminando) return;
+    let eliminada = false;
+    await eliminacion.run(async () => {
+      await apiEliminarUsuario(eliminando.id);
+      eliminada = true;
+    });
+    if (eliminada) {
+      toast.success(`Usuario ${eliminando.nombre} eliminado.`);
+      setEliminando(null);
+      onUpdated();
+    }
+  };
+
   const adminsActivos = catalogo.usuarios.filter(
     (item) => item.rol === "admin" && (item.activo ?? true),
   ).length;
@@ -150,7 +169,10 @@ export function Usuarios({
                         tone="danger"
                         disabled={noEliminable}
                         disabledReason={motivoNoEliminable}
-                        onClick={() => setEliminando(u)}
+                        onClick={() => {
+                          eliminacion.clearError();
+                          setEliminando(u);
+                        }}
                       />
                     </TableActionGroup>
                   </TableCell>
@@ -199,17 +221,25 @@ export function Usuarios({
         )}
       </Dialog>
 
-      {eliminando && (
-        <DeleteUsuarioDialog
-          key={eliminando.id}
-          item={eliminando}
-          onClose={() => setEliminando(null)}
-          onDeleted={() => {
-            setEliminando(null);
-            onUpdated();
-          }}
-        />
-      )}
+      <Dialog
+        isOpen={eliminando !== null}
+        isKeyboardDismissDisabled={eliminacion.pending}
+        showCloseButton={!eliminacion.pending}
+        onOpenChange={(open) => {
+          if (!open) cerrarEliminacion();
+        }}
+      >
+        {eliminando && (
+          <DeleteUsuarioDialog
+            key={eliminando.id}
+            item={eliminando}
+            pending={eliminacion.pending}
+            error={eliminacion.error}
+            onClose={cerrarEliminacion}
+            onConfirm={confirmarEliminacion}
+          />
+        )}
+      </Dialog>
     </>
   );
 }
@@ -423,54 +453,36 @@ function ResetPasswordDialog({
 
 function DeleteUsuarioDialog({
   item,
+  pending,
+  error,
   onClose,
-  onDeleted,
+  onConfirm,
 }: {
   item: Usuario;
+  pending: boolean;
+  error: string;
   onClose: () => void;
-  onDeleted: () => void;
+  onConfirm: () => Promise<void>;
 }) {
-  const state = useSubmission();
-
-  const cerrar = () => {
-    if (!state.pending) onClose();
-  };
-  const confirmar = async () => {
-    let eliminado = false;
-    await state.run(async () => {
-      await apiEliminarUsuario(item.id);
-      eliminado = true;
-    });
-    if (eliminado) {
-      toast.success(`Usuario ${item.nombre} eliminado.`);
-      onDeleted();
-    }
-  };
-
   return (
-    <Dialog
-      isOpen
-      onOpenChange={(open) => { if (!open) cerrar(); }}
-      isKeyboardDismissDisabled={state.pending}
-      showCloseButton={!state.pending}
-    >
+    <>
       <DialogTitle>Eliminar usuario</DialogTitle>
       <p className="mt-2 text-sm text-text-secondary">
         Se eliminará permanentemente la cuenta de {item.nombre} ({item.email}). Esta acción no se puede deshacer.
       </p>
-      {state.error && (
+      {error && (
         <p role="alert" className="mt-3 text-sm text-badge-warning-text">
-          {state.error}
+          {error}
         </p>
       )}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" className="min-h-11" isDisabled={state.pending} onPress={cerrar}>
+        <Button type="button" variant="ghost" className="min-h-11" isDisabled={pending} onPress={onClose}>
           Cancelar
         </Button>
-        <Button type="button" variant="danger" className="min-h-11" isDisabled={state.pending} onPress={() => void confirmar()}>
-          {state.pending ? "Eliminando…" : "Confirmar eliminación"}
+        <Button type="button" variant="danger" className="min-h-11" isDisabled={pending} onPress={() => void onConfirm()}>
+          {pending ? "Eliminando…" : "Confirmar eliminación"}
         </Button>
       </div>
-    </Dialog>
+    </>
   );
 }
