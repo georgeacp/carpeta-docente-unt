@@ -2,6 +2,7 @@
 
 import { titulosCatalogo } from "@/lib/academic-labels";
 
+import { Breadcrumbs } from "@/components/common/breadcrumbs";
 import { RequestError } from "@/components/common/request-error";
 import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { ContentSkeleton } from "@/components/common/content-skeleton";
@@ -28,15 +29,24 @@ export function CatalogPage({ section }: { section: CatalogSection }) {
 
   return (
     <div className="mt-6 space-y-5 px-4 lg:px-6">
-      <header>
-        <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
-          {titulosCatalogo[section]}
-        </h1>
-        {section === "resumen" && (
-          <p className="mt-1 text-sm leading-5 text-text-secondary">
-            Organiza los cursos, responsables y requisitos documentales de la escuela.
-          </p>
-        )}
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div>
+          <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
+            {titulosCatalogo[section]}
+          </h1>
+          {section === "resumen" && (
+            <p className="mt-1 text-sm leading-5 text-text-secondary">
+              Organiza los cursos, responsables y requisitos documentales de la escuela.
+            </p>
+          )}
+        </div>
+        <Breadcrumbs
+          items={[
+            { label: "Gestión académica" },
+            { label: section === "resumen" ? "Administración" : titulosCatalogo[section] },
+          ]}
+          className="sm:pt-1.5"
+        />
       </header>
       {error && (
         <RequestError
@@ -47,7 +57,7 @@ export function CatalogPage({ section }: { section: CatalogSection }) {
         />
       )}
       {loading && !data && (
-        <ContentSkeleton layout={section === "resumen" ? "summary" : section === "configuracion" ? "form" : "table"} />
+        <ContentSkeleton layout={section === "resumen" ? "summary" : section === "configuracion" ? "config" : "table"} />
       )}
       {data && (
         <>

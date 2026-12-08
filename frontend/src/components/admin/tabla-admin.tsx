@@ -6,7 +6,6 @@ import {
   type ColumnDef, type SortingState,
 } from "@tanstack/react-table";
 import { ArrowLeft, ArrowRight } from "@tailgrids/icons";
-import { Button } from "@/components/tailgrids/core/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRoot, TableRow } from "@/components/tailgrids/core/table";
 import { ArrowDownIcon, ArrowUpIcon } from "@/utils/icon";
 import { cn } from "@/utils/cn";
@@ -57,30 +56,59 @@ export function PaginacionTabla({ pagina, porPagina, total, cantidad, cambiar, o
   const paginas = ultima <= 5 ? Array.from({ length: ultima }, (_, i) => i + 1)
     : [...new Set([1, pagina - 1, pagina, pagina + 1, ultima])].filter((n) => n > 0 && n <= ultima);
   const desde = (pagina - 1) * porPagina + 1;
+  const botonPaginacion =
+    `inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-sm transition-colors disabled:cursor-not-allowed ${foco}`;
+  const botonFlecha =
+    `${botonPaginacion} bg-background-gray-secondary_alt text-text-primary hover:bg-background-gray-tertiary disabled:bg-background-gray-secondary_alt/60 disabled:text-text-tertiary`;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-card-border px-4 py-3 sm:px-6">
-      <nav aria-label="Paginación de la tabla" className="flex items-center gap-1">
-        <Button size="sm" appearance="outline" aria-label="Página anterior" className={foco}
-          isDisabled={ocupado || pagina <= 1} onPress={() => cambiar(pagina - 1)}>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-card-border px-4 py-3.5 sm:px-6">
+      <nav aria-label="Paginación de la tabla" className="flex items-center gap-1.5">
+        <button
+          type="button"
+          aria-label="Página anterior"
+          disabled={ocupado || pagina <= 1}
+          onClick={() => cambiar(pagina - 1)}
+          className={botonFlecha}
+        >
           <ArrowLeft className="size-4" aria-hidden="true" />
-        </Button>
+        </button>
         {paginas.map((n, i) => (
-          <span key={n} className="inline-flex items-center gap-1">
-            {i > 0 && n > paginas[i - 1] + 1 && <span aria-hidden="true" className="text-text-tertiary">…</span>}
-            <Button size="sm" appearance="outline" aria-label={`Página ${n}`} aria-current={n === pagina ? "page" : undefined}
-              isDisabled={ocupado} onPress={() => cambiar(n)}
-              className={cn("min-w-8 justify-center px-2 tabular-nums", foco, n === pagina && "bg-background-gray-secondary_alt font-semibold")}>
+          <span key={n} className="inline-flex items-center gap-1.5">
+            {i > 0 && n > paginas[i - 1] + 1 && (
+              <span aria-hidden="true" className="inline-flex size-9 items-center justify-center text-sm text-text-tertiary">
+                …
+              </span>
+            )}
+            <button
+              type="button"
+              aria-label={`Página ${n}`}
+              aria-current={n === pagina ? "page" : undefined}
+              disabled={ocupado}
+              onClick={() => cambiar(n)}
+              className={cn(
+                botonPaginacion,
+                "tabular-nums",
+                n === pagina
+                  ? "bg-background-gray-secondary_alt font-medium text-text-primary"
+                  : "bg-transparent font-normal text-text-secondary hover:bg-background-gray-secondary_alt/50 hover:text-text-primary",
+              )}
+            >
               {n}
-            </Button>
+            </button>
           </span>
         ))}
-        <Button size="sm" appearance="outline" aria-label="Página siguiente" className={foco}
-          isDisabled={ocupado || pagina >= ultima} onPress={() => cambiar(pagina + 1)}>
+        <button
+          type="button"
+          aria-label="Página siguiente"
+          disabled={ocupado || pagina >= ultima}
+          onClick={() => cambiar(pagina + 1)}
+          className={botonFlecha}
+        >
           <ArrowRight className="size-4" aria-hidden="true" />
-        </Button>
+        </button>
       </nav>
       <p role="status" className="text-xs tabular-nums text-text-secondary sm:text-sm">
-        {cantidad ? `${desde}–${desde + cantidad - 1} de ${total}` : `Página ${pagina} de ${ultima}`}
+        {cantidad ? `${desde} a ${desde + cantidad - 1} de ${total}` : `Página ${pagina} de ${ultima}`}
       </p>
     </div>
   );

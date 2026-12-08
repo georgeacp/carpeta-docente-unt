@@ -69,7 +69,7 @@ export function ProrrogasConfiguracion({
       </div>
       {error && <RequestError error={error} onRetry={onReloadProrrogas} stale={!!prorrogas} pending={loading} />}
       {loading && !prorrogas ? (
-        <ContentSkeleton layout="folders" />
+        <ContentSkeleton layout="list" />
       ) : error && !prorrogas ? null : !prorrogas?.length ? (
         <p className="text-sm text-text-tertiary">
           No se han registrado prórrogas para este curso y semestre.

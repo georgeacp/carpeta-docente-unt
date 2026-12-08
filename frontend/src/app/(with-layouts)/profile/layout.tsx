@@ -1,5 +1,6 @@
 "use client";
 
+import { Breadcrumbs } from "@/components/common/breadcrumbs";
 import Link from "@/components/common/guarded-link";
 import { usePathname } from "next/navigation";
 import { ReactNode } from "react";
@@ -13,9 +14,12 @@ export default function ProfileLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="mt-6 space-y-5 px-4 lg:px-6">
-      <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
-        Perfil institucional
-      </h1>
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-2xl leading-8 font-medium tracking-[-0.2px] text-text-primary sm:text-[28px]">
+          Perfil institucional
+        </h1>
+        <Breadcrumbs items={[{ label: "Cuenta" }, { label: "Mi perfil" }]} />
+      </header>
       <nav aria-label="Secciones del perfil" className="flex flex-wrap gap-2">
         {tabs.map((tab) => {
           const active = pathname === tab.href;
