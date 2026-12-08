@@ -1,11 +1,18 @@
 "use client";
 
+import { Breadcrumbs } from "@/components/common/breadcrumbs";
 import { RequestError } from "@/components/common/request-error";
+import { buildDocenteBackHref } from "@/components/carpetas/teacher-tasks";
+import { useAuth } from "@/context/auth-context";
 import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { ContentSkeleton } from "@/components/common/content-skeleton";
 import { ApiError } from "@/lib/api-error";
 import { CicloCarpeta } from "@/components/carpetas/ciclo-carpeta";
 import { AccionesDocumento } from "@/components/carpetas/visor-documento";
+import {
+  getObservacionesSeccion,
+  MENSAJE_SIN_COMENTARIO,
+} from "@/lib/folder-observations";
 
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
@@ -36,7 +43,7 @@ import {
 import { formatAcademicDeadline } from "@/lib/academic-dates";
 import { formatFileSize } from "@/utils/format-file-size";
 import { cn } from "@/utils/cn";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import React, { useCallback, useRef, useState, Suspense } from "react";
 import {
   FolderObservations,
@@ -56,15 +63,23 @@ export default function DocenteCarpetaDetallePage() {
   const carpetaId = Number(params?.id);
 
   return (
-    <Suspense>
+    <Suspense
+      fallback={
+        <div className="mt-6 px-4 lg:px-6">
+          <ContentSkeleton layout="detail" />
+        </div>
+      }
+    >
       <CarpetaContent key={carpetaId} carpetaId={carpetaId} />
     </Suspense>
   );
 }
 
 function CarpetaContent({ carpetaId }: { carpetaId: number }) {
-  const router = useRouter();
+  const { usuario } = useAuth();
   const search = useSearchParams();
+  const volverParam = search.get("volver");
+  const backHref = buildDocenteBackHref(volverParam);
   const apartado = [
     "documentacion",
     "entregas",
@@ -77,10 +92,26 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   const setApartado = (vista: string) => {
     const next = new URLSearchParams(search.toString());
     next.set("vista", vista);
+    if (vista !== "documentacion") next.delete("seccion");
+    if (vista !== "entregas") next.delete("hito");
     window.history.pushState(null, "", `?${next}`);
   };
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const detailPanelRef = useRef<HTMLDivElement | null>(null);
+
+  const focusDetailOnMobile = () => {
+    if (typeof window === "undefined") return;
+    if (!window.matchMedia("(max-width: 1023px)").matches) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => {
+      detailPanelRef.current?.scrollIntoView({
+        behavior: reduced ? "auto" : "smooth",
+        block: "start",
+      });
+      detailPanelRef.current?.focus({ preventScroll: true });
+    });
+  };
 
   const load = useCallback(
     (signal: AbortSignal) => {
@@ -151,7 +182,7 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
   if (loading && !carpeta) {
     return (
       <div className="mt-6 px-4 lg:px-6">
-        <ContentSkeleton layout="detail" />
+        <ContentSkeleton layout={apartado === "documentacion" ? "detail" : "detail-panel"} />
       </div>
     );
   }
@@ -162,26 +193,63 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
         <RequestError
           error={error || new Error("Sin respuesta")}
           onRetry={reload}
-          backHref="/docente"
+          backHref={backHref}
         />
       </div>
     );
   }
 
   const { curso, semestre, metricas, secciones, historial } = carpeta;
+  const seccionParam = Number(search.get("seccion"));
+  const seccionUrlValida =
+    Number.isInteger(seccionParam) && seccionParam > 0
+      ? secciones.find((s) => s.id === seccionParam)
+      : undefined;
+  const filtroEfectivo =
+    selectedSeccionId === null &&
+    seccionUrlValida?.historica &&
+    filtroLista !== "anteriores"
+      ? "anteriores"
+      : filtroLista;
 
   const seccionesFiltradas = secciones.filter((s) => {
-    if (filtroLista === "anteriores") return s.historica;
+    if (filtroEfectivo === "anteriores") return s.historica;
     if (s.historica) return false;
-    if (filtroLista === "todas") return true;
+    if (filtroEfectivo === "todas") return true;
 
-    return s.estado === filtroLista;
+    return s.estado === filtroEfectivo;
   });
 
   const seccionActiva =
     seccionesFiltradas.find((s) => s.id === selectedSeccionId) ??
+    (selectedSeccionId === null ? seccionUrlValida : undefined) ??
     seccionesFiltradas.find((s) => s.estado === "observado") ??
     seccionesFiltradas[0];
+
+  const openSeccion = (seccionId: number) => {
+    const target = secciones.find((s) => s.id === seccionId);
+    if (!target) return;
+    setFiltroLista(target.historica ? "anteriores" : "todas");
+    setSelectedSeccionId(target.id);
+    const next = new URLSearchParams(search.toString());
+    next.set("vista", "documentacion");
+    next.set("seccion", String(target.id));
+    next.delete("hito");
+    window.history.pushState(null, "", `?${next}`);
+    focusDetailOnMobile();
+  };
+
+  const openEntregas = (hitoId?: number) => {
+    const next = new URLSearchParams(search.toString());
+    next.set("vista", "entregas");
+    next.delete("seccion");
+    if (hitoId && carpeta.ciclo.hitos.some((h) => h.id === hitoId)) {
+      next.set("hito", String(hitoId));
+    } else {
+      next.delete("hito");
+    }
+    window.history.pushState(null, "", `?${next}`);
+  };
   const soloConsulta = seccionActiva?.historica && !carpeta.ciclo?.hitos.some(
     (hito) => hito.codigo !== "cierre" && hito.item_ids.includes(seccionActiva.plantilla.id) &&
       !carpeta.ciclo?.entregas.some((entrega) => entrega.hito_id === hito.id && entrega.estado === "aprobada"),
@@ -210,6 +278,13 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
     }
   };
 
+  const seccionRaiz = usuario?.rol === "revisor" ? "Dirección de Escuela" : "Docencia";
+
+  const observacionesSeccion = seccionActiva
+    ? getObservacionesSeccion(carpeta, seccionActiva)
+    : null;
+  const versionMasReciente = seccionActiva?.documentos[0]?.version ?? 0;
+
   return (
     <div className="mt-6 space-y-5 px-4 lg:px-6">
       {error && (
@@ -218,36 +293,32 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
           onRetry={reload}
           stale
           pending={loading}
-          backHref="/docente"
+          backHref={backHref}
         />
       )}
-      <Button appearance="outline" isDisabled={loading} onPress={reload}>
-        {loading ? "Consultando…" : "Actualizar carpeta"}
-      </Button>
-      {/* Barra Superior de la Carpeta con KPI Compacto y Botón Auditoría */}
-      <div className="border-b border-card-border pb-6">
+      {/* Barra Superior de la Carpeta con Ruta, KPI Compacto y Botón Auditoría */}
+      <div className="space-y-4 border-b border-card-border pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h1 className="text-xl leading-7 font-medium text-text-primary md:text-2xl md:leading-8">
+            {curso.nombre}
+          </h1>
+          <Breadcrumbs
+            items={[
+              { label: seccionRaiz },
+              { label: "Mis carpetas", href: backHref },
+              { label: curso.codigo },
+            ]}
+          />
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="ghost"
-                appearance="outline"
-                size="xs"
-                className="min-h-11"
-                onPress={() => router.push("/docente")}
-              >
-                Volver a mis carpetas
-              </Button>
-              <Badge color="primary" size="sm">
-                {curso.codigo}
-              </Badge>
-              <Badge color="gray" size="sm" wrap>
-                Sección {carpeta.seccion} · {semestre.nombre}
-              </Badge>
-            </div>
-            <h1 className="text-xl leading-7 font-medium text-text-primary md:text-2xl md:leading-8">
-              {curso.nombre}
-            </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge color="primary" size="sm">
+              {curso.codigo}
+            </Badge>
+            <Badge color="gray" size="sm" wrap>
+              Sección {carpeta.seccion} · {semestre.nombre}
+            </Badge>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
@@ -298,9 +369,17 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
         )}
       </nav>
       {apartado === "entregas" && (
-        <CicloCarpeta carpeta={carpeta} onUpdated={setCarpeta} />
+        <CicloCarpeta
+          key={search.get("hito")}
+          carpeta={carpeta}
+          hitoInicial={Number(search.get("hito")) || undefined}
+          onUpdated={setCarpeta}
+          onOpenSeccion={openSeccion}
+        />
       )}
-      {apartado === "observaciones" && <FolderObservations carpeta={carpeta} />}
+      {apartado === "observaciones" && (
+        <FolderObservations carpeta={carpeta} onOpenSeccion={openSeccion} />
+      )}
       {apartado === "historial" && <FolderHistory carpeta={carpeta} />}
 
       {/* Cockpit Master-Detail (2 Columnas) */}
@@ -342,11 +421,11 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                 ).map((f) => (
                   <button
                     key={f.key}
-                    aria-pressed={filtroLista === f.key}
+                    aria-pressed={filtroEfectivo === f.key}
                     onClick={() => setFiltroLista(f.key)}
                     className={cn(
                       "min-h-10 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors",
-                      filtroLista === f.key
+                      filtroEfectivo === f.key
                         ? "bg-brand-100 text-brand-600"
                         : "bg-background-gray-primary text-text-secondary hover:text-text-primary",
                     )}
@@ -367,7 +446,14 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                       key={sec.id}
                       type="button"
                       aria-pressed={isSelected}
-                      onClick={() => setSelectedSeccionId(sec.id)}
+                      onClick={() => {
+                        setSelectedSeccionId(sec.id);
+                        const next = new URLSearchParams(search.toString());
+                        next.set("vista", "documentacion");
+                        next.set("seccion", String(sec.id));
+                        window.history.replaceState(null, "", `?${next}`);
+                        focusDetailOnMobile();
+                      }}
                       className={cn(
                         "flex w-full items-start justify-between gap-3 px-4 py-3.5 text-left transition-colors duration-150",
                         isSelected
@@ -406,7 +492,11 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
           </div>
 
           {/* Columna Derecha (8/12): Panel de Gestión Documental de la Sección Seleccionada */}
-          <div className="lg:col-span-8">
+          <div
+            ref={detailPanelRef}
+            tabIndex={-1}
+            className="lg:col-span-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+          >
             {seccionActiva ? (
               <Card className="space-y-5">
                 <CardHeader className="border-b border-card-border pb-4">
@@ -434,31 +524,121 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                   </CardDescription>
                 </div>
 
-                {/* Alerta de Observación Activa (RF7) */}
-                {seccionActiva.observaciones
-                  .filter((o) => !o.resuelta)
-                  .map((obs) => (
-                    <div
-                      key={obs.id}
-                      className="rounded-xl bg-badge-warning-background p-4"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <span className="text-sm font-semibold text-badge-warning-text">
-                          Observación de {obs.revisor_nombre}
-                        </span>
-                        <Badge color="warning" size="sm">
-                          Pendiente
-                        </Badge>
-                      </div>
-                      <p className="mt-1.5 text-sm text-text-primary">
-                        {obs.texto}
-                      </p>
-                      <p className="mt-2 text-xs font-medium text-badge-warning-text">
-                        Cargue la versión corregida y reenvíe la entrega para
-                        que el Director confirme la subsanación.
-                      </p>
-                    </div>
-                  ))}
+                {/* Observaciones publicadas y estado observado del ítem */}
+                {observacionesSeccion && (
+                  <>
+                    {observacionesSeccion.activas.map((obs) => {
+                      const hayVersionNueva =
+                        obs.version !== undefined &&
+                        versionMasReciente > obs.version;
+                      const detalleMeta = [
+                        obs.hito && obs.intento !== undefined
+                          ? `${obs.hito} · Intento ${obs.intento}`
+                          : obs.hito,
+                        obs.version !== undefined
+                          ? `Versión v${obs.version}`
+                          : null,
+                        obs.fecha ? formatAcademicDeadline(obs.fecha) : null,
+                      ].filter(Boolean);
+
+                      return (
+                        <div
+                          key={obs.key}
+                          className="space-y-2 rounded-xl bg-badge-warning-background p-4"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <span className="text-sm font-semibold text-badge-warning-text">
+                              {obs.autor
+                                ? `Observación de ${obs.autor}`
+                                : "Observación registrada"}
+                            </span>
+                            <Badge color="warning" size="sm">
+                              Pendiente
+                            </Badge>
+                          </div>
+                          {detalleMeta.length > 0 && (
+                            <p className="text-xs text-text-secondary">
+                              {detalleMeta.join(" · ")}
+                            </p>
+                          )}
+                          <p className="whitespace-pre-wrap break-words text-sm text-text-primary">
+                            {obs.texto ?? MENSAJE_SIN_COMENTARIO}
+                          </p>
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <p className="text-xs font-medium text-badge-warning-text">
+                              {hayVersionNueva
+                                ? `Ya cargaste la versión v${versionMasReciente}. Reenvía la entrega para que el Director confirme la subsanación.`
+                                : "Cargue la versión corregida y reenvíe la entrega para que el Director confirme la subsanación."}
+                            </p>
+                            {hayVersionNueva && (
+                              <Button
+                                size="xs"
+                                appearance="outline"
+                                className="min-h-10"
+                                onPress={() => openEntregas()}
+                              >
+                                Ir a Entregas
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {observacionesSeccion.activas.length === 0 &&
+                      observacionesSeccion.sinComentarioRegistrado && (
+                        <div className="space-y-2 rounded-xl bg-badge-warning-background p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <span className="text-sm font-semibold text-badge-warning-text">
+                              Ítem observado
+                            </span>
+                            <Badge color="warning" size="sm">
+                              Observado
+                            </Badge>
+                          </div>
+                          <p className="text-sm text-text-primary">
+                            {MENSAJE_SIN_COMENTARIO}
+                          </p>
+                          <p className="text-xs font-medium text-badge-warning-text">
+                            Cargue una versión corregida y reenvíe la entrega para que el Director confirme la subsanación.
+                          </p>
+                        </div>
+                      )}
+
+                    {observacionesSeccion.subsanadas.length > 0 && (
+                      <details className="rounded-xl border border-card-border bg-background-gray-primary p-3 text-sm text-text-secondary">
+                        <summary className="cursor-pointer font-medium text-text-primary focus-visible:outline-2 focus-visible:outline-brand-500">
+                          Observaciones subsanadas ({observacionesSeccion.subsanadas.length})
+                        </summary>
+                        <ul className="mt-3 divide-y divide-card-border text-xs">
+                          {observacionesSeccion.subsanadas.map((obs) => (
+                            <li key={obs.key} className="space-y-1 py-2">
+                              <p className="font-medium text-text-primary">
+                                {[
+                                  obs.hito && obs.intento !== undefined
+                                    ? `${obs.hito} · Intento ${obs.intento}`
+                                    : obs.hito,
+                                  obs.version !== undefined
+                                    ? `Versión v${obs.version}`
+                                    : null,
+                                  obs.autor,
+                                  obs.fecha
+                                    ? formatAcademicDeadline(obs.fecha)
+                                    : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </p>
+                              <p className="whitespace-pre-wrap break-words text-text-secondary">
+                                {obs.texto ?? MENSAJE_SIN_COMENTARIO}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </>
+                )}
 
                 {formatosSeccion.length > 0 && (
                   <div className="space-y-2.5 rounded-xl border border-card-border bg-background-gray-primary p-4">
@@ -568,51 +748,92 @@ function CarpetaContent({ carpetaId }: { carpetaId: number }) {
                       documental.
                     </div>
                   ) : (
-                    <TableRoot>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Versión</TableHead>
-                          <TableHead>Nombre del Documento</TableHead>
-                          <TableHead>Tamaño</TableHead>
-                          <TableHead>Fecha de carga</TableHead>
-                          <TableHead className="text-right">
-                            Acciones
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
+                    <>
+                      {/* Vista móvil sin desplazamiento horizontal */}
+                      <ul className="divide-y divide-card-border rounded-xl border border-card-border md:hidden">
                         {seccionActiva.documentos.map((doc, idx) => (
-                          <TableRow key={doc.id}>
-                            <TableCell>
-                              <Badge
-                                color={idx === 0 ? "primary" : "gray"}
-                                size="sm"
-                                className="px-2.5 whitespace-nowrap tabular-nums"
-                              >
-                                v{doc.version}
-                                {idx === 0 ? " · ACTUAL" : ""}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="font-medium text-text-primary">
-                              {doc.nombre}
-                            </TableCell>
-                            <TableCell className="tabular-nums text-text-secondary">
-                              {formatFileSize(doc.tamano_mb)}
-                            </TableCell>
-                            <TableCell className="tabular-nums text-text-secondary">
-                              {formatAcademicDeadline(doc.fecha) + " (Perú)"}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <AccionesDocumento
-                                nombre={doc.nombre}
-                                origen={{ tipo: "documento", id: doc.id }}
-                                compact
-                              />
-                            </TableCell>
-                          </TableRow>
+                          <li key={doc.id} className="space-y-2.5 p-3.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0 space-y-1">
+                                <Badge
+                                  color={idx === 0 ? "primary" : "gray"}
+                                  size="sm"
+                                  className="px-2.5 whitespace-nowrap tabular-nums"
+                                >
+                                  v{doc.version}
+                                  {idx === 0 ? " · ACTUAL" : ""}
+                                </Badge>
+                                <p className="break-words text-sm font-medium text-text-primary">
+                                  {doc.nombre}
+                                </p>
+                                <p className="text-xs tabular-nums text-text-secondary">
+                                  {formatFileSize(doc.tamano_mb)} ·{" "}
+                                  {formatAcademicDeadline(doc.fecha) + " (Perú)"}
+                                </p>
+                              </div>
+                            </div>
+                            <AccionesDocumento
+                              nombre={doc.nombre}
+                              origen={{ tipo: "documento", id: doc.id }}
+                            />
+                          </li>
                         ))}
-                      </TableBody>
-                    </TableRoot>
+                      </ul>
+
+                      {/* Vista tableta y escritorio con acciones siempre visibles */}
+                      <div className="hidden md:block">
+                        <TableRoot>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Versión</TableHead>
+                              <TableHead>Nombre del Documento</TableHead>
+                              <TableHead className="hidden xl:table-cell">
+                                Tamaño
+                              </TableHead>
+                              <TableHead>Fecha de carga</TableHead>
+                              <TableHead className="w-24 text-right">
+                                Acciones
+                              </TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {seccionActiva.documentos.map((doc, idx) => (
+                              <TableRow key={doc.id}>
+                                <TableCell>
+                                  <Badge
+                                    color={idx === 0 ? "primary" : "gray"}
+                                    size="sm"
+                                    className="px-2.5 whitespace-nowrap tabular-nums"
+                                  >
+                                    v{doc.version}
+                                    {idx === 0 ? " · ACTUAL" : ""}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="min-w-0 font-medium text-text-primary">
+                                  <span className="break-words">{doc.nombre}</span>
+                                  <span className="block text-xs font-normal tabular-nums text-text-tertiary xl:hidden">
+                                    {formatFileSize(doc.tamano_mb)}
+                                  </span>
+                                </TableCell>
+                                <TableCell className="hidden tabular-nums text-text-secondary xl:table-cell">
+                                  {formatFileSize(doc.tamano_mb)}
+                                </TableCell>
+                                <TableCell className="whitespace-normal text-xs tabular-nums text-text-secondary xl:text-sm">
+                                  {formatAcademicDeadline(doc.fecha) + " (Perú)"}
+                                </TableCell>
+                                <TableCell className="w-24 whitespace-nowrap text-right">
+                                  <AccionesDocumento
+                                    nombre={doc.nombre}
+                                    origen={{ tipo: "documento", id: doc.id }}
+                                    compact
+                                  />
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </TableRoot>
+                      </div>
+                    </>
                   )}
                 </div>
               </Card>

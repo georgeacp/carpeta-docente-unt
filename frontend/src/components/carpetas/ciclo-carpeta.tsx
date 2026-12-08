@@ -22,7 +22,9 @@ interface CicloCarpetaProps {
   carpeta: CarpetaDetail;
   director?: boolean;
   showReview?: boolean;
+  hitoInicial?: number;
   onUpdated: (carpeta: CarpetaDetail) => void;
+  onOpenSeccion?: (seccionId: number) => void;
 }
 
 const fecha = (valor: string) =>
@@ -32,9 +34,11 @@ export function CicloCarpeta({
   carpeta,
   director = false,
   showReview = true,
+  hitoInicial,
   onUpdated,
+  onOpenSeccion,
 }: CicloCarpetaProps) {
-  const [hitoId, setHitoId] = useState<number | null>(null);
+  const [hitoId, setHitoId] = useState<number | undefined>(undefined);
 
   const [confirmar, setConfirmar] = useState<"enviar" | "dictaminar" | null>(
     null,
@@ -49,30 +53,44 @@ export function CicloCarpeta({
     if (entrega.estado === "aprobada") aprobados.add(entrega.hito_id);
   }
 
+  const observadaEntrega =
+    ciclo.estado === "observada"
+      ? ciclo.entregas.find((entrega) => entrega.estado === "observada")
+      : undefined;
+  const observadaHitoId = observadaEntrega?.hito_id;
+  const requestedHitoId = hitoId ?? hitoInicial;
+
+  const esHitoSeleccionable = (actual: (typeof ciclo.hitos)[number]) =>
+    !aprobados.has(actual.id) &&
+    (observadaHitoId === undefined ||
+      actual.id === observadaHitoId ||
+      actual.codigo === "cierre");
+
   const hito =
-    ciclo.hitos.find(
-      (actual) => actual.id === hitoId && !aprobados.has(actual.id),
-    ) ??
-    ciclo.hitos.find(
-      (actual) =>
-        ciclo.estado === "observada" &&
-        actual.id === ciclo.entregas[0]?.hito_id,
-    ) ??
+    (requestedHitoId !== undefined
+      ? ciclo.hitos.find(
+          (actual) => actual.id === requestedHitoId && esHitoSeleccionable(actual),
+        )
+      : undefined) ??
+    (observadaHitoId !== undefined
+      ? ciclo.hitos.find((actual) => actual.id === observadaHitoId)
+      : undefined) ??
     ciclo.hitos.find((actual) => !aprobados.has(actual.id)) ??
     ciclo.hitos[0];
 
-  const pendientes: string[] = [];
+  const pendientes: Array<{ id: number; nombre: string }> = [];
+  let tieneDocumentos = false;
 
   if (hito) {
     for (const seccion of carpeta.secciones) {
-      if (
-        (hito.codigo === "cierre"
-          ? !seccion.historica
-          : hito.item_ids.includes(seccion.plantilla.id)) &&
-        seccion.plantilla.obligatoria &&
-        seccion.documentos.length === 0
-      )
-        pendientes.push(seccion.plantilla.nombre);
+      const incluida = hito.secciones_entrega?.includes(seccion.id) ?? (
+        hito.codigo === "cierre" ? !seccion.historica : hito.item_ids.includes(seccion.plantilla.id)
+      );
+      if (!incluida) continue;
+      if (seccion.documentos.length) tieneDocumentos = true;
+      else if (seccion.plantilla.obligatoria) {
+        pendientes.push({ id: seccion.id, nombre: seccion.plantilla.nombre });
+      }
     }
   }
 
@@ -156,11 +174,16 @@ export function CicloCarpeta({
           <Link href="/docente" className="mt-3 inline-block underline underline-offset-4">Ver mis carpetas como docente</Link>
         </details> : <p className="text-sm text-text-secondary">Inicio y seguimiento son entregas parciales. Solo la aprobación del cierre integral aprueba definitivamente la carpeta.</p>}
         {ciclo.bloqueada && (
-          <p role="status" className="text-sm font-medium text-text-primary">
-            {ciclo.estado === "aprobada"
-              ? "Carpeta en consulta; el cierre integral ya fue aprobado."
-              : "Edición bloqueada mientras el Director revisa las versiones presentadas."}
-          </p>
+          <div
+            role="status"
+            className="rounded-xl border border-card-border bg-background-gray-primary px-4 py-3 text-sm text-text-primary"
+          >
+            <p className="font-medium">
+              {ciclo.estado === "aprobada"
+                ? "Cierre aprobado: la carpeta ya cuenta con aprobación final y permanece en modo de consulta."
+                : "En revisión: la entrega fue enviada y la edición queda bloqueada mientras el Director concluye el dictamen."}
+            </p>
+          </div>
         )}
         {!director && !ciclo.bloqueada && hito && (
           <div className="space-y-3">
@@ -192,19 +215,34 @@ export function CicloCarpeta({
               )}
             </div>
             {pendientes.length > 0 && (
-              <div className="text-sm text-text-secondary">
+              <div className="space-y-1.5 text-sm text-text-secondary">
                 <p>Obligatorios pendientes para este hito:</p>
                 <ul className="list-disc space-y-1 pl-5">
-                  {pendientes.map((nombre) => (
-                    <li key={nombre}>{nombre}</li>
+                  {pendientes.map((item) => (
+                    <li key={item.id}>
+                      {onOpenSeccion ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenSeccion(item.id)}
+                          className="rounded-sm text-left font-medium text-brand-600 underline underline-offset-4 hover:text-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+                        >
+                          {item.nombre}
+                        </button>
+                      ) : (
+                        item.nombre
+                      )}
+                    </li>
                   ))}
                 </ul>
               </div>
             )}
+            {!tieneDocumentos && pendientes.length === 0 && (
+              <p className="text-sm text-text-secondary">Cargue al menos un documento de este hito antes de presentar la entrega.</p>
+            )}
             <Button
               className="min-h-11"
               isDisabled={
-                procesando || pendientes.length > 0 || aprobados.has(hito.id)
+                procesando || !tieneDocumentos || pendientes.length > 0 || aprobados.has(hito.id)
               }
               onPress={() => setConfirmar("enviar")}
             >
@@ -254,7 +292,10 @@ export function CicloCarpeta({
               className="rounded-lg border border-card-border p-4"
             >
               <summary className="cursor-pointer text-sm font-semibold text-text-primary">
-                {entrega.hito} · intento {entrega.numero} · {entrega.estado}
+                {entrega.hito} · intento {entrega.numero} ·{" "}
+                {!director && entrega.estado === "pendiente"
+                  ? "En revisión"
+                  : entrega.estado}
                 {entrega.tardia ? " · FUERA DE PLAZO" : ""}
               </summary>
               <p className="my-3 text-xs text-text-tertiary">
@@ -278,6 +319,7 @@ export function CicloCarpeta({
                   documento={documento}
                   entregaId={entrega.id}
                   editable={director && entrega.estado === "pendiente"}
+                  enRevision={!director && entrega.estado === "pendiente"}
                   onUpdated={onUpdated}
                 />
               ))}

@@ -20,6 +20,7 @@ interface DocumentoRevisionProps {
   documento: DocumentoEntrega;
   entregaId: number;
   editable: boolean;
+  enRevision?: boolean;
   comment?: string;
   onCommentChange?: (value: string) => void;
   onSavingChange?: (value: boolean) => void;
@@ -31,6 +32,7 @@ export function DocumentoRevision({
   documento,
   entregaId,
   editable,
+  enRevision = false,
   onUpdated,
   comment, onCommentChange, onSavingChange, onSaved,
 }: DocumentoRevisionProps) {
@@ -87,19 +89,23 @@ export function DocumentoRevision({
           </p>
           <Badge
             color={
-              documento.dictamen === "observado"
-                ? "warning"
-                : documento.dictamen === "aprobado"
-                  ? "success"
-                  : "gray"
+              enRevision
+                ? "blue"
+                : documento.dictamen === "observado"
+                  ? "warning"
+                  : documento.dictamen === "aprobado"
+                    ? "success"
+                    : "gray"
             }
             size="sm"
           >
-            {documento.dictamen === "aprobado"
-              ? "Conforme"
-              : documento.dictamen === "observado"
-                ? "Observado"
-                : "Pendiente de evaluación"}
+            {enRevision
+              ? "En revisión"
+              : documento.dictamen === "aprobado"
+                ? "Conforme"
+                : documento.dictamen === "observado"
+                  ? "Observado"
+                  : "Pendiente de evaluación"}
           </Badge>
         </div>
         {!editable && (
@@ -130,7 +136,7 @@ export function DocumentoRevision({
           />
         </>
       )}
-      {documento.comentario && (
+      {!enRevision && documento.comentario && (
         <p className="whitespace-pre-wrap break-words text-sm text-text-secondary">
           {documento.comentario}
         </p>

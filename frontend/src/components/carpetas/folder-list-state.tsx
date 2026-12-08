@@ -1,10 +1,12 @@
 import { Button } from "@/components/tailgrids/core/button";
+import type { ReactNode } from "react";
 
 interface FolderListStateProps {
   title: string;
   description: string;
   retryLabel?: string;
   onRetry?: () => void;
+  children?: ReactNode;
 }
 
 export function FolderListState({
@@ -12,6 +14,7 @@ export function FolderListState({
   description,
   retryLabel,
   onRetry,
+  children,
 }: FolderListStateProps) {
   return (
     <div role="status" className="px-6 py-14 text-center">
@@ -24,6 +27,7 @@ export function FolderListState({
           {retryLabel}
         </Button>
       )}
+      {children}
     </div>
   );
 }

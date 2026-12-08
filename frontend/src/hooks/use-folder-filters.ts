@@ -5,8 +5,9 @@ import { CarpetaSummary } from "@/lib/api";
 
 const filterKeys = ["semestre", "curso", "docente", "estado", "q"];
 
-export function useFolderFilters(carpetas: CarpetaSummary[]) {
+export function useFolderFilters(carpetas: CarpetaSummary[], extraFilter?: "alerta" | "cola") {
   const params = useSearchParams();
+  const keys = extraFilter ? [...filterKeys, extraFilter] : filterKeys;
   const get = (key: string) => params.get(key) ?? "";
 
   const set = (key: string, value: string) => {
@@ -37,7 +38,7 @@ export function useFolderFilters(carpetas: CarpetaSummary[]) {
   const clear = () => {
     const next = new URLSearchParams(params.toString());
 
-    for (const key of filterKeys)
+    for (const key of keys)
       next.delete(key);
     window.history.replaceState(
       null,
@@ -46,7 +47,7 @@ export function useFolderFilters(carpetas: CarpetaSummary[]) {
     );
   };
 
-  const hasFilters = filterKeys.some((key) => get(key) !== "");
+  const hasFilters = keys.some((key) => get(key) !== "");
 
   return { get, set, filtered, clear, hasFilters };
 }
