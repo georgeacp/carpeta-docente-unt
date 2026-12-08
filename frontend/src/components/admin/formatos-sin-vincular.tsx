@@ -20,6 +20,9 @@ export function FormatosSinVincular() {
   const [editando, setEditando] = useState<FormatoDescargable | null>(null);
   const [eliminando, setEliminando] = useState<FormatoDescargable | null>(null);
   const semestres = new Map(catalogo.data?.semestres.map(({ id, nombre }) => [id, nombre]));
+  const idsPlantillasAnteriores = new Set(catalogo.data?.plantillas
+    .filter(({ es_oficial }) => es_oficial === false)
+    .map(({ id }) => id));
   const plantillaOptions = catalogo.data?.plantillas.map(({ id, nombre, semestre_id }) => ({
     id,
     nombre: `${nombre} (${semestres.get(semestre_id ?? 0) ?? "catálogo anterior"})`,
@@ -31,7 +34,7 @@ export function FormatosSinVincular() {
       <header className="space-y-1">
         <Link href="/admin/plantillas" className="text-sm text-text-primary underline">Ítems documentales</Link>
         <h1 className="text-2xl font-medium text-text-primary">Formatos sin vincular</h1>
-        <p className="text-sm text-text-secondary">Edita, vincula o elimina los formatos que no están asociados a un ítem documental.</p>
+        <p className="text-sm text-text-secondary">Edita, vincula o elimina los formatos sin ítem documental o vinculados al catálogo anterior.</p>
       </header>
       {formatos.error && <RequestError error={formatos.error} onRetry={formatos.reload} pending={formatos.loading} stale={!!formatos.data} />}
       {catalogo.error && <RequestError error={catalogo.error} onRetry={catalogo.reload} pending={catalogo.loading} stale={!!catalogo.data} />}
@@ -40,14 +43,14 @@ export function FormatosSinVincular() {
         <Card className="p-3 sm:p-5">
           <TablaAdmin
             titulo="Formatos sin vincular"
-            datos={formatos.data.filter((formato) => formato.plantilla_id === null)}
+            datos={formatos.data.filter(({ plantilla_id }) => plantilla_id === null || idsPlantillasAnteriores.has(plantilla_id))}
             inicial={[{ id: "titulo", desc: false }]}
             columnas={[
               { id: "titulo", titulo: "Formato", valor: (formato) => formato.titulo },
               { id: "archivo", titulo: "Archivo", valor: (formato) => formato.nombre_archivo },
               { id: "acciones", titulo: "Acciones", clase: "text-right" },
             ]}
-            vacio="No hay formatos sin vincular."
+            vacio="No hay formatos sin vincular ni del catálogo anterior."
             fila={(formato) => (
               <TableRow key={formato.id}>
                 <TableCell>{formato.titulo}</TableCell>

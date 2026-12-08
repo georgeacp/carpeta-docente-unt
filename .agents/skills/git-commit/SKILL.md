@@ -92,7 +92,7 @@ A `rev-parse` command prints a commit ID if its operation is in progress. If not
 
 **If an operation is in progress or there are unmerged files**, do not unstage files. Do not split the commit. The index holds the result of the operation. If you unstage a file, Git drops the changes of the other side or removes a conflict entry.
 
-- Stop and tell the user if `CHERRY_PICK_HEAD` or `REVERT_HEAD` resolves, or if `git status --long` shows a rebase or am session in progress.
+- Stop and tell the user if `CHERRY_PICK_HEAD` or `REVERT_HEAD` resolves, or if `git status --long` shows a cherry-pick, revert, rebase, or am session in progress.
 - Run `git status --porcelain=v2`. A line that starts with `u` shows an unmerged file. You can resolve the file only if all these conditions are true:
   - The line starts with `u UU N...` or `u AA N...`.
   - Each mode on the line is `100644`, `100755`, or `000000`.

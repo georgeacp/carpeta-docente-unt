@@ -122,7 +122,7 @@ function ConfigurationLoader({
       </Button>
       {catalogo.semestres.some((s) => s.id === semestre && s.nombre === "2026-II") && (
         <MigracionCatalogoAction curso={curso} semestre={semestre} onApplied={() => {
-          invalidate("admin-catalog", "admin-config", "migracion-catalogo", "report-preview",
+          invalidate("admin-catalog", "admin-config", "items-documentales", "migracion-catalogo", "report-preview",
             "my-folders", "review-folders", "docente-folder", "revisor-folder");
           void refresh();
         }} />
