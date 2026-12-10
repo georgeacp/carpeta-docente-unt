@@ -1,28 +1,34 @@
 import { ClockCircleIcon, DisplayIcon, LockIcon, ShieldCheckIcon } from "./icons";
 
+export type SecurityItemId = "password" | "two-factor" | "sessions" | "activity";
+
 export const securityItems = [
   {
+    id: "password" as SecurityItemId,
     icon: LockIcon,
-    title: "Current Password",
-    description: "Change your account password to keep your profile secure",
-    actionLabel: "Change",
+    title: "Contraseña actual",
+    description: "Cambia tu contraseña institucional para mantener tu cuenta protegida",
+    actionLabel: "Cambiar",
   },
   {
+    id: "two-factor" as SecurityItemId,
     icon: ShieldCheckIcon,
-    title: "Two-Factor Authentication",
-    description: "Activate two-step verification for enhanced account protection",
-    actionLabel: "Enable",
+    title: "Autenticación en dos pasos",
+    description: "Activa la verificación adicional para reforzar la seguridad de acceso",
+    actionLabel: "Activar",
   },
   {
+    id: "sessions" as SecurityItemId,
     icon: DisplayIcon,
-    title: "Active Session",
-    description: "View and manage all your currently active login sessions",
-    actionLabel: "3 Activity",
+    title: "Sesiones activas",
+    description: "Consulta y revoca las sesiones abiertas en tus dispositivos",
+    actionLabel: "Administrar",
   },
   {
+    id: "activity" as SecurityItemId,
     icon: ClockCircleIcon,
-    title: "Login Activity",
-    description: "Examine your recent login activity and access history",
-    actionLabel: "View History",
+    title: "Actividad de inicio de sesión",
+    description: "Revisa los accesos recientes registrados en tu cuenta",
+    actionLabel: "Ver historial",
   },
 ] as const;
