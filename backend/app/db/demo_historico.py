@@ -28,6 +28,9 @@ from app.db.seed import crear_carpeta_para_asignacion
 
 LOTE = "demo-mvp-historico-v1"
 MARCA_CARPETA = f"{LOTE}:carpeta:"
+VARIACION = "demo-mvp-historico-variacion-v1"
+MARCA_VARIACION = f"{VARIACION}:carpeta:"
+CODIGO_COMPARACION = "DEMO-COMPARA"
 PREFIJO_ANTERIOR = "DEMO-MVP-"
 ACCESO = "demo-mvp-acceso.txt"
 ESCUELA = "Ingeniería de Sistemas"
@@ -62,6 +65,11 @@ VIGENTE = (
     ("inicio", "pendiente"),
     ("seguimiento", "observada"),
     ("inicio", "reenviada"),
+)
+ESCENARIOS_COMPARACION = (
+    (("cierre", "aprobada"),),
+    (("inicio", "pendiente"), ("cierre", "tardia")),
+    (("seguimiento", "reenviada"), ("inicio", "parcial"), ("cierre", "pendiente")),
 )
 
 
@@ -216,43 +224,91 @@ def _poblar_carpeta(db, carpeta, director, codigo_hito, estado, storage, inicio,
             _dictamen(db, entrega, director, reenvio + timedelta(hours=4))
 
 
+def _crear_escenario(db, asignacion, director, escenario, storage, ahora, marca):
+    inicio = datetime.combine(asignacion.semestre.inicio, time(8), LIMA).astimezone(timezone.utc)
+    db.add(asignacion)
+    db.flush()
+    carpeta = crear_carpeta_para_asignacion(db, asignacion, director.id)
+    db.add(Inicializacion(clave=f"{marca}{carpeta.id}"))
+    fecha = inicio.replace(tzinfo=None)
+    carpeta.fecha_creacion = carpeta.ultima_actualizacion = carpeta.historial[0].fecha = fecha
+    db.flush()
+    hito, estado = escenario
+    _poblar_carpeta(db, carpeta, director, hito, estado, storage, inicio, ahora)
+
+
 def _crear_carpetas(db, activo, staging):
     ahora = datetime.now(timezone.utc)
     periodos = list(_periodos(db, activo))
     primera_fecha = datetime.combine(periodos[0][0].inicio, time(8), LIMA).astimezone(timezone.utc)
     director, docentes, cursos = _crear_catalogo(db, staging, primera_fecha.replace(tzinfo=None))
     for indice_periodo, (semestre, escenarios) in enumerate(periodos):
-        inicio = datetime.combine(semestre.inicio, time(8), LIMA).astimezone(timezone.utc)
-        for indice, (hito, estado) in enumerate(escenarios):
+        for indice, escenario in enumerate(escenarios):
             curso = cursos[indice % len(cursos)]
             docente = docentes[(indice + indice_periodo) % len(docentes)]
             seccion = "A" if indice < len(cursos) else "B"
             asignacion = Asignacion(docente=docente, curso=curso, semestre=semestre, seccion=seccion)
-            db.add(asignacion)
-            db.flush()
-            carpeta = crear_carpeta_para_asignacion(db, asignacion, director.id)
-            db.add(Inicializacion(clave=f"{MARCA_CARPETA}{carpeta.id}"))
-            fecha = inicio.replace(tzinfo=None)
-            carpeta.fecha_creacion = carpeta.ultima_actualizacion = carpeta.historial[0].fecha = fecha
-            db.flush()
-            _poblar_carpeta(db, carpeta, director, hito, estado, staging, inicio, ahora)
+            _crear_escenario(db, asignacion, director, escenario, staging, ahora, MARCA_CARPETA)
         print(f"{semestre.nombre}: {len(escenarios)} carpetas preparadas.", flush=True)
     db.add(Inicializacion(clave=LOTE))
     db.flush()
 
 
+def _identificadores_marcados(db, marca):
+    claves = db.scalars(select(Inicializacion.clave).where(Inicializacion.clave.startswith(marca))).all()
+    return [int(clave.removeprefix(marca)) for clave in claves]
+
+
 def _identificadores_lote(db):
-    claves = db.scalars(select(Inicializacion.clave).where(Inicializacion.clave.startswith(MARCA_CARPETA))).all()
-    if claves:
-        return [int(clave.removeprefix(MARCA_CARPETA)) for clave in claves]
+    marcados = _identificadores_marcados(db, MARCA_CARPETA)
+    if marcados:
+        return marcados
     return db.scalars(
         select(Carpeta.id).join(Carpeta.asignacion).join(Asignacion.curso)
         .where(Curso.codigo.startswith(PREFIJO_ANTERIOR), Asignacion.seccion.in_(("DEMO-A", "DEMO-B")))
     ).all()
 
 
-def _verificar(db, storage):
-    demos = _identificadores_lote(db)
+def _crear_variacion_historica(db, staging):
+    originales = _identificadores_marcados(db, MARCA_CARPETA)
+    if len(originales) != len(VIGENTE) + len(ESCENARIOS_COMPARACION) * len(HISTORICOS):
+        raise ValueError("Se requieren las carpetas marcadas del lote ficticio original.")
+    semestres = db.scalars(
+        select(Semestre).join(Semestre.asignaciones).join(Asignacion.carpeta)
+        .where(Carpeta.id.in_(originales)).group_by(Semestre.id)
+        .having(func.count(Carpeta.id) == len(HISTORICOS)).order_by(Semestre.inicio, Semestre.id)
+    ).all()
+    if len(semestres) != len(ESCENARIOS_COMPARACION):
+        raise ValueError("El lote ficticio no tiene los tres semestres históricos esperados.")
+    if db.scalar(select(Curso.id).where(Curso.codigo == CODIGO_COMPARACION)) is not None:
+        raise ValueError("El código del curso ficticio de comparación ya está en uso.")
+
+    director = db.scalar(select(Usuario).where(
+        Usuario.email == CUENTAS[0][1], Usuario.rol == "revisor", Usuario.escuela == ESCUELA, Usuario.activo.is_(True),
+    ))
+    docentes = db.scalars(
+        select(Usuario).join(Asignacion).join(Asignacion.carpeta)
+        .where(
+            Carpeta.id.in_(originales), Usuario.email.in_([correo for _, correo, _, _ in CUENTAS[1:]]),
+            Usuario.rol == "docente", Usuario.escuela == ESCUELA, Usuario.activo.is_(True),
+        ).distinct().order_by(Usuario.email)
+    ).all()
+    if director is None or len(docentes) < max(map(len, ESCENARIOS_COMPARACION)):
+        raise ValueError("No hay suficientes cuentas activas identificadas como parte del lote ficticio.")
+    curso = Curso(codigo=CODIGO_COMPARACION, nombre="Curso ficticio de comparación", escuela=ESCUELA, ciclo=6)
+    db.add(curso)
+    ahora = datetime.now(timezone.utc)
+    for semestre, escenarios in zip(semestres, ESCENARIOS_COMPARACION, strict=True):
+        for indice, escenario in enumerate(escenarios):
+            asignacion = Asignacion(
+                docente=docentes[indice], curso=curso, semestre=semestre, seccion=f"DEMO-{indice + 1}",
+            )
+            _crear_escenario(db, asignacion, director, escenario, staging, ahora, MARCA_VARIACION)
+    db.add(Inicializacion(clave=VARIACION))
+    db.flush()
+
+
+def _verificar_carpetas(db, storage, demos, esperadas):
     periodos = db.execute(
         select(Semestre.nombre, func.count(Carpeta.id)).join(Semestre.asignaciones)
         .join(Asignacion.carpeta).where(Carpeta.id.in_(demos)).group_by(Semestre.nombre).order_by(Semestre.nombre)
@@ -264,11 +320,21 @@ def _verificar(db, storage):
         select(Entrega.estado, Entrega.tardia, func.count()).where(Entrega.carpeta_id.in_(demos))
         .group_by(Entrega.estado, Entrega.tardia).order_by(Entrega.estado, Entrega.tardia)
     ).all()
-    if sorted(n for _, n in periodos) != [6, 8, 8, 8] or not rutas or any(
+    if sorted(n for _, n in periodos) != sorted(esperadas) or not rutas or any(
         not (storage / ruta).is_file() for ruta in rutas
     ):
-        raise ValueError("El lote no tiene las 30 carpetas o faltan archivos de evidencia.")
+        raise ValueError("El lote no tiene las carpetas esperadas o faltan archivos de evidencia.")
     return periodos, len(rutas), entregas
+
+
+def _verificar(db, storage):
+    return _verificar_carpetas(db, storage, _identificadores_lote(db), [len(VIGENTE)] + [len(HISTORICOS)] * 3)
+
+
+def _verificar_variacion(db, storage):
+    return _verificar_carpetas(
+        db, storage, _identificadores_marcados(db, MARCA_VARIACION), [len(escenarios) for escenarios in ESCENARIOS_COMPARACION],
+    )
 
 
 def _accesos_normalizados(db, storage):
@@ -346,7 +412,7 @@ def _publicar(staging, storage, creados):
 
 
 @contextmanager
-def _transaccion_publicacion():
+def _transaccion_publicacion(marca=LOTE):
     creados = []
     confirmando = False
     try:
@@ -360,9 +426,9 @@ def _transaccion_publicacion():
                 with SessionLocal() as db:
                     # Espera a que termine la transacción previa antes de consultar su marca.
                     bloquear_escrituras_catalogo(db)
-                    confirmado = db.get(Inicializacion, LOTE) is not None
+                    confirmado = db.get(Inicializacion, marca) is not None
             except Exception as consulta_error:
-                error.add_note(f"No se pudo comprobar la marca {LOTE}; se conservaron los archivos: {consulta_error}")
+                error.add_note(f"No se pudo comprobar la marca {marca}; se conservaron los archivos: {consulta_error}")
                 raise error from consulta_error
             if confirmado:
                 raise
@@ -381,6 +447,7 @@ def main():
     modo = parser.add_mutually_exclusive_group()
     modo.add_argument("--verificar", action="store_true", help="Comprueba el lote existente sin insertar")
     modo.add_argument("--normalizar", action="store_true", help="Renombra el lote original y actualiza sus accesos")
+    modo.add_argument("--variar-historico", action="store_true", help="Añade casos ficticios al historial existente")
     args = parser.parse_args()
     esquema = engine.get_execution_options().get("schema_translate_map", {}).get(None, "public")
     if ACTIVE_DB_ENGINE != "PostgreSQL (Aiven)" or engine.url.database != args.base or esquema != args.esquema:
@@ -389,7 +456,9 @@ def main():
     storage = settings.storage_path
     accesos = None
     renombrado = False
-    with _transaccion_publicacion() as (db, creados):
+    variacion = None
+    variacion_agregada = False
+    with _transaccion_publicacion(VARIACION if args.variar_historico else LOTE) as (db, creados):
         if not args.verificar:
             bloquear_escrituras_catalogo(db)
         if db.execute(
@@ -399,7 +468,7 @@ def main():
             parser.error("La base o el esquema de destino no coincide.")
         existente = db.get(Inicializacion, LOTE) is not None
         if not existente:
-            if args.verificar or args.normalizar:
+            if args.verificar or args.normalizar or args.variar_historico:
                 parser.error("El lote aún no está cargado.")
             activo = db.scalars(select(Semestre).where(Semestre.activo.is_(True))).one_or_none()
             if activo is None:
@@ -407,12 +476,25 @@ def main():
             with TemporaryDirectory(prefix=".demo-mvp-", dir=storage) as temporal:
                 staging = Path(temporal)
                 _crear_carpetas(db, activo, staging)
+                _crear_variacion_historica(db, staging)
                 resultado = _verificar(db, staging)
+                variacion = _verificar_variacion(db, staging)
+                variacion_agregada = True
                 db.commit()
                 # La transacción externa confirma el lote solo cuando sus archivos ya existen.
                 _publicar(staging, storage, creados)
         else:
             resultado = _verificar(db, storage)
+            if db.get(Inicializacion, VARIACION) is not None:
+                variacion = _verificar_variacion(db, storage)
+            elif args.variar_historico:
+                with TemporaryDirectory(prefix=".demo-comparacion-", dir=storage) as temporal:
+                    staging = Path(temporal)
+                    _crear_variacion_historica(db, staging)
+                    variacion = _verificar_variacion(db, staging)
+                    db.commit()
+                    _publicar(staging, storage, creados)
+                    variacion_agregada = True
             if args.normalizar:
                 accesos = _accesos_normalizados(db, storage)
                 renombrado = _normalizar_lote(db)
@@ -426,6 +508,9 @@ def main():
     print("Carpetas por semestre:", dict(periodos))
     print("Evidencias:", documentos)
     print("Entregas (estado, tardía, total):", entregas)
+    if variacion:
+        print("Variación ficticia agregada." if variacion_agregada else "Variación ficticia verificada.")
+        print("Carpetas de comparación por semestre:", dict(variacion[0]))
 
 
 if __name__ == "__main__":

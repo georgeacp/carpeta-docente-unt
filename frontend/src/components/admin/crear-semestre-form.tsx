@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useSubmission } from "@/hooks/use-submission";
 import { toast } from "sonner";
-import { AdminCreateActions, AdminForm, adminInputClass as inputClass } from "./admin-form";
+import { AdminForm, adminInputClass as inputClass } from "./admin-form";
 import {
   academicDeadline,
   addMonthsIso,
@@ -74,7 +74,9 @@ export function CrearSemestreForm({
       id="semestre"
       state={semestre}
       onSubmit={handleCrearSemestre}
-      className="space-y-4"
+      onCancel={onCancel}
+      submitLabel="Crear y activar semestre"
+      pendingLabel="Creando semestre…"
     >
       <div>
         <label
@@ -194,7 +196,6 @@ export function CrearSemestreForm({
           Al activar este semestre se desactivará el semestre vigente.
         </p>
       </div>
-      <AdminCreateActions onCancel={onCancel}>Crear y activar semestre</AdminCreateActions>
     </AdminForm>
   );
 }

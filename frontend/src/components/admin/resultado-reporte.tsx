@@ -4,7 +4,7 @@ import { nombresReporte } from "@/lib/academic-labels";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RequestError } from "@/components/common/request-error";
-import { Button } from "@/components/tailgrids/core/button";
+import { PendingButton } from "@/components/common/pending-button";
 import { Card } from "@/components/tailgrids/core/card";
 import {
   TableBody,
@@ -79,7 +79,7 @@ export function ResultadoReporte({
   onStatus,
 }: {
   filtros: FiltrosReporte;
-  onStatus: (mensaje: string) => void;
+  onStatus: (mensaje: string, generandoVista?: boolean) => void;
 }) {
   const titulo = nombresReporte[filtros.tipo];
   const [pagina, setPagina] = useState(1);
@@ -93,10 +93,18 @@ export function ResultadoReporte({
   );
   const { data, loading, error, reload } = useInstitutionalQuery(["report-preview", filtros.tipo, parametros, pagina], cargar, 30_000, true);
   const descarga = useSubmission();
+  const [formatoDescarga, setFormatoDescarga] = useState<"xlsx" | "pdf" | null>(null);
+  const descargar = (formato: "xlsx" | "pdf") => descarga.run(async () => {
+    setFormatoDescarga(formato);
+    await apiDescargarReporte(parametros, formato);
+  });
+  const preparandoExcel = descarga.pending && formatoDescarga === "xlsx";
+  const preparandoPdf = descarga.pending && formatoDescarga === "pdf";
+  const descargaDisponible = !loading && !error;
   const datos = data;
 
   useEffect(() => {
-    if (loading) onStatus(datos ? "Actualizando vista previa…" : "Generando vista previa…");
+    if (loading) onStatus(datos ? "Actualizando vista previa…" : "Generando vista previa…", !datos);
     else if (error) onStatus("");
     else if (datos?.total) onStatus(`${titulo}. ${datos.total} resultados. Página ${datos.pagina}.`);
     else if (datos) onStatus("No hay resultados para los filtros seleccionados.");
@@ -113,22 +121,33 @@ export function ResultadoReporte({
         <h2 id="resultado-reporte" className="text-lg font-semibold text-text-primary">{titulo}</h2>
         {datos.total > 0 && (
           <div className="flex flex-wrap gap-2">
-            <Button appearance="outline" isDisabled={descarga.pending || loading || Boolean(error)} className={foco}
-              onPress={() => void descarga.run(() => apiDescargarReporte(parametros, "xlsx"))}>
+            <PendingButton
+              appearance="outline"
+              className={foco}
+              isDisabled={preparandoPdf || !descargaDisponible}
+              isPending={preparandoExcel}
+              pendingLabel="Preparando Excel…"
+              onPress={() => void descargar("xlsx")}
+            >
               Descargar Excel
-            </Button>
+            </PendingButton>
             {filtros.tipo === "docente" && (
-              <Button appearance="outline" isDisabled={descarga.pending || loading || Boolean(error)} className={foco}
-                onPress={() => void descarga.run(() => apiDescargarReporte(parametros, "pdf"))}>
+              <PendingButton
+                appearance="outline"
+                className={foco}
+                isDisabled={preparandoExcel || !descargaDisponible}
+                isPending={preparandoPdf}
+                pendingLabel="Preparando PDF…"
+                onPress={() => void descargar("pdf")}
+              >
                 Descargar PDF
-              </Button>
+              </PendingButton>
             )}
           </div>
         )}
       </div>
       {error && <RequestError error={error} onRetry={reload} pending={loading} stale />}
       {descarga.error && <p role="alert" className="text-sm text-badge-warning-text">{descarga.error}</p>}
-      {descarga.pending && <p role="status" className="text-sm text-text-secondary">Preparando descarga…</p>}
       <dl className="flex flex-wrap gap-x-8 gap-y-4 border-y border-card-border py-4">
         {Object.entries(datos.resumen).map(([etiqueta, valor]) => (
           <div key={etiqueta}>

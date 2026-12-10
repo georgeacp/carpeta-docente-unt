@@ -7,6 +7,7 @@ import { useCallback, useState } from "react";
 import { RequestError } from "@/components/common/request-error";
 import { SelectField } from "@/components/common/select-field";
 import { Button } from "@/components/tailgrids/core/button";
+import { PendingButton } from "@/components/common/pending-button";
 import { Checkbox } from "@/components/tailgrids/core/checkbox";
 import { useInstitutionalInvalidation, useInstitutionalQuery } from "@/hooks/use-institutional-query";
 import { ContentSkeleton } from "@/components/common/content-skeleton";
@@ -125,9 +126,9 @@ function ConfigurationLoader({
 
   return (
     <div className="space-y-5">
-      <Button appearance="outline" isDisabled={loading || saving} onPress={refresh}>
+      <PendingButton appearance="outline" isDisabled={saving} isPending={loading} pendingLabel="Actualizando…" onPress={refresh}>
         Actualizar
-      </Button>
+      </PendingButton>
       {catalogo.semestres.some((s) => s.id === semestre && s.nombre === "2026-II") && (
         <MigracionCatalogoAction curso={curso} semestre={semestre} disabled={loading || saving} hasDraft={draft !== null} onApplied={() => {
           setDraft(null);

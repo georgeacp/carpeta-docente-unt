@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/tailgrids/core/button";
+import { PendingButton } from "@/components/common/pending-button";
 import { Badge } from "@/components/tailgrids/core/badge";
 import {
   apiDescargarDocumento,
@@ -40,13 +40,14 @@ export function DocumentoRevision({
   const comentario = comment ?? localComment;
   const locked = useRef(false);
   const [saveError, setSaveError] = useState("");
-  const [guardando, setGuardando] = useState(false);
+  const [dictamenPendiente, setDictamenPendiente] = useState<"aprobado" | "observado" | null>(null);
+  const guardando = dictamenPendiente !== null;
   const [modalOpen, setModalOpen] = useState(false);
 
   const guardar = async (dictamen: "aprobado" | "observado") => {
     if (locked.current) return;
     locked.current = true;
-    setGuardando(true);
+    setDictamenPendiente(dictamen);
     setSaveError("");
     onSavingChange?.(true);
 
@@ -72,7 +73,7 @@ export function DocumentoRevision({
       );
     } finally {
       locked.current = false;
-      setGuardando(false);
+      setDictamenPendiente(null);
       onSavingChange?.(false);
     }
   };
@@ -168,25 +169,29 @@ export function DocumentoRevision({
           />
           {saveError && <p id={`review-error-${documento.id}`} role="alert" className="text-sm text-badge-warning-text">{saveError}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button
+            <PendingButton
               className="min-h-11"
               size="sm"
               variant="success"
-              isDisabled={guardando}
+              isDisabled={dictamenPendiente === "observado"}
+              isPending={dictamenPendiente === "aprobado"}
+              pendingLabel="Guardando conformidad…"
               onPress={() => guardar("aprobado")}
             >
               Marcar conforme
-            </Button>
-            <Button
+            </PendingButton>
+            <PendingButton
               className="min-h-11"
               size="sm"
               variant="danger"
               appearance="outline"
-              isDisabled={guardando || !comentario.trim()}
+              isDisabled={dictamenPendiente === "aprobado" || !comentario.trim()}
+              isPending={dictamenPendiente === "observado"}
+              pendingLabel="Guardando observación…"
               onPress={() => guardar("observado")}
             >
               Guardar observación
-            </Button>
+            </PendingButton>
           </div>
         </div>
       )}

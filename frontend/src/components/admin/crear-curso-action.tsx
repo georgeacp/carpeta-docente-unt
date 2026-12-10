@@ -6,7 +6,7 @@ import { AdminCreateDialog } from "./admin-create-dialog";
 import { useAuth } from "@/context/auth-context";
 import { useSubmission } from "@/hooks/use-submission";
 import { apiCrearCurso } from "@/lib/api";
-import { AdminCreateActions, AdminForm, adminInputClass as inputClass } from "./admin-form";
+import { AdminForm, adminInputClass as inputClass } from "./admin-form";
 
 export function CrearCursoAction({ onCreated }: { onCreated: () => void }) {
   return (
@@ -46,7 +46,9 @@ function CrearCursoForm({ onCreated, onCancel }: { onCreated: () => void; onCanc
       id="curso"
       state={curso}
       onSubmit={handleCrearCurso}
-      className="space-y-4"
+      onCancel={onCancel}
+      submitLabel="Guardar curso"
+      pendingLabel="Guardando curso…"
     >
       <div className="grid grid-cols-3 gap-3">
         <div className="col-span-2">
@@ -104,7 +106,6 @@ function CrearCursoForm({ onCreated, onCancel }: { onCreated: () => void; onCanc
           className={inputClass}
         />
       </div>
-      <AdminCreateActions onCancel={onCancel}>Guardar curso</AdminCreateActions>
     </AdminForm>
   );
 }

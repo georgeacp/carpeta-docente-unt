@@ -238,6 +238,14 @@ def obtener_catalogo_completo(
     )
     semestre_base_id = next((s.id for s in semestres if s.nombre == SEMESTRE_OFICIAL), None)
     usuarios_en_uso_ids = _usuarios_con_actividad_ids(db)
+    mes_local = func.to_char(func.timezone(LIMA.key, Entrega.enviada_en), "YYYY-MM")
+    entregas_por_semestre = {}
+    for semestre_id, mes, total in db.execute(
+        select(Asignacion.semestre_id, mes_local, func.count(Entrega.id))
+        .select_from(Entrega).join(Carpeta, Carpeta.id == Entrega.carpeta_id).join(Asignacion, Carpeta.asignacion_id == Asignacion.id)
+        .group_by(Asignacion.semestre_id, mes_local).order_by(Asignacion.semestre_id, mes_local)
+    ):
+        entregas_por_semestre.setdefault(semestre_id, []).append({"mes": mes, "total": total})
 
     return {
         "semestres": [
@@ -248,6 +256,7 @@ def obtener_catalogo_completo(
                 "fin": s.fin.isoformat(),
                 "fecha_limite": s.fecha_limite.replace(tzinfo=timezone.utc).isoformat(),
                 "activo": s.activo,
+                "entregas_por_mes": entregas_por_semestre.get(s.id, []),
             }
             for s in semestres
         ],

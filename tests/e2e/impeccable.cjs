@@ -99,6 +99,72 @@ const catalogo = {
   semestres: [{id:99103,nombre:'QA-I',inicio:'2027-04-01',fin:'2027-07-30',fecha_limite:'2027-07-31T04:59:00Z',activo:true}],
   plantillas: [], asignaciones: [],
 };
+
+async function assignmentPending(browser) {
+  const context = await browser.newContext({
+    viewport: {width: 360, height: 800}, colorScheme: 'dark', reducedMotion: 'reduce',
+  });
+  const admin = {...user, rol: 'admin'};
+  await seed(context, admin);
+  await context.route('**/api/auth/me', route => route.fulfill({json: admin}));
+  await context.route('**/api/admin/catalogo', route => route.fulfill({json: catalogo}));
+  let releaseResponse;
+  let requests = 0;
+  let response = new Promise(resolve => { releaseResponse = resolve; });
+  await context.route('**/api/admin/asignaciones', async route => {
+    requests++;
+    await route.fulfill(await response);
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.goto(base + '/admin/asignaciones');
+    await page.getByRole('button', {name: 'Nueva asignación', exact: true}).click();
+    const dialog = page.getByRole('dialog', {name: 'Nueva asignación', exact: true});
+    const section = dialog.getByLabel('Sección', {exact: true});
+    const submit = dialog.getByRole('button', {name: 'Asignar y generar carpeta', exact: true});
+    await section.fill('QA');
+    const initialWidth = (await submit.boundingBox()).width;
+    const sent = page.waitForRequest(request => request.url().endsWith('/api/admin/asignaciones'));
+    await submit.click();
+    const pending = dialog.getByRole('button', {name: 'Creando carpeta…', exact: true});
+    await pending.waitFor();
+    assert(await pending.isDisabled());
+    assert(await pending.evaluate(button => button === document.activeElement));
+    assert.equal((await pending.boundingBox()).width, initialWidth);
+    assert.equal(await pending.locator('[aria-hidden="true"]').evaluate(icon => getComputedStyle(icon).animationName), 'none');
+    const status = dialog.getByRole('status');
+    assert.equal(await status.textContent(), 'Creando carpeta…');
+    assert.equal(await dialog.locator('#asignacion-feedback').textContent(), '');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    assert(await dialog.isVisible());
+    await sent;
+    releaseResponse({status: 400, json: {detail: 'QA asignación ya registrada'}});
+    await dialog.getByRole('alert').filter({hasText: 'QA asignación ya registrada'}).waitFor();
+    assert.equal(requests, 1);
+    assert(await submit.isEnabled());
+    assert.equal(await section.inputValue(), 'QA');
+    assert.equal(await status.textContent(), '');
+
+    response = new Promise(resolve => { releaseResponse = resolve; });
+    await section.focus();
+    const resent = page.waitForRequest(request => request.url().endsWith('/api/admin/asignaciones'));
+    await section.press('Enter');
+    await resent;
+    await pending.waitFor();
+    assert.equal(await status.textContent(), 'Creando carpeta…');
+    assert(await pending.isDisabled());
+    releaseResponse({status: 400, json: {detail: 'QA asignación ya registrada'}});
+    await dialog.getByRole('alert').filter({hasText: 'QA asignación ya registrada'}).waitFor();
+    assert.equal(await status.textContent(), '');
+    assert.equal(requests, 2);
+  } finally {
+    releaseResponse({status: 400, json: {detail: 'QA asignación ya registrada'}});
+    await context.close();
+  }
+}
+
 async function adminForms(browser) {
   const context = await browser.newContext(); await seed(context,{...user,rol:'admin'});
   const catalog = structuredClone(catalogo);
@@ -259,7 +325,7 @@ async function reviewProgress(browser) {
   const progress=n=>page.getByRole('status').filter({hasText:`${n}/${count} documentos evaluados`});
   await progress(0).waitFor();
   await page.getByRole('button',{name:'Siguiente pendiente',exact:true}).click();
-  assert.equal(await page.locator(`#review-document-${delivery.detalles[1].id}`).evaluate(el=>el===document.activeElement),true);
+  await page.waitForFunction(id => document.activeElement?.id === `review-document-${id}`, delivery.detalles[1].id);
   await page.getByRole('navigation',{name:'Documentos de la entrega'}).getByRole('button').first().click();
   const first=page.getByRole('region',{name:delivery.detalles[0].titulo,exact:true});
   assert.equal(await first.getByRole('button',{name:'Guardar observación',exact:true}).isDisabled(),true);
@@ -400,9 +466,71 @@ async function catalogCache(browser) {
   }
 }
 
+async function publicAuth(browser) {
+  for (const rol of ['admin', 'docente', 'revisor']) {
+    const context = await browser.newContext();
+    try {
+      await seed(context, {...user, rol});
+      await context.route('**/api/**', route => route.fulfill({status: 404, json: {detail: 'Ruta QA no configurada'}}));
+      await context.route('**/api/auth/me', route => route.fulfill({json: {...user, rol}}));
+      const page = await context.newPage();
+      for (const ruta of ['/login', '/recuperar-contrasena']) {
+        await page.goto(base + ruta);
+        await page.waitForURL(base + '/' + rol);
+        assert.equal(await page.getByLabel('Correo institucional', {exact: true}).count(), 0);
+        assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), 'qa-token');
+      }
+    } finally {
+      await context.close();
+    }
+  }
+
+  const context = await browser.newContext({viewport: {width: 360, height: 800}});
+  try {
+    await seed(context, {...user, rol: 'admin'});
+    const solicitudes = [];
+    await context.route('**/api/**', route => {
+      solicitudes.push(route.request().method());
+      return route.fulfill({status: 401, json: {detail: 'Sesión expirada'}});
+    });
+    const page = await context.newPage();
+    await page.goto(base + '/login');
+    await page.getByRole('heading', {name: 'Acceder a su carpeta'}).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), null);
+    await page.getByRole('link', {name: '¿Olvidó su contraseña?'}).click();
+    await page.waitForURL(base + '/recuperar-contrasena');
+    const correo = page.getByLabel('Correo institucional', {exact: true});
+    const enviar = page.getByRole('button', {name: 'Simular solicitud de recuperación'});
+    await page.getByText('Ingrese su correo institucional para simular una solicitud de recuperación. No se enviará ningún correo.').waitFor();
+    await correo.fill('qa-recuperacion@example.test');
+    await enviar.click();
+    await page.getByRole('alert').filter({hasText: '@unitru.edu.pe'}).waitFor();
+    await correo.fill('qa-recuperacion@unitru.edu.pe');
+    await correo.press('Enter');
+    await page.getByRole('status').filter({hasText: 'Simulación completada'}).waitFor();
+    assert.match(await page.getByRole('status').textContent(), /no se enviará ningún correo/i);
+    assert.deepEqual(solicitudes, ['GET']);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByRole('link', {name: 'Volver a iniciar sesión'}).click();
+    await page.waitForURL(base + '/login');
+    await page.getByRole('heading', {name: 'Acceder a su carpeta'}).waitFor();
+    await context.route('**/api/auth/login', route => route.fulfill({json: {
+      access_token: 'qa-nueva-sesion', usuario: {...user, rol: 'admin'},
+    }}));
+    await context.route('**/api/auth/me', route => route.fulfill({json: {...user, rol: 'admin'}}));
+    await page.getByLabel('Correo institucional', {exact: true}).fill(user.email);
+    await page.getByLabel('Contraseña', {exact: true}).fill('clave-ficticia-qa');
+    await page.getByRole('button', {name: 'Iniciar sesión', exact: true}).click();
+    await page.waitForURL(base + '/admin');
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   const browser = await chromium.launch({channel:'chrome',headless:true});
   try {
+    if (!process.argv[2] || process.argv[2] === 'auth') { await publicAuth(browser); console.log('PASS acceso público: redirección por rol, sesión expirada y formulario de recuperación'); }
     if (!process.argv[2] || process.argv[2] === 'cache') { await catalogCache(browser); console.log('PASS caché: skeleton, petición en curso compartida, vigencia, actualización de fondo y pérdida de permisos'); }
     if (!process.argv[2] || process.argv[2] === 'recovery') { await recovery(browser); console.log('PASS recuperación: red, 401/403/404/500, datos previos y catálogo'); }
     if (!process.argv[2] || process.argv[2] === 'review') { await reviewProgress(browser); console.log('PASS revisión: avance persistido, siguiente pendiente y bloqueo de dictamen'); }
@@ -410,6 +538,7 @@ async function main() {
     if (!process.argv[2] || process.argv[2] === 'profile') { await profile(browser); console.log('PASS perfil: roles, recuperación, rutas antiguas y cierre de sesión'); }
     if (!process.argv[2] || process.argv[2] === 'semester') { await semesterDeadline(browser); console.log('PASS semestre: año nuevo, zona de navegador independiente y UTC correcto'); }
     if (!process.argv[2] || process.argv[2] === 'admin') { await adminForms(browser); console.log('PASS administración: etiquetas, bloqueo de envío, error y reintento'); }
+    if (!process.argv[2] || process.argv[2] === 'pending') { await assignmentPending(browser); console.log('PASS asignación: espera en el botón, bloqueo de reenvío y recuperación tras error'); }
   }
   finally { await browser.close(); }
 }

@@ -3,6 +3,7 @@
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Spinner } from "@/components/tailgrids/core/spinner";
 import { useAuth } from "@/context/auth-context";
+import { rutaInicio } from "@/lib/ruta-inicio";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
@@ -13,19 +14,7 @@ export default function HomeDispatcherPage() {
   useEffect(() => {
     if (cargando) return;
 
-    if (!usuario) {
-      router.replace("/login");
-
-      return;
-    }
-
-    if (usuario.rol === "revisor") {
-      router.replace("/revisor");
-    } else if (usuario.rol === "admin") {
-      router.replace("/admin");
-    } else {
-      router.replace("/docente");
-    }
+    router.replace(usuario ? rutaInicio(usuario.rol) : "/login");
   }, [usuario, cargando, router]);
 
   return (

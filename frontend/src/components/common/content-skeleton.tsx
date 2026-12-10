@@ -435,17 +435,95 @@ function PlainTableSkeleton({
 
 function SummarySkeleton() {
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-5 border-y border-card-border py-5 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((item) => (
-          <div key={item} className="min-w-0 space-y-2">
-            <Block className="h-3.5 w-24" />
-            <Block className="h-9 w-14" />
-            <Block className="h-3 w-36 max-w-full" />
+    <div className="space-y-3">
+      <div className={cn(cardClass, "grid min-w-0 divide-y divide-card-border xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:divide-x xl:divide-y-0")}>
+        <div className="min-w-0 space-y-4 p-5">
+          <Block className="h-6 w-36" />
+          <div className="flex flex-col items-center gap-5 sm:flex-row">
+            <div className="relative size-36 shrink-0">
+              <Block className="size-full rounded-full" />
+              <div className="absolute inset-4 grid place-items-center rounded-full bg-card-background">
+                <Block className="h-7 w-9" />
+              </div>
+            </div>
+            <div className="w-full min-w-0 space-y-2.5">
+              {["w-28", "w-24", "w-20", "w-16"].map((ancho) => (
+                <div key={ancho} className="flex h-5 items-center gap-2">
+                  <Block className="size-2.5 shrink-0 rounded-full" />
+                  <Block className={cn("h-3", ancho)} />
+                  <Block className="ml-auto h-3 w-4 shrink-0" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="min-w-0 p-5">
+          <Block className="h-6 w-32" />
+          <Block className="mt-2 h-3.5 w-2/3" />
+          <div className="mt-4 space-y-3.5">
+            {["w-1/2", "w-2/3", "w-2/5", "w-1/3"].map((ancho) => (
+              <div key={ancho} className="space-y-1.5">
+                <div className="flex h-5 items-center justify-between gap-3">
+                  <Block className={cn("h-3.5", ancho)} />
+                  <Block className="h-3.5 w-8" />
+                </div>
+                <div className="h-2 rounded-full bg-background-gray-tertiary" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className={cn(cardClass, "min-w-0 p-5")}>
+          <Block className="h-6 w-32" />
+          <Block className="mt-2 h-8 w-32" />
+          <div className="mt-5 ml-7 flex h-40 flex-col justify-between">
+            {[0, 1, 2, 3, 4].map((linea) => (
+              <div key={linea} className="relative border-t border-dashed border-card-border">
+                <Block className="absolute top-0 right-full mr-2 h-2.5 w-3 -translate-y-1/2" />
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 ml-7 flex justify-between">
+            {[0, 1, 2, 3, 4].map((mes) => <Block key={mes} className="h-3 w-6" />)}
+          </div>
+        </div>
+        <div className="grid min-w-0 grid-cols-2 gap-3">
+          {[0, 1, 2, 3].map((total) => (
+            <div key={total} className={cn(cardClass, "min-w-0 p-3.5 sm:p-4")}>
+              <div className="flex items-center justify-between gap-2 border-b border-dashed border-card-border pb-2.5">
+                <Block className="h-3.5 w-16" />
+                <Block className="size-7 shrink-0 rounded-lg" />
+              </div>
+              <div className="mt-3.5 flex h-8 items-center justify-between gap-2">
+                <Block className="h-6 w-8 shrink-0" />
+                <Block className="h-4 w-16" />
+              </div>
+              <Block className="mt-1 h-3 w-4/5" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        {[0, 1].map((grafico) => (
+          <div key={grafico} className={cn(cardClass, "min-w-0 p-5")}>
+            <Block className="h-6 w-3/4" />
+            <div className="mt-2 flex items-center gap-3">
+              <Block className="h-3 w-24" />
+              <Block className="h-3 w-20" />
+            </div>
+            <div className="mt-2 divide-y divide-card-border">
+              {["w-2/5", "w-3/5", "w-1/2"].map((ancho) => (
+                <div key={ancho} className="space-y-2 py-3">
+                  <Block className={cn("h-3.5", ancho)} />
+                  <div className="h-2 rounded-full bg-background-gray-tertiary" />
+                  <div className="h-2 rounded-full bg-background-gray-tertiary" />
+                </div>
+              ))}
+            </div>
           </div>
         ))}
       </div>
-      <Block className="h-4 w-full max-w-2xl" />
     </div>
   );
 }
