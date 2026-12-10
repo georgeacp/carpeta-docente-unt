@@ -25,7 +25,7 @@ export default function RecuperarContrasenaPage() {
             Recuperar contraseña
           </h1>
           <p className="mt-2 text-sm leading-6 text-text-secondary">
-            Ingrese su correo institucional para solicitar un enlace de recuperación.
+            Ingrese su correo institucional para simular una solicitud de recuperación. No se enviará ningún correo.
           </p>
         </header>
         <form onSubmit={solicitarEnlace} className="space-y-5">
@@ -57,16 +57,16 @@ export default function RecuperarContrasenaPage() {
             )}
           </div>
           <Button type="submit" variant="primary" size="md" className="min-h-12 w-full font-medium shadow-none">
-            Enviar enlace de recuperación
+            Simular solicitud de recuperación
           </Button>
         </form>
         {estado === "solicitud-completa" && (
           <Alert status="success" role="status" className="mt-5">
             <AlertIndicator />
             <AlertContent className="gap-1">
-              <AlertTitle>Revise su bandeja de entrada</AlertTitle>
+              <AlertTitle>Simulación completada</AlertTitle>
               <AlertDescription>
-                Si su correo está asociado a una cuenta, recibirá un enlace para restablecer su contraseña.
+                Esta solicitud es una simulación; no se enviará ningún correo.
               </AlertDescription>
             </AlertContent>
           </Alert>

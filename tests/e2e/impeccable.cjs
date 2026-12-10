@@ -110,7 +110,7 @@ async function assignmentPending(browser) {
   await context.route('**/api/admin/catalogo', route => route.fulfill({json: catalogo}));
   let releaseResponse;
   let requests = 0;
-  const response = new Promise(resolve => { releaseResponse = resolve; });
+  let response = new Promise(resolve => { releaseResponse = resolve; });
   await context.route('**/api/admin/asignaciones', async route => {
     requests++;
     await route.fulfill(await response);
@@ -133,6 +133,8 @@ async function assignmentPending(browser) {
     assert(await pending.evaluate(button => button === document.activeElement));
     assert.equal((await pending.boundingBox()).width, initialWidth);
     assert.equal(await pending.locator('[aria-hidden="true"]').evaluate(icon => getComputedStyle(icon).animationName), 'none');
+    const status = dialog.getByRole('status');
+    assert.equal(await status.textContent(), 'Creando carpeta…');
     assert.equal(await dialog.locator('#asignacion-feedback').textContent(), '');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Escape');
@@ -143,6 +145,20 @@ async function assignmentPending(browser) {
     assert.equal(requests, 1);
     assert(await submit.isEnabled());
     assert.equal(await section.inputValue(), 'QA');
+    assert.equal(await status.textContent(), '');
+
+    response = new Promise(resolve => { releaseResponse = resolve; });
+    await section.focus();
+    const resent = page.waitForRequest(request => request.url().endsWith('/api/admin/asignaciones'));
+    await section.press('Enter');
+    await resent;
+    await pending.waitFor();
+    assert.equal(await status.textContent(), 'Creando carpeta…');
+    assert(await pending.isDisabled());
+    releaseResponse({status: 400, json: {detail: 'QA asignación ya registrada'}});
+    await dialog.getByRole('alert').filter({hasText: 'QA asignación ya registrada'}).waitFor();
+    assert.equal(await status.textContent(), '');
+    assert.equal(requests, 2);
   } finally {
     releaseResponse({status: 400, json: {detail: 'QA asignación ya registrada'}});
     await context.close();
@@ -484,13 +500,15 @@ async function publicAuth(browser) {
     await page.getByRole('link', {name: '¿Olvidó su contraseña?'}).click();
     await page.waitForURL(base + '/recuperar-contrasena');
     const correo = page.getByLabel('Correo institucional', {exact: true});
-    const enviar = page.getByRole('button', {name: 'Enviar enlace de recuperación'});
+    const enviar = page.getByRole('button', {name: 'Simular solicitud de recuperación'});
+    await page.getByText('Ingrese su correo institucional para simular una solicitud de recuperación. No se enviará ningún correo.').waitFor();
     await correo.fill('qa-recuperacion@example.test');
     await enviar.click();
     await page.getByRole('alert').filter({hasText: '@unitru.edu.pe'}).waitFor();
     await correo.fill('qa-recuperacion@unitru.edu.pe');
     await correo.press('Enter');
-    await page.getByRole('status').filter({hasText: 'Revise su bandeja de entrada'}).waitFor();
+    await page.getByRole('status').filter({hasText: 'Simulación completada'}).waitFor();
+    assert.match(await page.getByRole('status').textContent(), /no se enviará ningún correo/i);
     assert.deepEqual(solicitudes, ['GET']);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.getByRole('link', {name: 'Volver a iniciar sesión'}).click();

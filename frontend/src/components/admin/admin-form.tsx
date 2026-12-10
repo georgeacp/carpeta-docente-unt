@@ -49,6 +49,7 @@ export function AdminForm({ id, onSubmit, state, onCancel, submitLabel, pendingL
           {submitLabel}
         </PendingButton>
       </div>
+      <p role="status" aria-atomic="true" className="sr-only">{state.pending ? pendingLabel : ""}</p>
       <div id={`${id}-feedback`} className="empty:hidden mt-3 text-sm text-text-secondary">
         {state.error && <p role="alert" className="text-badge-warning-text">{state.error}</p>}
       </div>
