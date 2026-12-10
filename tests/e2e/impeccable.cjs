@@ -21,36 +21,72 @@ async function profile(browser) {
     fail = false;
     await page.getByRole('button', {name:'Volver a intentar',exact:true}).click();
     await page.getByText(user.email, {exact:true}).waitFor();
-    assert.equal(await page.getByRole('region', {name:'Perfil institucional'}).locator('form, input, textarea').count(), 0);
+    const accountRegion = page.getByRole('region', {name:'Perfil institucional'});
+    await accountRegion.getByText(user.escuela, {exact:true}).waitFor();
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('unt_user')).nombre), user.nombre);
-    for (const old of ['notification']) {
-      await page.goto(`${base}/profile/${old}`);
-      await page.waitForURL('**/profile/account');
-      await page.getByText(user.email, {exact:true}).waitFor();
-    }
+
+    const phoneInput = accountRegion.getByLabel('Teléfono', {exact:true});
+    await phoneInput.fill('+51 944 000 111');
+    await accountRegion.getByRole('button', {name:'Cancelar',exact:true}).click();
+    assert.equal(await phoneInput.inputValue(), '');
+
+    await phoneInput.fill('+51 944 000 222');
+    await accountRegion.getByLabel('Sitio web', {exact:true}).fill('https://www.unitru.edu.pe');
+    await accountRegion.getByRole('button', {name:'Guardar cambios',exact:true}).click();
+    await page.reload();
+    await page.getByText(user.email, {exact:true}).waitFor();
+    assert.equal(await accountRegion.getByLabel('Teléfono', {exact:true}).inputValue(), '+51 944 000 222');
+    assert.equal(await accountRegion.getByLabel('Sitio web', {exact:true}).inputValue(), 'www.unitru.edu.pe');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('unt_user')).nombre), user.nombre);
+
+    const profileNav = page.getByRole('navigation', {name:'Secciones del perfil'});
+    await profileNav.getByRole('link', {name:/Notificaciones/}).click();
+    await page.waitForURL('**/profile/notification');
+    await page.getByRole('heading', {name:'Notificaciones',exact:true}).waitFor();
+    const mailSwitch = page.getByRole('checkbox', {name:'Avisos por correo institucional',exact:true});
+    assert.equal(await mailSwitch.isChecked(), false);
+    await mailSwitch.click({force:true});
+    assert.equal(await mailSwitch.isChecked(), true);
+    await page.reload();
+    await page.getByRole('heading', {name:'Notificaciones',exact:true}).waitFor();
+    assert.equal(await page.getByRole('checkbox', {name:'Avisos por correo institucional',exact:true}).isChecked(), true);
+
     await page.getByRole('navigation', {name:'Secciones del perfil'})
-      .getByRole('link', {name:'Seguridad y contraseña',exact:true}).click();
+      .getByRole('link', {name:/Seguridad/}).click();
     await page.waitForURL('**/profile/security');
-    await page.getByRole('heading', {name:'Cambiar contraseña',exact:true}).waitFor();
-    await page.getByLabel('Contraseña actual',{exact:true}).waitFor();
+    await page.getByRole('heading', {name:'Seguridad',exact:true}).waitFor();
+
     await context.route('**/api/auth/logout', r => r.fulfill({status: 500, json: {detail:'QA logout error'}}));
-    await page.getByRole('button', {name:'Cerrar sesión en todos los dispositivos',exact:true}).click();
-    await page.getByRole('alert').filter({hasText:'QA logout error'}).waitFor();
+    await page.getByRole('button', {name:'Administrar',exact:true}).click();
+    const sessionsDialog = page.getByRole('dialog', {name:'Sesiones activas',exact:true});
+    await sessionsDialog.waitFor();
+    await sessionsDialog.getByRole('button', {name:'Cerrar sesión en todos los dispositivos',exact:true}).click();
+    await sessionsDialog.getByRole('alert').filter({hasText:'QA logout error'}).waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), 'qa-token');
+    await sessionsDialog.getByRole('button', {name:'Cerrar',exact:true}).last().click();
+    await sessionsDialog.waitFor({state:'hidden'});
+
     await context.route('**/api/auth/cambiar-contrasena', async r => {
       // Clear the session after the request starts and before the client receives its response.
       await page.evaluate(() => localStorage.removeItem('unt_jwt_token'));
       await r.fulfill({status: 200, json: {access_token: 'replaced-token', usuario: {...user, rol}, mensaje: 'OK'}});
     });
-    await page.getByLabel('Contraseña actual', {exact:true}).fill('clave-anterior-1234');
-    await page.getByLabel('Nueva contraseña (mínimo 12 caracteres)', {exact:true}).fill('clave-nueva-12345');
-    await page.getByLabel('Confirmar nueva contraseña', {exact:true}).fill('clave-nueva-12345');
-    await page.getByRole('button', {name:'Actualizar contraseña',exact:true}).click();
+    await page.getByRole('button', {name:'Cambiar',exact:true}).click();
+    const pwdDialog = page.getByRole('dialog', {name:'Cambiar contraseña',exact:true});
+    await pwdDialog.waitFor();
+    await pwdDialog.getByLabel('Contraseña actual', {exact:true}).fill('clave-anterior-1234');
+    await pwdDialog.getByLabel('Nueva contraseña (mínimo 12 caracteres)', {exact:true}).fill('clave-nueva-12345');
+    await pwdDialog.getByLabel('Confirmar nueva contraseña', {exact:true}).fill('clave-nueva-12345');
+    await pwdDialog.getByRole('button', {name:'Actualizar contraseña',exact:true}).click();
+    await pwdDialog.waitFor({state:'hidden'});
     await page.getByText('Contraseña actualizada. Las demás sesiones han sido revocadas.', {exact:true}).waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), null);
+
     await page.evaluate(() => localStorage.setItem('unt_jwt_token', 'qa-token'));
+    await context.unroute('**/api/auth/logout');
+    await context.route('**/api/auth/logout', r => r.fulfill({status: 200, json: {ok: true}}));
     await page.goto(`${base}/profile/account`);
-    await page.getByRole('button', {name:'Cerrar sesión en este navegador',exact:true}).click();
+    await page.getByRole('button', {name:'Cerrar sesión',exact:true}).click();
     await page.waitForURL('**/login');
     assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), null);
     await context.close();

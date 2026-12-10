@@ -58,4 +58,33 @@ assert.equal(api.tipoVistaPrevia('registro.xlsx'), null);
 assert.equal(api.tipoVistaPrevia('presentacion.pptx'), null);
 assert.equal(api.tipoVistaPrevia('sin_extension'), null);
 assert.equal(api.tipoVistaPrevia(''), null);
-console.log('PASS valores: plazos, hora de Perú, errores legibles y vista previa');
+
+const prefs = load('lib/profile-preferences.ts');
+assert.equal(prefs.profilePrefsKey(42), 'unt_profile_prefs_v1:42');
+assert.equal(prefs.validateAvatarFile({ type: 'image/png', size: 1024 }).ok, true);
+assert.equal(prefs.validateAvatarFile({ type: 'image/jpeg', size: prefs.MAX_AVATAR_BYTES }).ok, true);
+assert.equal(prefs.validateAvatarFile({ type: 'image/svg+xml', size: 512 }).ok, false);
+assert.equal(prefs.validateAvatarFile({ type: 'image/png', size: prefs.MAX_AVATAR_BYTES + 1 }).ok, false);
+assert.equal(prefs.validateAvatarFile({ type: 'image/png', size: 0 }).ok, false);
+assert.equal(prefs.normalizeWebsiteInput('  https://www.unitru.edu.pe  '), 'www.unitru.edu.pe');
+assert.equal(prefs.normalizeWebsiteInput('http://docentes.unitru.edu.pe'), 'docentes.unitru.edu.pe');
+assert.equal(prefs.getAvatarInitials('Dr. Carlos Mendoza'), 'CM');
+assert.equal(prefs.getAvatarInitials('Dra. Ana'), 'A');
+assert.equal(prefs.getAvatarInitials(''), 'U');
+const parsedDefaults = prefs.parseProfilePreferences(null);
+assert.equal(parsedDefaults.account.pais, 'pe');
+assert.equal(parsedDefaults.notifications.observacionesDocumentales, true);
+assert.equal(parsedDefaults.notifications.avisosCorreo, false);
+const parsedCustom = prefs.parseProfilePreferences(
+  JSON.stringify({
+    account: { telefono: '+51 944 123 456', sitioWeb: 'https://unitru.edu.pe', avatarDataUrl: 'javascript:alert(1)' },
+    notifications: { avisosCorreo: true },
+  }),
+);
+assert.equal(parsedCustom.account.telefono, '+51 944 123 456');
+assert.equal(parsedCustom.account.sitioWeb, 'unitru.edu.pe');
+assert.equal(parsedCustom.account.avatarDataUrl, null);
+assert.equal(parsedCustom.notifications.avisosCorreo, true);
+assert.equal(parsedCustom.notifications.alertasSeguridad, true);
+
+console.log('PASS valores: plazos, hora de Perú, errores legibles, vista previa y perfil');
