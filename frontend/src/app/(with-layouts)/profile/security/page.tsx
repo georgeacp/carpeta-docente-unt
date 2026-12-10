@@ -22,7 +22,7 @@ import { useSubmission } from "@/hooks/use-submission";
 import { apiCambiarContrasena } from "@/lib/api";
 import { Eye, EyeDisabled } from "@tailgrids/icons";
 import { useState } from "react";
-import { Form } from "react-aria-components";
+import { FieldError, Form } from "react-aria-components";
 import { toast } from "sonner";
 import { type SecurityItemId, securityItems } from "./data";
 
@@ -207,6 +207,7 @@ export default function SecurityPage() {
                     )}
                   </InputGroupButton>
                 </InputGroup>
+                <FieldError className="text-sm text-badge-error-text" />
               </TextField>
 
               <TextField className="gap-1.5" value={nueva} onChange={setNueva} required>
@@ -232,6 +233,7 @@ export default function SecurityPage() {
                     )}
                   </InputGroupButton>
                 </InputGroup>
+                <FieldError className="text-sm text-badge-error-text" />
               </TextField>
 
               <TextField
@@ -262,6 +264,7 @@ export default function SecurityPage() {
                     )}
                   </InputGroupButton>
                 </InputGroup>
+                <FieldError className="text-sm text-badge-error-text" />
               </TextField>
             </fieldset>
 

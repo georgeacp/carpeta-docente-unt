@@ -191,13 +191,14 @@ export function saveProfilePreferences(userId: number, prefs: ProfilePreferences
   }
 }
 
-export function clearProfilePreferences(userId: number): void {
-  if (typeof window === "undefined") return;
+export function clearProfilePreferences(userId: number): boolean {
+  if (typeof window === "undefined") return false;
   try {
     window.localStorage.removeItem(profilePrefsKey(userId));
     window.dispatchEvent(new Event(PROFILE_PREFS_EVENT));
+    return true;
   } catch {
-    // Ignore storage removal errors in restricted environments.
+    return false;
   }
 }
 

@@ -10,6 +10,7 @@ import {
   subscribeProfilePreferences,
 } from "@/lib/profile-preferences";
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { toast } from "sonner";
 
 const notificationSettings: ReadonlyArray<{
   id: keyof ProfileNotificationPreferences;
@@ -72,9 +73,13 @@ export default function NotificationPage() {
       },
     };
     if (saveProfilePreferences(usuario.id, nextPrefs)) {
-      setStatusMessage(`${label}: ${checked ? "activada" : "desactivada"}.`);
+      const message = `${label}: ${checked ? "activada" : "desactivada"}.`;
+      setStatusMessage(message);
+      toast.success(message);
     } else {
-      setStatusMessage("No se pudo guardar la preferencia en este navegador.");
+      const message = "No se pudo guardar la preferencia en este navegador.";
+      setStatusMessage(message);
+      toast.error(message);
     }
   };
 

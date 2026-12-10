@@ -40,7 +40,7 @@ import {
   validateAvatarFile,
 } from "@/lib/profile-preferences";
 import { getCategoryLabelForRole } from "@/lib/user-categories";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FieldError, Form } from "react-aria-components";
 import { toast } from "sonner";
 import { COUNTRY_OPTIONS, CountryFlag } from "./country-options";
@@ -59,10 +59,19 @@ export default function AccountPage() {
 
   const sessionsState = useSubmission();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const avatarReaderRef = useRef<FileReader | null>(null);
   const [draftOverrides, setDraftOverrides] =
-    useState<Partial<ProfileAccountPreferences> | null>(null);
+    useState<Partial<Omit<ProfileAccountPreferences, "avatarDataUrl">> | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
+
+  const [clearError, setClearError] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    return () => {
+      avatarReaderRef.current = null;
+    };
+  }, [usuario?.id]);
 
   const rawPrefs = useSyncExternalStore(
     subscribeProfilePreferences,
@@ -95,8 +104,7 @@ export default function AccountPage() {
       effective.sitioWeb !== baseAccount.sitioWeb ||
       effective.direccion !== baseAccount.direccion ||
       effective.pais !== baseAccount.pais ||
-      effective.biografia !== baseAccount.biografia ||
-      effective.avatarDataUrl !== baseAccount.avatarDataUrl
+      effective.biografia !== baseAccount.biografia
     );
   }, [baseAccount, draftOverrides, effective]);
 
@@ -126,17 +134,26 @@ export default function AccountPage() {
 
   if (!usuario) return null;
 
-  const updateField = <K extends keyof ProfileAccountPreferences>(
+  const updateField = <K extends keyof NonNullable<typeof draftOverrides>>(
     key: K,
     value: ProfileAccountPreferences[K],
   ) => {
     setDraftOverrides((prev) => ({ ...(prev ?? {}), [key]: value }));
   };
 
+  const saveAvatar = (avatarDataUrl: string | null) => {
+    const currentPrefs = parseProfilePreferences(readProfilePreferencesRaw(usuario.id));
+    return saveProfilePreferences(usuario.id, {
+      ...currentPrefs,
+      account: { ...currentPrefs.account, avatarDataUrl },
+    });
+  };
+
   const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+    avatarReaderRef.current = null;
 
     const check = validateAvatarFile(file);
     if (!check.ok) {
@@ -146,49 +163,29 @@ export default function AccountPage() {
 
     setAvatarError(null);
     const reader = new FileReader();
+    avatarReaderRef.current = reader;
     reader.onload = () => {
+      if (avatarReaderRef.current !== reader) return;
+      avatarReaderRef.current = null;
       if (typeof reader.result !== "string") return;
-      const nextPrefs = {
-        ...savedPrefs,
-        account: {
-          ...effective,
-          avatarDataUrl: reader.result,
-        },
-      };
-      if (saveProfilePreferences(usuario.id, nextPrefs)) {
-        setDraftOverrides((prev) => {
-          if (!prev) return null;
-          const rest = { ...prev };
-          delete rest.avatarDataUrl;
-          return Object.keys(rest).length > 0 ? rest : null;
-        });
+      if (saveAvatar(reader.result)) {
         toast.success("Avatar actualizado en este navegador.");
       } else {
         setAvatarError("No se pudo guardar el avatar en el almacenamiento del navegador.");
       }
     };
     reader.onerror = () => {
+      if (avatarReaderRef.current !== reader) return;
+      avatarReaderRef.current = null;
       setAvatarError("No se pudo leer la imagen seleccionada.");
     };
     reader.readAsDataURL(file);
   };
 
   const handleRemoveAvatar = () => {
+    avatarReaderRef.current = null;
     setAvatarError(null);
-    const nextPrefs = {
-      ...savedPrefs,
-      account: {
-        ...effective,
-        avatarDataUrl: null,
-      },
-    };
-    if (saveProfilePreferences(usuario.id, nextPrefs)) {
-      setDraftOverrides((prev) => {
-        if (!prev) return null;
-        const rest = { ...prev };
-        delete rest.avatarDataUrl;
-        return Object.keys(rest).length > 0 ? rest : null;
-      });
+    if (saveAvatar(null)) {
       toast.success("Avatar restablecido a las iniciales.");
     }
   };
@@ -234,7 +231,12 @@ export default function AccountPage() {
   };
 
   const handleClearLocalData = () => {
-    clearProfilePreferences(usuario.id);
+    avatarReaderRef.current = null;
+    if (!clearProfilePreferences(usuario.id)) {
+      setClearError("No se pudieron limpiar los datos locales en este navegador.");
+      return;
+    }
+    setClearError(null);
     setDraftOverrides(null);
     setAvatarError(null);
     setOpenDeleteDialog(false);
@@ -516,7 +518,10 @@ export default function AccountPage() {
             variant="danger"
             size="lg"
             className="min-h-11 shrink-0 gap-2 px-3.5 text-sm [&>svg]:size-5"
-            onPress={() => setOpenDeleteDialog(true)}
+            onPress={() => {
+              setClearError(null);
+              setOpenDeleteDialog(true);
+            }}
           >
             <TrashIcon />
             Eliminar cuenta
@@ -537,6 +542,11 @@ export default function AccountPage() {
             limpiar únicamente los datos personales y preferencias guardadas en este navegador.
           </p>
         </div>
+        {clearError && (
+          <p role="alert" className="mt-3 text-sm text-badge-error-text">
+            {clearError}
+          </p>
+        )}
         <div className="mt-6 flex flex-wrap justify-end gap-3">
           <Button
             type="button"
