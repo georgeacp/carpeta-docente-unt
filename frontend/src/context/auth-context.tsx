@@ -6,6 +6,7 @@ import { useNavigationGuard } from "@/context/navigation-guard";
 import { useRouter } from "next/navigation";
 import { apiFetchUsuario, apiLogin, apiLogout, Usuario } from "@/lib/api";
 import { ApiError } from "@/lib/api-error";
+import { rutaInicio } from "@/lib/ruta-inicio";
 
 interface AuthContextType {
   usuario: Usuario | null;
@@ -15,6 +16,7 @@ interface AuthContextType {
   logout: () => void;
   logoutAllSessions: () => Promise<boolean>;
   refreshUsuario: (signal?: AbortSignal) => Promise<Usuario>;
+  verificarSesionGuardada: (signal: AbortSignal) => Promise<Usuario | null>;
   updateSessionToken: (
     token: string,
     updatedUser?: Usuario,
@@ -72,32 +74,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [rotateQuerySession]);
 
-  const redirectByRole = (rol: string) => {
-    if (rol === "revisor") {
-      router.push("/revisor");
-    } else if (rol === "admin") {
-      router.push("/admin");
-    } else {
-      router.push("/docente");
-    }
-  };
-
   const loginWithCredentials = async (email: string, password: string) => {
     const res = await apiLogin(email, password);
     rotateQuerySession();
     localStorage.setItem("unt_jwt_token", res.access_token);
     localStorage.setItem("unt_user", JSON.stringify(res.usuario));
     setUsuario(res.usuario);
-    redirectByRole(res.usuario.rol);
+    router.replace(rutaInicio(res.usuario.rol));
   };
 
-  const clearLocalSession = useCallback(() => {
+  const resetLocalSession = useCallback(() => {
     rotateQuerySession();
     localStorage.removeItem("unt_jwt_token");
     localStorage.removeItem("unt_user");
     setUsuario(null);
+  }, [rotateQuerySession]);
+
+  const clearLocalSession = () => {
+    resetLocalSession();
     router.push("/login");
-  }, [rotateQuerySession, router]);
+  };
 
   const logout = () => navigate(() => {
     clearLocalSession();
@@ -160,6 +156,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return actual;
   }, [rotateQuerySession, usuario]);
 
+  const verificarSesionGuardada = async (signal: AbortSignal) => {
+    const token = localStorage.getItem("unt_jwt_token");
+    try {
+      return await refreshUsuario(signal);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401 && !signal.aborted &&
+        localStorage.getItem("unt_jwt_token") === token) {
+        resetLocalSession();
+        return null;
+      }
+      throw error;
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -170,6 +180,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         logoutAllSessions,
         refreshUsuario,
+        verificarSesionGuardada,
         updateSessionToken,
       }}
     >

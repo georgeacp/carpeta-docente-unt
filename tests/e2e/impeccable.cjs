@@ -400,9 +400,69 @@ async function catalogCache(browser) {
   }
 }
 
+async function publicAuth(browser) {
+  for (const rol of ['admin', 'docente', 'revisor']) {
+    const context = await browser.newContext();
+    try {
+      await seed(context, {...user, rol});
+      await context.route('**/api/**', route => route.fulfill({status: 404, json: {detail: 'Ruta QA no configurada'}}));
+      await context.route('**/api/auth/me', route => route.fulfill({json: {...user, rol}}));
+      const page = await context.newPage();
+      for (const ruta of ['/login', '/recuperar-contrasena']) {
+        await page.goto(base + ruta);
+        await page.waitForURL(base + '/' + rol);
+        assert.equal(await page.getByLabel('Correo institucional', {exact: true}).count(), 0);
+        assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), 'qa-token');
+      }
+    } finally {
+      await context.close();
+    }
+  }
+
+  const context = await browser.newContext({viewport: {width: 360, height: 800}});
+  try {
+    await seed(context, {...user, rol: 'admin'});
+    const solicitudes = [];
+    await context.route('**/api/**', route => {
+      solicitudes.push(route.request().method());
+      return route.fulfill({status: 401, json: {detail: 'Sesión expirada'}});
+    });
+    const page = await context.newPage();
+    await page.goto(base + '/login');
+    await page.getByRole('heading', {name: 'Acceder a su carpeta'}).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('unt_jwt_token')), null);
+    await page.getByRole('link', {name: '¿Olvidó su contraseña?'}).click();
+    await page.waitForURL(base + '/recuperar-contrasena');
+    const correo = page.getByLabel('Correo institucional', {exact: true});
+    const enviar = page.getByRole('button', {name: 'Enviar enlace de recuperación'});
+    await correo.fill('qa-recuperacion@example.test');
+    await enviar.click();
+    await page.getByRole('alert').filter({hasText: '@unitru.edu.pe'}).waitFor();
+    await correo.fill('qa-recuperacion@unitru.edu.pe');
+    await correo.press('Enter');
+    await page.getByRole('status').filter({hasText: 'Revise su bandeja de entrada'}).waitFor();
+    assert.deepEqual(solicitudes, ['GET']);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByRole('link', {name: 'Volver a iniciar sesión'}).click();
+    await page.waitForURL(base + '/login');
+    await page.getByRole('heading', {name: 'Acceder a su carpeta'}).waitFor();
+    await context.route('**/api/auth/login', route => route.fulfill({json: {
+      access_token: 'qa-nueva-sesion', usuario: {...user, rol: 'admin'},
+    }}));
+    await context.route('**/api/auth/me', route => route.fulfill({json: {...user, rol: 'admin'}}));
+    await page.getByLabel('Correo institucional', {exact: true}).fill(user.email);
+    await page.getByLabel('Contraseña', {exact: true}).fill('clave-ficticia-qa');
+    await page.getByRole('button', {name: 'Iniciar sesión', exact: true}).click();
+    await page.waitForURL(base + '/admin');
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   const browser = await chromium.launch({channel:'chrome',headless:true});
   try {
+    if (!process.argv[2] || process.argv[2] === 'auth') { await publicAuth(browser); console.log('PASS acceso público: redirección por rol, sesión expirada y formulario de recuperación'); }
     if (!process.argv[2] || process.argv[2] === 'cache') { await catalogCache(browser); console.log('PASS caché: skeleton, petición en curso compartida, vigencia, actualización de fondo y pérdida de permisos'); }
     if (!process.argv[2] || process.argv[2] === 'recovery') { await recovery(browser); console.log('PASS recuperación: red, 401/403/404/500, datos previos y catálogo'); }
     if (!process.argv[2] || process.argv[2] === 'review') { await reviewProgress(browser); console.log('PASS revisión: avance persistido, siguiente pendiente y bloqueo de dictamen'); }
