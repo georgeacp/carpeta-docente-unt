@@ -185,7 +185,13 @@ export default function SecurityPage() {
             <fieldset disabled={state.pending} className="min-w-0 space-y-4">
               <legend className="sr-only">Actualizar contraseña</legend>
 
-              <TextField className="gap-1.5" value={actual} onChange={setActual} required>
+              <TextField
+                className="gap-1.5"
+                value={actual}
+                onChange={setActual}
+                required
+                validate={(value) => (!value ? "Ingresa tu contraseña actual." : null)}
+              >
                 <Label htmlFor="sec-current-password">Contraseña actual</Label>
                 <InputGroup className="min-h-11">
                   <InputGroupInput
@@ -210,7 +216,19 @@ export default function SecurityPage() {
                 <FieldError className="text-sm text-badge-error-text" />
               </TextField>
 
-              <TextField className="gap-1.5" value={nueva} onChange={setNueva} required>
+              <TextField
+                className="gap-1.5"
+                value={nueva}
+                onChange={setNueva}
+                required
+                validate={(value) =>
+                  !value
+                    ? "Ingresa una nueva contraseña."
+                    : value.length < 12
+                      ? "La nueva contraseña debe tener al menos 12 caracteres."
+                      : null
+                }
+              >
                 <Label htmlFor="sec-new-password">Nueva contraseña (mínimo 12 caracteres)</Label>
                 <InputGroup className="min-h-11">
                   <InputGroupInput
@@ -241,6 +259,13 @@ export default function SecurityPage() {
                 value={confirmacion}
                 onChange={setConfirmacion}
                 required
+                validate={(value) =>
+                  !value
+                    ? "Confirma la nueva contraseña."
+                    : value.length < 12
+                      ? "La confirmación debe tener al menos 12 caracteres."
+                      : null
+                }
               >
                 <Label htmlFor="sec-confirm-password">Confirmar nueva contraseña</Label>
                 <InputGroup className="min-h-11">

@@ -187,6 +187,8 @@ export default function AccountPage() {
     setAvatarError(null);
     if (saveAvatar(null)) {
       toast.success("Avatar restablecido a las iniciales.");
+    } else {
+      toast.error("No se pudo quitar el avatar del almacenamiento del navegador.");
     }
   };
 
