@@ -469,25 +469,60 @@ function FormSkeleton() {
 
 function ProfileSkeleton() {
   return (
-    <div className="max-w-3xl space-y-6">
-      <Block className="h-4 w-4/5 max-w-xl" />
-      <div
-        className={cn(
-          cardClass,
-          "divide-y divide-card-border px-5",
-        )}
-      >
-        {[0, 1, 2, 3, 4].map((row) => (
-          <div
-            key={row}
-            className="grid gap-2 py-4 sm:grid-cols-3 sm:items-center sm:gap-5"
-          >
-            <Block className="h-3.5 w-28" />
-            <Block className="h-4 w-56 max-w-full sm:col-span-2" />
+    <div className="space-y-6">
+      <div className={cn(cardClass, "space-y-6 p-5")}>
+        <Block className="h-6 w-44" />
+
+        <div className="flex items-center gap-4">
+          <Block className="size-16 shrink-0 rounded-full" />
+          <div className="space-y-2">
+            <div className="flex items-center gap-3">
+              <Block className="h-9 w-32 rounded-lg" />
+              <Block className="h-9 w-20 rounded-lg" />
+            </div>
+            <Block className="h-3 w-64 max-w-full" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 rounded-lg border border-card-border p-4 sm:grid-cols-3">
+          {[0, 1, 2].map((item) => (
+            <div key={item} className="space-y-1.5">
+              <Block className="h-3 w-20" />
+              <Block className="h-4 w-32 max-w-full" />
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          {[0, 1, 2, 3, 4, 5].map((field) => (
+            <div key={field} className="space-y-2">
+              <Block className="h-3.5 w-28" />
+              <Block className="h-11 w-full rounded-lg" />
+            </div>
+          ))}
+          <div className="space-y-2 md:col-span-2">
+            <Block className="h-3.5 w-20" />
+            <Block className="h-24 w-full rounded-lg" />
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-3">
+          <Block className="h-11 w-24 rounded-lg" />
+          <Block className="h-11 w-36 rounded-lg" />
+        </div>
+      </div>
+
+      <div className={cn(cardClass, "space-y-4 p-5")}>
+        {[0, 1].map((row) => (
+          <div key={row} className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="space-y-1.5">
+              <Block className="h-4 w-48" />
+              <Block className="h-3 w-72 max-w-full" />
+            </div>
+            <Block className="h-11 w-36 rounded-lg" />
           </div>
         ))}
       </div>
-      <Block className="h-11 w-60 rounded-lg" />
     </div>
   );
 }

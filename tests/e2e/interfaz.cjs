@@ -161,10 +161,13 @@ async function main() {
     await noOverflow();
     await screenshot("admin-mobile");
     await page.goto(base + "/profile/account");
-    await page.getByRole("navigation", { name: "Secciones del perfil" }).getByRole("link", { name: "Seguridad" }).click();
+    await page.getByRole("navigation", { name: "Secciones del perfil" }).getByRole("link", { name: /Seguridad/ }).click();
+    await page.getByRole("heading", { name: "Seguridad", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Cambiar", exact: true }).click();
     await page.getByRole("heading", { name: "Cambiar contraseña", exact: true }).waitFor();
     await noOverflow();
     await screenshot("perfil-seguridad-mobile");
+    await page.keyboard.press("Escape");
     await page.goto(base + "/qa-pagina-inexistente");
     await page.getByRole("heading", { name: "Página no encontrada" }).waitFor();
     await noOverflow();

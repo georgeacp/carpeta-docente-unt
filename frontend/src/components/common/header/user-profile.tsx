@@ -1,7 +1,7 @@
 "use client";
 
 import { LogoutIcon, UserCircleIcon } from "@/components/common/header/icons";
-import { Avatar, AvatarFallback } from "@/components/tailgrids/core/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/tailgrids/core/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,8 +12,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/tailgrids/core/dropdown";
 import { useAuth } from "@/context/auth-context";
+import {
+  parseProfilePreferences,
+  readProfilePreferencesRaw,
+  subscribeProfilePreferences,
+} from "@/lib/profile-preferences";
 import { AltArrowDownIcon } from "@/utils/icon";
 import Link from "@/components/common/guarded-link";
+import { useMemo, useSyncExternalStore } from "react";
 
 const HONORIFIC_PREFIX_RE = /^(dr|dra|mg|mag|msc|ing|lic|prof|sr|sra|srta)\.?$/i;
 
@@ -35,6 +41,15 @@ export function UserProfileButton() {
   const displayName = usuario?.nombre || "Usuario Institucional";
   const displayEmail = usuario?.email || "";
   const avatarInitial = getAvatarInitial(displayName);
+  const rawPrefs = useSyncExternalStore(
+    subscribeProfilePreferences,
+    () => readProfilePreferencesRaw(usuario?.id),
+    () => null,
+  );
+  const avatarDataUrl = useMemo(
+    () => parseProfilePreferences(rawPrefs).account.avatarDataUrl,
+    [rawPrefs],
+  );
 
   const displayRole = usuario?.rol ? etiquetasRol[usuario.rol] : "Invitado";
 
@@ -45,6 +60,7 @@ export function UserProfileButton() {
         className="group flex h-11 min-w-0 max-w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 px-1.5 text-left transition-colors duration-150 outline-none hover:bg-background-gray-primary focus-visible:ring-4 focus-visible:ring-input-primary-focus-border/20 focus-visible:ring-offset-1 data-focus-visible:ring-4 data-focus-visible:ring-input-primary-focus-border/20 data-focus-visible:ring-offset-1 sm:w-52 xl:h-10"
       >
         <Avatar aria-hidden="true" size="sm" className="size-9 shrink-0">
+          {avatarDataUrl && <AvatarImage src={avatarDataUrl} alt="" />}
           <AvatarFallback className="rounded-full bg-button-primary-background text-sm font-semibold text-button-primary-text ring-1 ring-black/5 in-data-[theme=dark]:ring-white/15">
             {avatarInitial}
           </AvatarFallback>
@@ -65,6 +81,7 @@ export function UserProfileButton() {
         <DropdownMenuSection>
           <DropdownMenuHeader className="flex items-center gap-3 border-b border-card-border px-3.5 py-3">
             <Avatar aria-hidden="true" size="sm" className="size-9 shrink-0">
+              {avatarDataUrl && <AvatarImage src={avatarDataUrl} alt="" />}
               <AvatarFallback className="rounded-full bg-button-primary-background text-sm font-semibold text-button-primary-text ring-1 ring-black/5 in-data-[theme=dark]:ring-white/15">
                 {avatarInitial}
               </AvatarFallback>
