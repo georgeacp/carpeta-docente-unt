@@ -226,6 +226,7 @@ export interface CatalogoAdmin {
     fin: string;
     fecha_limite: string;
     activo: boolean;
+    entregas_por_mes?: { mes: string; total: number }[];
   }>;
   cursos: Array<{
     id: number;
