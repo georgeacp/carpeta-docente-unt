@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { SelectField } from "@/components/common/select-field";
 import { Badge } from "@/components/tailgrids/core/badge";
 import { Button } from "@/components/tailgrids/core/button";
+import { PendingButton } from "@/components/common/pending-button";
 import { Card } from "@/components/tailgrids/core/card";
 import { Dialog, DialogTitle } from "@/components/common/dialog";
 import {
@@ -352,13 +353,13 @@ export function CicloCarpeta({
             >
               Cancelar
             </Button>
-            <Button isDisabled={procesando} onPress={ejecutar}>
-              {procesando
-                ? "Procesando…"
-                : confirmar === "enviar"
-                  ? "Confirmar envío"
-                  : "Confirmar dictamen"}
-            </Button>
+            <PendingButton
+              isPending={procesando}
+              pendingLabel={confirmar === "enviar" ? "Enviando entrega…" : "Guardando dictamen…"}
+              onPress={ejecutar}
+            >
+              {confirmar === "enviar" ? "Confirmar envío" : "Confirmar dictamen"}
+            </PendingButton>
           </div>
         </Dialog>
         {director && (

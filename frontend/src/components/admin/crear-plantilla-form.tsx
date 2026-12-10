@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useSubmission } from "@/hooks/use-submission";
 import { toast } from "sonner";
-import { AdminCreateActions, AdminForm, adminInputClass as inputClass } from "./admin-form";
+import { AdminForm, adminInputClass as inputClass } from "./admin-form";
 import { apiCrearPlantilla, type CatalogoAdmin } from "@/lib/api";
 
 export const TIPOS_DISPONIBLES = ["pdf", "docx", "xlsx", "png", "jpg"] as const;
@@ -59,7 +59,9 @@ export function CrearPlantillaForm({
       id="plantilla"
       state={state}
       onSubmit={handleCrear}
-      className="space-y-4"
+      onCancel={onCancel}
+      submitLabel="Agregar ítem documental"
+      pendingLabel="Agregando ítem…"
     >
       <div>
         <label htmlFor="admin-plt-nombre" className="mb-1 block text-sm font-medium text-text-secondary">
@@ -139,7 +141,6 @@ export function CrearPlantillaForm({
           </p>
         )}
       </fieldset>
-      <AdminCreateActions onCancel={onCancel}>Agregar ítem documental</AdminCreateActions>
     </AdminForm>
   );
 }

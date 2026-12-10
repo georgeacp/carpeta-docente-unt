@@ -2,10 +2,10 @@
 
 import { nombresHito, nombresReporte } from "@/lib/academic-labels";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { FiltroReporte } from "./filtro-reporte";
 import { ResultadoReporte } from "./resultado-reporte";
-import { Button } from "@/components/tailgrids/core/button";
+import { PendingButton } from "@/components/common/pending-button";
 import type { FiltrosReporte, OpcionesReporte } from "@/lib/api";
 
 const tipos = ["avance", "docente", "pendientes"] as const;
@@ -23,12 +23,19 @@ export function GeneradorReporte({ opciones }: GeneradorReporteProps) {
   });
   const [generado, setGenerado] = useState<{ id: number; filtros: FiltrosReporte } | null>(null);
   const [anuncio, setAnuncio] = useState("");
+  const [generando, setGenerando] = useState(false);
   const necesitaDocente = filtros.tipo === "docente" && !filtros.docente_id;
+
+  const informarResultado = useCallback((mensaje: string, generandoVista = false) => {
+    setAnuncio(mensaje);
+    setGenerando(generandoVista);
+  }, []);
 
   function actualizar(cambios: Partial<FiltrosReporte>) {
     setFiltros((actuales) => ({ ...actuales, ...cambios }));
     if (generado) setAnuncio("Filtros actualizados. Genera un reporte para ver los resultados.");
     setGenerado(null);
+    setGenerando(false);
   }
 
   return (
@@ -38,7 +45,9 @@ export function GeneradorReporte({ opciones }: GeneradorReporteProps) {
         className="space-y-5 rounded-xl border-[0.5px] border-card-border bg-card-background p-5"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!necesitaDocente) setGenerado((actual) => ({ id: (actual?.id ?? 0) + 1, filtros }));
+          if (necesitaDocente || generando) return;
+          setGenerando(true);
+          setGenerado((actual) => ({ id: (actual?.id ?? 0) + 1, filtros }));
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -62,15 +71,15 @@ export function GeneradorReporte({ opciones }: GeneradorReporteProps) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" isDisabled={necesitaDocente}
+          <PendingButton type="submit" isDisabled={necesitaDocente} isPending={generando} pendingLabel="Generando reporte…"
             className="focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
             Generar reporte
-          </Button>
+          </PendingButton>
           {necesitaDocente && <p className="text-sm text-text-secondary">Selecciona un docente para generar su ficha.</p>}
         </div>
       </form>
       {generado && (
-        <ResultadoReporte key={generado.id} filtros={generado.filtros} onStatus={setAnuncio} />
+        <ResultadoReporte key={generado.id} filtros={generado.filtros} onStatus={informarResultado} />
       )}
     </>
   );

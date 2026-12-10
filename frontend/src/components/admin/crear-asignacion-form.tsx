@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useSubmission } from "@/hooks/use-submission";
 import { toast } from "sonner";
-import { AdminCreateActions, AdminForm, adminInputClass as inputClass } from "./admin-form";
+import { AdminForm, adminInputClass as inputClass } from "./admin-form";
 import { SelectField } from "@/components/common/select-field";
 import { apiCrearAsignacion, type CatalogoAdmin } from "@/lib/api";
 
@@ -60,7 +60,9 @@ export function CrearAsignacionForm({
       id="asignacion"
       state={asignacion}
       onSubmit={handleCrearAsignacion}
-      className="space-y-4"
+      onCancel={onCancel}
+      submitLabel="Asignar y generar carpeta"
+      pendingLabel="Creando carpeta…"
     >
       <p className="text-sm leading-6 text-text-secondary">
         Al guardar se crean la carpeta docente y sus ítems documentales.
@@ -127,7 +129,6 @@ export function CrearAsignacionForm({
         />
       </div>
 
-      <AdminCreateActions onCancel={onCancel}>Asignar y generar carpeta</AdminCreateActions>
     </AdminForm>
   );
 }

@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useSubmission } from "@/hooks/use-submission";
 import { toast } from "sonner";
-import { AdminCreateActions, AdminForm, adminInputClass as inputClass } from "./admin-form";
+import { AdminForm, adminInputClass as inputClass } from "./admin-form";
 import { SelectField } from "@/components/common/select-field";
 import { useAuth } from "@/context/auth-context";
 import { FieldError, FieldLabel } from "@/components/tailgrids/core/field";
@@ -64,7 +64,9 @@ export function CrearUsuarioForm({
       id="usuario"
       state={usuario}
       onSubmit={handleCrearUsuario}
-      className="space-y-3"
+      onCancel={onCancel}
+      submitLabel="Registrar usuario"
+      pendingLabel="Registrando usuario…"
     >
       <div>
         <label
@@ -141,7 +143,6 @@ export function CrearUsuarioForm({
         <Input aria-describedby="usuario-feedback" className={inputClass} />
         <FieldError />
       </TextField>
-      <AdminCreateActions onCancel={onCancel}>Registrar usuario</AdminCreateActions>
     </AdminForm>
   );
 }

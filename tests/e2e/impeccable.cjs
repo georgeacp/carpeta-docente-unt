@@ -99,6 +99,56 @@ const catalogo = {
   semestres: [{id:99103,nombre:'QA-I',inicio:'2027-04-01',fin:'2027-07-30',fecha_limite:'2027-07-31T04:59:00Z',activo:true}],
   plantillas: [], asignaciones: [],
 };
+
+async function assignmentPending(browser) {
+  const context = await browser.newContext({
+    viewport: {width: 360, height: 800}, colorScheme: 'dark', reducedMotion: 'reduce',
+  });
+  const admin = {...user, rol: 'admin'};
+  await seed(context, admin);
+  await context.route('**/api/auth/me', route => route.fulfill({json: admin}));
+  await context.route('**/api/admin/catalogo', route => route.fulfill({json: catalogo}));
+  let releaseResponse;
+  let requests = 0;
+  const response = new Promise(resolve => { releaseResponse = resolve; });
+  await context.route('**/api/admin/asignaciones', async route => {
+    requests++;
+    await route.fulfill(await response);
+  });
+
+  try {
+    const page = await context.newPage();
+    await page.goto(base + '/admin/asignaciones');
+    await page.getByRole('button', {name: 'Nueva asignación', exact: true}).click();
+    const dialog = page.getByRole('dialog', {name: 'Nueva asignación', exact: true});
+    const section = dialog.getByLabel('Sección', {exact: true});
+    const submit = dialog.getByRole('button', {name: 'Asignar y generar carpeta', exact: true});
+    await section.fill('QA');
+    const initialWidth = (await submit.boundingBox()).width;
+    const sent = page.waitForRequest(request => request.url().endsWith('/api/admin/asignaciones'));
+    await submit.click();
+    const pending = dialog.getByRole('button', {name: 'Creando carpeta…', exact: true});
+    await pending.waitFor();
+    assert(await pending.isDisabled());
+    assert(await pending.evaluate(button => button === document.activeElement));
+    assert.equal((await pending.boundingBox()).width, initialWidth);
+    assert.equal(await pending.locator('[aria-hidden="true"]').evaluate(icon => getComputedStyle(icon).animationName), 'none');
+    assert.equal(await dialog.locator('#asignacion-feedback').textContent(), '');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    assert(await dialog.isVisible());
+    await sent;
+    releaseResponse({status: 400, json: {detail: 'QA asignación ya registrada'}});
+    await dialog.getByRole('alert').filter({hasText: 'QA asignación ya registrada'}).waitFor();
+    assert.equal(requests, 1);
+    assert(await submit.isEnabled());
+    assert.equal(await section.inputValue(), 'QA');
+  } finally {
+    releaseResponse({status: 400, json: {detail: 'QA asignación ya registrada'}});
+    await context.close();
+  }
+}
+
 async function adminForms(browser) {
   const context = await browser.newContext(); await seed(context,{...user,rol:'admin'});
   const catalog = structuredClone(catalogo);
@@ -259,7 +309,7 @@ async function reviewProgress(browser) {
   const progress=n=>page.getByRole('status').filter({hasText:`${n}/${count} documentos evaluados`});
   await progress(0).waitFor();
   await page.getByRole('button',{name:'Siguiente pendiente',exact:true}).click();
-  assert.equal(await page.locator(`#review-document-${delivery.detalles[1].id}`).evaluate(el=>el===document.activeElement),true);
+  await page.waitForFunction(id => document.activeElement?.id === `review-document-${id}`, delivery.detalles[1].id);
   await page.getByRole('navigation',{name:'Documentos de la entrega'}).getByRole('button').first().click();
   const first=page.getByRole('region',{name:delivery.detalles[0].titulo,exact:true});
   assert.equal(await first.getByRole('button',{name:'Guardar observación',exact:true}).isDisabled(),true);
@@ -470,6 +520,7 @@ async function main() {
     if (!process.argv[2] || process.argv[2] === 'profile') { await profile(browser); console.log('PASS perfil: roles, recuperación, rutas antiguas y cierre de sesión'); }
     if (!process.argv[2] || process.argv[2] === 'semester') { await semesterDeadline(browser); console.log('PASS semestre: año nuevo, zona de navegador independiente y UTC correcto'); }
     if (!process.argv[2] || process.argv[2] === 'admin') { await adminForms(browser); console.log('PASS administración: etiquetas, bloqueo de envío, error y reintento'); }
+    if (!process.argv[2] || process.argv[2] === 'pending') { await assignmentPending(browser); console.log('PASS asignación: espera en el botón, bloqueo de reenvío y recuperación tras error'); }
   }
   finally { await browser.close(); }
 }

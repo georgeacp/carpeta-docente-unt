@@ -9,6 +9,7 @@ import { apiFetchCarpetasRevisor, type CarpetaSummary } from "@/lib/api";
 import { RequestError } from "@/components/common/request-error";
 import { cn } from "@/utils/cn";
 import { Button } from "@/components/tailgrids/core/button";
+import { PendingButton } from "@/components/common/pending-button";
 import { FolderFilters } from "./folder-filters";
 import { FolderListState } from "./folder-list-state";
 import { ReviewFolderTable } from "./review-folder-table";
@@ -75,7 +76,9 @@ export function ReviewDashboard({ seguimiento = false }: { seguimiento?: boolean
               { label: title },
             ]}
           />
-          <Button appearance="outline" onPress={reload} isDisabled={loading}>Actualizar</Button>
+          <PendingButton appearance="outline" onPress={reload} isPending={loading} pendingLabel="Actualizando…">
+            Actualizar
+          </PendingButton>
         </div>
       </header>
 
